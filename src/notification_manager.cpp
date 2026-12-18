@@ -14,9 +14,11 @@ NotificationManager::NotificationManager(KWebSocketClient &websocket_client, std
   , baselined(false)
 {
   // toast stack: top of screen, right of the tab bar, stacking downward.
-  lv_coord_t w = lv_disp_get_hor_res(NULL) - TAB_W - 8;
+  // En vertical no hay barra lateral: toasts arriba a todo el ancho
+  int tab_w = KUtils::is_portrait() ? 0 : TAB_W;
+  lv_coord_t w = lv_disp_get_hor_res(NULL) - tab_w - 8;
   lv_obj_set_size(cont, w, LV_SIZE_CONTENT);
-  lv_obj_align(cont, LV_ALIGN_TOP_LEFT, TAB_W + 4, 4);
+  lv_obj_align(cont, LV_ALIGN_TOP_LEFT, tab_w + 4, 4);
   lv_obj_set_style_pad_all(cont, 0, 0);
   lv_obj_set_style_pad_row(cont, 4, 0);
   lv_obj_set_style_border_width(cont, 0, 0);
@@ -196,14 +198,14 @@ void NotificationManager::push(const std::string &text, Severity sev) {
 
   lv_obj_t *ic = lv_label_create(card);
   lv_label_set_text(ic, icon);
-  lv_obj_set_style_text_font(ic, &lv_font_montserrat_20, 0);
+  lv_obj_set_style_text_font(ic, &lv_font_montserrat_22, 0);
   lv_obj_set_style_text_color(ic, lv_color_white(), 0);
 
   lv_obj_t *lbl = lv_label_create(card);
   lv_obj_set_flex_grow(lbl, 1);
   lv_label_set_long_mode(lbl, LV_LABEL_LONG_WRAP);
   lv_label_set_text(lbl, text.c_str());
-  lv_obj_set_style_text_font(lbl, &lv_font_montserrat_16, 0);
+  lv_obj_set_style_text_font(lbl, &lv_font_montserrat_18, 0);
   lv_obj_set_style_text_color(lbl, lv_color_white(), 0);
 
   // info auto-dismisses; warning/error stay until tapped (or condition clears)

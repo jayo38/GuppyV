@@ -73,17 +73,17 @@ PrintPanel::PrintPanel(KWebSocketClient &websocket, std::mutex &lock, PrintStatu
    * its own default style. Forcing the font here matches the rest of the UI. */
   label = lv_label_create(refresh_btn);
   lv_label_set_text(label, LV_SYMBOL_REFRESH " Reload");
-  lv_obj_set_style_text_font(label, &lv_font_montserrat_10, 0);
+  lv_obj_set_style_text_font(label, &lv_font_montserrat_12, 0);
   lv_obj_center(label);
 
   label = lv_label_create(modified_sort_btn);
   lv_label_set_text(label, LV_SYMBOL_LIST " Modified");
-  lv_obj_set_style_text_font(label, &lv_font_montserrat_10, 0);
+  lv_obj_set_style_text_font(label, &lv_font_montserrat_12, 0);
   lv_obj_center(label);
 
   label = lv_label_create(az_sort_btn);
   lv_label_set_text(label, LV_SYMBOL_LIST " A-Z");
-  lv_obj_set_style_text_font(label, &lv_font_montserrat_10, 0);
+  lv_obj_set_style_text_font(label, &lv_font_montserrat_12, 0);
   lv_obj_center(label);
 
   lv_obj_add_event_cb(refresh_btn, &PrintPanel::_handle_btns, LV_EVENT_CLICKED, this);
@@ -137,7 +137,7 @@ PrintPanel::PrintPanel(KWebSocketClient &websocket, std::mutex &lock, PrintStatu
     lv_obj_set_style_pad_row(left_cont, 6, 0);
     lv_obj_t *fm_title = lv_label_create(left_cont);
     lv_label_set_text(fm_title, LV_SYMBOL_FILE "  G-code list");
-    lv_obj_set_style_text_font(fm_title, &lv_font_montserrat_16, 0);
+    lv_obj_set_style_text_font(fm_title, &lv_font_montserrat_18, 0);
     lv_obj_set_style_text_color(fm_title, lv_color_hex(TC_TITLE), 0);
     lv_obj_move_to_index(fm_title, 0);
     lv_obj_t *chips[] = {refresh_btn, modified_sort_btn, az_sort_btn};
@@ -153,7 +153,7 @@ PrintPanel::PrintPanel(KWebSocketClient &websocket, std::mutex &lock, PrintStatu
     lv_obj_set_style_bg_opa(file_table, LV_OPA_TRANSP, LV_PART_MAIN);
     lv_obj_set_style_border_width(file_table, 0, LV_PART_MAIN);
     lv_obj_set_style_pad_all(file_table, 0, LV_PART_MAIN);
-    lv_obj_set_style_text_font(file_table, &lv_font_montserrat_14, LV_PART_ITEMS);
+    lv_obj_set_style_text_font(file_table, &lv_font_montserrat_16, LV_PART_ITEMS);
     lv_obj_set_style_text_color(file_table, lv_color_hex(TC_WHITE), LV_PART_ITEMS);
     lv_obj_set_style_bg_color(file_table, lv_color_hex(TC_CARD), LV_PART_ITEMS);
     lv_obj_set_style_bg_opa(file_table, LV_OPA_COVER, LV_PART_ITEMS);
@@ -237,7 +237,7 @@ PrintPanel::PrintPanel(KWebSocketClient &websocket, std::mutex &lock, PrintStatu
 
   lv_label_set_long_mode(filament_name_label, LV_LABEL_LONG_DOT);
   lv_obj_set_style_max_width(filament_name_label, 280, 0);
-  lv_obj_set_style_text_font(filament_name_label, &lv_font_montserrat_14, 0);
+  lv_obj_set_style_text_font(filament_name_label, &lv_font_montserrat_16, 0);
   lv_label_set_text(filament_name_label, "");
 
   lv_obj_set_style_text_align(filament_detail_label, LV_TEXT_ALIGN_CENTER, 0);

@@ -123,7 +123,7 @@ TmcStatusContainer::TmcStatusContainer(KWebSocketClient &c,
     lv_obj_set_style_pad_all(chart_cont, 0, 0);
     lv_obj_set_style_text_color(label, lv_color_hex(TC_WHITE), 0);
     lv_obj_set_style_text_align(label, LV_TEXT_ALIGN_LEFT, 0);
-    lv_obj_set_style_text_font(legend, &lv_font_montserrat_10, 0);
+    lv_obj_set_style_text_font(legend, &lv_font_montserrat_12, 0);
     lv_obj_set_flex_flow(legend, LV_FLEX_FLOW_ROW_WRAP);
     lv_obj_set_style_bg_opa(legend, LV_OPA_TRANSP, 0);
     lv_obj_set_style_border_width(legend, 0, 0);

@@ -345,7 +345,7 @@ extern uint32_t custom_tick_get(void);
 #define LV_FONT_MONTSERRAT_16 1
 #define LV_FONT_MONTSERRAT_18 1
 #define LV_FONT_MONTSERRAT_20 1
-#define LV_FONT_MONTSERRAT_22 0
+#define LV_FONT_MONTSERRAT_22 1
 #define LV_FONT_MONTSERRAT_24 0
 #define LV_FONT_MONTSERRAT_26 0
 #define LV_FONT_MONTSERRAT_28 0
@@ -379,7 +379,7 @@ extern uint32_t custom_tick_get(void);
 #ifdef GUPPY_SMALL_SCREEN
     /* m10 keeps file lists, btnmatrix labels (e.g. "Reload"/"Modified"/"A-Z"),
      * and other un-styled labels readable without truncating at 480x272. */
-    #define LV_FONT_DEFAULT &lv_font_montserrat_10
+    #define LV_FONT_DEFAULT &lv_font_montserrat_12
 #else
     #define LV_FONT_DEFAULT &lv_font_montserrat_16
 #endif

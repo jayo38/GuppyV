@@ -75,10 +75,10 @@ HomingPanel::HomingPanel(KWebSocketClient &websocket_client, std::mutex &lock)
   if (KUtils::is_portrait()) {
     /* Vertical: fila de home/motores/stop arriba, cruz de flechas (X a los lados,
      * Y arriba/abajo, Z a la derecha) y selectores abajo con Back al lado. */
-    static lv_coord_t p_row[] = {52, 52, 18, LV_GRID_FR(1), 80, LV_GRID_TEMPLATE_LAST};
+    static lv_coord_t p_row[] = {62, 62, 16, LV_GRID_FR(1), 84, LV_GRID_TEMPLATE_LAST};
     static lv_coord_t p_col[] = {LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
     lv_obj_set_grid_dsc_array(homing_cont, p_col, p_row);
-    lv_obj_set_style_pad_row(homing_cont, 6, 0);
+    lv_obj_set_style_pad_row(homing_cont, 4, 0);
     lv_obj_set_grid_cell(speed_selector.get_container(), LV_GRID_ALIGN_STRETCH, 0, 4, LV_GRID_ALIGN_STRETCH, 0, 1);
     lv_obj_set_grid_cell(distance_selector.get_container(), LV_GRID_ALIGN_STRETCH, 0, 4, LV_GRID_ALIGN_STRETCH, 1, 1);
     lv_obj_set_grid_cell(home_all_btn.get_container(), LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, 4, 1);
@@ -100,7 +100,7 @@ HomingPanel::HomingPanel(KWebSocketClient &websocket_client, std::mutex &lock)
     lv_obj_t *lz = lv_label_create(homing_cont);
     lv_label_set_text(lz, "Z");
     for (lv_obj_t *l : {lxy, lz}) {
-      lv_obj_set_style_text_font(l, &lv_font_montserrat_14, 0);
+      lv_obj_set_style_text_font(l, &lv_font_montserrat_16, 0);
       lv_obj_set_style_text_color(l, lv_color_hex(TC_TITLE), 0);
     }
     lv_obj_set_grid_cell(lxy, LV_GRID_ALIGN_CENTER, 0, 3, LV_GRID_ALIGN_CENTER, 2, 1);

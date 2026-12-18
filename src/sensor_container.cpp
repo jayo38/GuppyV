@@ -54,10 +54,10 @@ SensorContainer::SensorContainer(KWebSocketClient &c,
   lv_obj_set_style_pad_all(sensor_cont, 0, 0);
 
   /* Smaller, screen-aware font - on 480x272 the previous theme-default m12 felt oversized. */
-  const lv_font_t *row_font = (width_scale < 0.8) ? &lv_font_montserrat_10 : &lv_font_montserrat_14;
+  const lv_font_t *row_font = (width_scale < 0.8) ? &lv_font_montserrat_12 : &lv_font_montserrat_16;
   if (KUtils::is_portrait()) {
     lv_obj_set_size(sensor_cont, LV_PCT(100), 40);
-    row_font = &lv_font_montserrat_14;
+    row_font = &lv_font_montserrat_16;
   }
 
   lv_img_set_src(sensor_img, img);
@@ -93,7 +93,7 @@ SensorContainer::SensorContainer(KWebSocketClient &c,
   lv_obj_align(value_label, LV_ALIGN_RIGHT_MID, -90 * width_scale, 0);
   lv_label_set_long_mode(value_label, LV_LABEL_LONG_CLIP);
   lv_obj_set_style_pad_all(value_label, 2 * width_scale, 0);
-  lv_obj_set_style_text_font(value_label, &lv_font_montserrat_18, 0);
+  lv_obj_set_style_text_font(value_label, &lv_font_montserrat_20, 0);
 
   lv_label_set_text(divider_label, "/");
   lv_obj_set_width(divider_label, 12 * width_scale);

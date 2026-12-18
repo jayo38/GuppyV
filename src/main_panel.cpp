@@ -180,7 +180,7 @@ void MainPanel::create_panel() {
       lv_label_set_text(l, names[i]);
       lv_obj_set_width(l, 54);
       lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
-      lv_obj_set_style_text_font(l, &lv_font_montserrat_10, 0);
+      lv_obj_set_style_text_font(l, &lv_font_montserrat_12, 0);
       lv_obj_set_style_text_color(l, lv_color_hex(TC_TITLE), 0);
       lv_obj_align(l, LV_ALIGN_BOTTOM_LEFT, i * 54 + 1, -6);
     }
@@ -383,7 +383,7 @@ void MainPanel::create_main(lv_obj_t *parent)
   if (portrait) lv_obj_add_flag(temp_chart, LV_OBJ_FLAG_HIDDEN);
   /* 7 major ticks = labels at 0,50,100,...,300 - 50° steps for easier reading. */
   lv_chart_set_axis_tick(temp_chart, LV_CHART_AXIS_PRIMARY_Y, 0, 0, 7, 5, true, 25);
-  lv_obj_set_style_text_font(temp_chart, &lv_font_montserrat_8, LV_PART_TICKS);
+  lv_obj_set_style_text_font(temp_chart, &lv_font_montserrat_10, LV_PART_TICKS);
 
   /* 5 interior horizontal div lines align with the 50° tick interval (50,100,150,200,250). */
   lv_chart_set_div_line_count(temp_chart, 5, 8);

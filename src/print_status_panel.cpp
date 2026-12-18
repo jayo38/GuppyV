@@ -198,10 +198,10 @@ PrintStatusPanel::PrintStatusPanel(KWebSocketClient &websocket_client,
 
     lv_obj_t *printing_lbl = lv_label_create(thumbnail_cont);
     lv_label_set_text(printing_lbl, "Printing:");
-    lv_obj_set_style_text_font(printing_lbl, &lv_font_montserrat_10, 0);
+    lv_obj_set_style_text_font(printing_lbl, &lv_font_montserrat_12, 0);
     lv_obj_set_style_text_color(printing_lbl, lv_color_hex(TC_MUTED), 0);
     lv_obj_move_to_index(printing_lbl, 0);
-    lv_obj_set_style_text_font(filename_label, &lv_font_montserrat_14, 0);
+    lv_obj_set_style_text_font(filename_label, &lv_font_montserrat_16, 0);
     lv_obj_set_style_text_color(filename_label, lv_color_hex(TC_WHITE), 0);
 
     progress_arc = lv_arc_create(thumbnail_cont);
@@ -219,7 +219,7 @@ PrintStatusPanel::PrintStatusPanel(KWebSocketClient &websocket_client,
     lv_obj_move_to_index(filename_label, 1);
     lv_obj_move_to_index(progress_arc, 2);
     lv_obj_set_parent(progress_label, progress_arc);
-    lv_obj_set_style_text_font(progress_label, &lv_font_montserrat_20, 0);
+    lv_obj_set_style_text_font(progress_label, &lv_font_montserrat_22, 0);
     lv_obj_set_style_text_color(progress_label, lv_color_hex(TC_WHITE), 0);
     lv_obj_center(progress_label);
 
@@ -236,7 +236,7 @@ PrintStatusPanel::PrintStatusPanel(KWebSocketClient &websocket_client,
       lv_obj_set_style_border_width(c, 0, 0);
       lv_obj_set_style_bg_opa(c, LV_OPA_TRANSP, 0);
       lv_obj_set_style_pad_ver(c, 0, 0);
-      lv_obj_set_style_text_font(c, &lv_font_montserrat_12, 0);
+      lv_obj_set_style_text_font(c, &lv_font_montserrat_14, 0);
       lv_img_set_zoom(lv_obj_get_child(c, 0), 64);
     }
 
@@ -278,7 +278,7 @@ PrintStatusPanel::PrintStatusPanel(KWebSocketClient &websocket_client,
       lv_obj_set_parent(b->get_container(), row2);
       lv_obj_set_size(b->get_container(), 56, 44);
       lv_obj_set_flex_grow(b->get_container(), 1);
-      lv_obj_set_style_text_font(b->get_label(), &lv_font_montserrat_10, 0);
+      lv_obj_set_style_text_font(b->get_label(), &lv_font_montserrat_12, 0);
     }
   }
 
@@ -292,7 +292,7 @@ PrintStatusPanel::PrintStatusPanel(KWebSocketClient &websocket_client,
   lv_obj_set_style_pad_row(complete_cont, 12, 0);
 
   complete_title = lv_label_create(complete_cont);
-  lv_obj_set_style_text_font(complete_title, &lv_font_montserrat_20, 0);
+  lv_obj_set_style_text_font(complete_title, &lv_font_montserrat_22, 0);
   lv_obj_set_style_text_align(complete_title, LV_TEXT_ALIGN_CENTER, 0);
   lv_label_set_text(complete_title, "");
 
@@ -300,7 +300,7 @@ PrintStatusPanel::PrintStatusPanel(KWebSocketClient &websocket_client,
   lv_obj_set_width(complete_file, LV_PCT(80));
   lv_label_set_long_mode(complete_file, LV_LABEL_LONG_DOT);
   lv_obj_set_style_text_align(complete_file, LV_TEXT_ALIGN_CENTER, 0);
-  lv_obj_set_style_text_font(complete_file, &lv_font_montserrat_16, 0);
+  lv_obj_set_style_text_font(complete_file, &lv_font_montserrat_18, 0);
   lv_label_set_text(complete_file, "");
 
   complete_stats = lv_label_create(complete_cont);

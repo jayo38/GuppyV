@@ -163,7 +163,7 @@ void SettingPanel::handle_callback(lv_event_t *event) {
       // (setsid) para que no muera cuando el reinicio mate a este proceso.
       auto update_script = fs::canonical("/proc/self/exe").parent_path() / "update.sh";
       if (fs::exists(update_script)) {
-        std::string cmd = "setsid sh  + update_script.string() +  > /tmp/guppyv_update.log 2>&1 < /dev/null &";
+        std::string cmd = "setsid sh \"" + update_script.string() + "\" > /tmp/guppyv_update.log 2>&1 < /dev/null &";
         if (std::system(cmd.c_str()) != 0) {
           spdlog::warn("Failed to launch GuppyV update script");
         }

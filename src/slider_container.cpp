@@ -137,10 +137,10 @@ SliderContainer::SliderContainer(lv_obj_t *parent,
     lv_obj_set_flex_align(header, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_parent(label, header);
     lv_obj_set_width(label, LV_SIZE_CONTENT);
-    lv_obj_set_style_text_font(label, &lv_font_montserrat_14, 0);
+    lv_obj_set_style_text_font(label, &lv_font_montserrat_16, 0);
     lv_obj_set_style_text_color(label, lv_color_hex(TC_TITLE), 0);
     lv_obj_set_parent(slider_value, header);
-    lv_obj_set_style_text_font(slider_value, &lv_font_montserrat_20, 0);
+    lv_obj_set_style_text_font(slider_value, &lv_font_montserrat_22, 0);
     lv_obj_set_style_text_color(slider_value, lv_color_hex(TC_ACCENT), 0);
     lv_obj_move_to_index(header, 0);
 
@@ -149,9 +149,11 @@ SliderContainer::SliderContainer(lv_obj_t *parent,
     lv_obj_set_flex_flow(control_cont, LV_FLEX_FLOW_ROW_WRAP);
     lv_obj_set_flex_align(control_cont, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_width(slider_cont, LV_PCT(100));
-    lv_obj_set_height(slider_cont, 28);
+    // margen para que el circulo del deslizador no se recorte al 0% / 100%
+    lv_obj_set_height(slider_cont, 36);
     lv_obj_set_height(slider, 14);
-    lv_obj_set_style_pad_hor(slider_cont, 8, 0);
+    lv_obj_set_style_pad_hor(slider_cont, 20, 0);
+    lv_obj_add_flag(slider_cont, LV_OBJ_FLAG_OVERFLOW_VISIBLE);
     lv_obj_set_flex_grow(slider_cont, 0);
     lv_obj_align(slider, LV_ALIGN_CENTER, 0, 0);
     lv_obj_move_to_index(slider_cont, 0);

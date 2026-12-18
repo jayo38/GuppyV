@@ -8,6 +8,7 @@
 #include <cmath>
 #include <algorithm>
 #include <string>
+#include <cstdlib>
 
 #ifndef SIMULATOR
 #include <fcntl.h>
@@ -112,9 +113,9 @@ BedMeshPanel::BedMeshPanel(KWebSocketClient &c, std::mutex &l)
 
   auto screen_width = lv_disp_get_physical_hor_res(NULL);
   if (screen_width < 800) {
-    lv_obj_set_style_text_font(mesh_table, &lv_font_montserrat_8, LV_STATE_DEFAULT);
-  } else {
     lv_obj_set_style_text_font(mesh_table, &lv_font_montserrat_10, LV_STATE_DEFAULT);
+  } else {
+    lv_obj_set_style_text_font(mesh_table, &lv_font_montserrat_12, LV_STATE_DEFAULT);
   }
 
   // mesh table
@@ -123,8 +124,8 @@ BedMeshPanel::BedMeshPanel(KWebSocketClient &c, std::mutex &l)
   lv_obj_clear_flag(mesh_table, LV_OBJ_FLAG_SCROLLABLE);
 
   // Setup 3D canvas - start with larger initial size
-  auto canvas_width = 400;
-  auto canvas_height = 400;
+  int canvas_width = KUtils::is_portrait() ? 200 : 400;
+  int canvas_height = canvas_width;
 
   canvas_draw_buf = lv_mem_alloc(LV_CANVAS_BUF_SIZE_TRUE_COLOR(canvas_width, canvas_height));
   lv_canvas_set_buffer(mesh_canvas, canvas_draw_buf, canvas_width, canvas_height, LV_IMG_CF_TRUE_COLOR);
@@ -163,6 +164,10 @@ BedMeshPanel::BedMeshPanel(KWebSocketClient &c, std::mutex &l)
 
   // Ensure it doesn't interfere with layout
   lv_obj_add_flag(canvas_overlay, LV_OBJ_FLAG_FLOATING);
+  // Un arrastre sobre el 3D no debe desplazar la pantalla (se salia el Back por abajo)
+  lv_obj_clear_flag(canvas_overlay, (lv_obj_flag_t)(LV_OBJ_FLAG_SCROLL_CHAIN | LV_OBJ_FLAG_SCROLL_ON_FOCUS | LV_OBJ_FLAG_GESTURE_BUBBLE | LV_OBJ_FLAG_SCROLLABLE));
+  lv_obj_clear_flag(mesh_canvas, (lv_obj_flag_t)(LV_OBJ_FLAG_SCROLL_CHAIN | LV_OBJ_FLAG_SCROLLABLE));
+  lv_obj_clear_flag(lv_scr_act(), LV_OBJ_FLAG_SCROLLABLE);
 
   // Add drag event handler to the overlay button
   lv_obj_add_event_cb(canvas_overlay, &BedMeshPanel::_handle_canvas_drag, LV_EVENT_PRESSED, this);
@@ -328,7 +333,7 @@ BedMeshPanel::BedMeshPanel(KWebSocketClient &c, std::mutex &l)
   if (KUtils::is_portrait()) {
     portrait_title = lv_label_create(cont);
     lv_label_set_text(portrait_title, LV_SYMBOL_LIST "  Bed Mesh");
-    lv_obj_set_style_text_font(portrait_title, &lv_font_montserrat_16, 0);
+    lv_obj_set_style_text_font(portrait_title, &lv_font_montserrat_18, 0);
     lv_obj_set_style_text_color(portrait_title, lv_color_hex(TC_TITLE), 0);
     lv_obj_move_to_index(portrait_title, 0);
     // perfil activo resaltado en azul en la lista de perfiles
@@ -392,7 +397,7 @@ void BedMeshPanel::apply_portrait_table_layout() {
   lv_obj_set_flex_grow(profile_table, 0);
   lv_obj_set_width(profile_table, LV_PCT(100));
   lv_obj_set_height(profile_table, LV_SIZE_CONTENT);
-  lv_obj_set_style_text_font(profile_table, &lv_font_montserrat_14, LV_PART_ITEMS);
+  lv_obj_set_style_text_font(profile_table, &lv_font_montserrat_16, LV_PART_ITEMS);
   lv_obj_set_style_bg_opa(profile_table, LV_OPA_TRANSP, 0);
   lv_obj_set_style_bg_opa(profile_table, LV_OPA_TRANSP, LV_PART_ITEMS);
   lv_obj_set_style_border_width(profile_table, 0, LV_PART_ITEMS);
@@ -515,7 +520,7 @@ void BedMeshPanel::refresh_views(json &bm) {
         bool small_screen_large_mesh = (table_screen_width < 800) && is_large_mesh;
         bool use_small_font = (mesh.size() > 9 || mesh[0].size() > 9 || small_screen_large_mesh);
         lv_obj_set_style_text_font(mesh_table,
-          use_small_font ? &lv_font_montserrat_8 : &lv_font_montserrat_10, LV_STATE_DEFAULT);
+          use_small_font ? &lv_font_montserrat_10 : &lv_font_montserrat_12, LV_STATE_DEFAULT);
         // Approx line height (glyph + leading), slightly over-estimated so rows never
         // exceed their slice.
         int glyph_h = use_small_font ? 12 : 16;
@@ -658,7 +663,9 @@ void BedMeshPanel::refresh_profile_info(std::string profile) {
 void BedMeshPanel::foreground() {
   auto bm = State::get_instance()->get_data("/printer_state/bed_mesh"_json_pointer);
 #ifdef SIMULATOR
-  if (bm.is_null() || !bm.contains("probed_matrix")) {
+  if (getenv("GUPPY_EMPTY_MESH")) {
+    bm = json::parse(R"({"profile_name":"","mesh_matrix":[[]],"probed_matrix":[[]],"profiles":{}})");
+  } else if (bm.is_null() || !bm.contains("probed_matrix")) {
     bm = json::parse(R"({"profile_name":"default","profiles":{"default":{},"pla_60":{},"petg_80":{}},
       "probed_matrix":[[0.02,0.05,0.08,0.05,0.01],[0.00,0.03,0.06,0.04,0.00],[-0.02,0.00,0.02,0.02,-0.01],
       [-0.04,-0.02,0.00,0.00,-0.03],[-0.06,-0.04,-0.02,-0.01,-0.05]]})");
@@ -958,7 +965,7 @@ void BedMeshPanel::draw_axes_and_labels(const std::vector<std::vector<BedMeshPan
   lv_draw_label_dsc_t label_dsc;
   lv_draw_label_dsc_init(&label_dsc);
   label_dsc.color = lv_color_hex(TC_WHITE);
-  label_dsc.font = &lv_font_montserrat_10;
+  label_dsc.font = &lv_font_montserrat_12;
 
 
   // Draw Z-axis (vertical) - connect to X/Y axes origin with centered Z range
@@ -1050,12 +1057,12 @@ void BedMeshPanel::draw_axes_and_labels(const std::vector<std::vector<BedMeshPan
     lv_draw_label_dsc_t z_label_dsc;
     lv_draw_label_dsc_init(&z_label_dsc);
     z_label_dsc.color = lv_color_hex(TC_WHITE);
-    z_label_dsc.font = &lv_font_montserrat_10;
+    z_label_dsc.font = &lv_font_montserrat_12;
 
     lv_draw_label_dsc_t z_axis_label_dsc;
     lv_draw_label_dsc_init(&z_axis_label_dsc);
     z_axis_label_dsc.color = lv_color_hex(TC_WHITE);
-    z_axis_label_dsc.font = &lv_font_montserrat_10;
+    z_axis_label_dsc.font = &lv_font_montserrat_12;
 
     double left_x = (0 - cols / 2.0) * MESH_SCALE;
     double front_y = ((rows-1) - rows / 2.0) * MESH_SCALE;
@@ -1086,7 +1093,7 @@ void BedMeshPanel::draw_axes_and_labels(const std::vector<std::vector<BedMeshPan
   lv_draw_label_dsc_t small_label_dsc;
   lv_draw_label_dsc_init(&small_label_dsc);
   small_label_dsc.color = lv_color_hex(TC_WHITE);
-  small_label_dsc.font = &lv_font_montserrat_10;
+  small_label_dsc.font = &lv_font_montserrat_12;
 
   // Left-justified mesh info
   lv_area_t mesh_info_area;
@@ -1098,7 +1105,7 @@ void BedMeshPanel::draw_axes_and_labels(const std::vector<std::vector<BedMeshPan
   lv_draw_label_dsc_t right_label_dsc;
   lv_draw_label_dsc_init(&right_label_dsc);
   right_label_dsc.color = lv_color_hex(TC_WHITE);
-  right_label_dsc.font = &lv_font_montserrat_10;
+  right_label_dsc.font = &lv_font_montserrat_12;
 
 #ifndef CROSS_COMPILE
   // Debug info for simulation mode: show current viewing angles at top
@@ -1110,7 +1117,7 @@ void BedMeshPanel::draw_axes_and_labels(const std::vector<std::vector<BedMeshPan
   lv_draw_label_dsc_t debug_label_dsc;
   lv_draw_label_dsc_init(&debug_label_dsc);
   debug_label_dsc.color = lv_color_make(255, 255, 0); // Yellow for visibility
-  debug_label_dsc.font = &lv_font_montserrat_10;
+  debug_label_dsc.font = &lv_font_montserrat_12;
 
   lv_area_t debug_area;
   if (create_and_check_label_area(debug_area, 10, 10, 200, LABEL_HEIGHT, canvas_width, canvas_height)) {
@@ -1981,7 +1988,7 @@ void BedMeshPanel::draw_horizontal_axes(double mesh_origin_x, double mesh_origin
   lv_draw_label_dsc_t label_dsc;
   lv_draw_label_dsc_init(&label_dsc);
   label_dsc.color = lv_color_hex(TC_WHITE);
-  label_dsc.font = &lv_font_montserrat_10;
+  label_dsc.font = &lv_font_montserrat_12;
 
   double front_y = ((rows-1) - rows / 2.0) * MESH_SCALE;
 
@@ -1992,7 +1999,7 @@ void BedMeshPanel::draw_horizontal_axes(double mesh_origin_x, double mesh_origin
   lv_draw_label_dsc_t axis_label_dsc;
   lv_draw_label_dsc_init(&axis_label_dsc);
   axis_label_dsc.color = lv_color_hex(TC_WHITE);
-  axis_label_dsc.font = &lv_font_montserrat_10;
+  axis_label_dsc.font = &lv_font_montserrat_12;
 
   double middle_x_coord = ((cols/2) - cols / 2.0) * MESH_SCALE;
   draw_axis_label("X", middle_x_coord, front_y + TICK_MARK_LENGTH * 6, grid_reference_z, -10, 0, canvas_width, canvas_height, axis_label_dsc);
@@ -2058,7 +2065,7 @@ void BedMeshPanel::draw_color_gradient_band(int canvas_width, int canvas_height,
   lv_draw_label_dsc_init(&label_dsc);
   label_dsc.color = lv_color_hex(TC_WHITE);
   label_dsc.opa = LV_OPA_COVER;
-  label_dsc.font = &lv_font_montserrat_10;
+  label_dsc.font = &lv_font_montserrat_12;
 
   // Max value label at the top (showing extended color scale max)
   char max_label[16];
@@ -2386,6 +2393,7 @@ void BedMeshPanel::show_table_view() {
   lv_obj_clear_flag(toggle_view_btn.get_container(), LV_OBJ_FLAG_HIDDEN);
 
   if (KUtils::is_portrait()) apply_portrait_table_layout();
+  reset_scroll();
 }
 
 // Fullscreen 3D: canvas fills the left, a narrow right-side strip holds the
@@ -2443,6 +2451,28 @@ void BedMeshPanel::show_3d_fullscreen() {
   resize_canvas();
   if (!mesh.empty()) {
     draw_3d_mesh();
+  }
+  reset_scroll();
+}
+
+// Deja la pantalla y el panel sin desplazamiento: el Back siempre a la vista.
+void BedMeshPanel::reset_scroll() {
+  lv_obj_scroll_to(lv_scr_act(), 0, 0, LV_ANIM_OFF);
+  lv_obj_scroll_to(cont, 0, 0, LV_ANIM_OFF);
+  lv_obj_scroll_to(top_cont, 0, 0, LV_ANIM_OFF);
+  lv_obj_scroll_to(display_cont, 0, 0, LV_ANIM_OFF);
+  if (KUtils::is_portrait()) {
+    // si aun asi el contenido no cabe, el lienzo encoge hasta que Back quepa
+    lv_obj_update_layout(cont);
+    lv_area_t a;
+    lv_obj_get_coords(back_btn.get_container(), &a);
+    lv_coord_t limit = lv_disp_get_ver_res(NULL);
+    if (show_3d_view && a.y2 > limit) {
+      lv_coord_t h = lv_obj_get_height(mesh_canvas) - (a.y2 - limit) - 8;
+      if (h > 60) {
+        lv_obj_set_size(mesh_canvas, lv_obj_get_width(mesh_canvas), h);
+      }
+    }
   }
 }
 

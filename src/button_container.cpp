@@ -111,8 +111,29 @@ ButtonContainer::ButtonContainer(lv_obj_t *parent,
   /* On small screens (e.g. 480x272 KE) the theme's default m12 truncates 7-8 char
    * button labels like "Spoolman"/"Cooldown"/"Reload"/"Modified". Use m10 globally
    * so all panels get readable, non-wrapping labels without each having to override. */
-  if (lv_disp_get_physical_hor_res(NULL) <= 480) {
-    lv_obj_set_style_text_font(label, &lv_font_montserrat_10, 0);
+  if (KUtils::is_portrait()) {
+    /* GuppyV: letra mas grande en vertical (pantalla de inicio, Tune, etc.).
+     * Al conocer el ancho real del boton se elige 16, 14 o 12 para que el texto
+     * quepa siempre en una sola linea (nada de "Hom e All"). */
+    lv_obj_set_style_text_font(label, &lv_font_montserrat_16, 0);
+    lv_obj_add_event_cb(btn_cont, [](lv_event_t *e) {
+      lv_obj_t *c = lv_event_get_target(e);
+      lv_obj_t *l = (lv_obj_t *)lv_event_get_user_data(e);
+      lv_coord_t avail = lv_obj_get_content_width(c) - 4;
+      if (avail <= 0) return;
+      const char *txt = lv_label_get_text(l);
+      static const lv_font_t *fonts[] = {&lv_font_montserrat_16, &lv_font_montserrat_14, &lv_font_montserrat_12};
+      const lv_font_t *pick = fonts[2];
+      for (auto f : fonts) {
+        lv_point_t sz;
+        lv_txt_get_size(&sz, txt, f, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+        if (sz.x <= avail) { pick = f; break; }
+      }
+      if (lv_obj_get_style_text_font(l, 0) != pick)
+        lv_obj_set_style_text_font(l, pick, 0);
+    }, LV_EVENT_SIZE_CHANGED, label);
+  } else if (lv_disp_get_physical_hor_res(NULL) <= 480) {
+    lv_obj_set_style_text_font(label, &lv_font_montserrat_12, 0);
   }
 
   // lv_obj_align_to(label, btn, LV_ALIGN_OUT_BOTTOM_MID, 0, 0);
@@ -259,11 +280,11 @@ void ButtonContainer::make_wide(const char *desc, int bubble_size) {
   lv_obj_set_parent(label, col);
   lv_obj_set_width(label, LV_SIZE_CONTENT);
   lv_obj_set_style_text_align(label, bubble_size > 0 ? LV_TEXT_ALIGN_LEFT : LV_TEXT_ALIGN_CENTER, 0);
-  lv_obj_set_style_text_font(label, &lv_font_montserrat_12, 0);
+  lv_obj_set_style_text_font(label, &lv_font_montserrat_14, 0);
   if (desc) {
     lv_obj_t *d = lv_label_create(col);
     lv_label_set_text(d, desc);
-    lv_obj_set_style_text_font(d, &lv_font_montserrat_10, 0);
+    lv_obj_set_style_text_font(d, &lv_font_montserrat_12, 0);
     lv_obj_set_style_text_color(d, lv_color_hex(TC_TEXT2), 0);
   }
 }

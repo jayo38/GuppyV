@@ -35,6 +35,10 @@ class Selector {
   lv_obj_t *cont;
   lv_obj_t *label;
   lv_obj_t *btnm;
+  lv_obj_t *slider = NULL;   // vertical: barra con posiciones fijas
+  lv_obj_t *val_lbl = NULL;  // vertical: valor elegido en grande
+  void sync_slider();
+  static void _slider_cb(lv_event_t *e);
   std::vector<const char*> map;
   uint32_t selector_idx;
 };

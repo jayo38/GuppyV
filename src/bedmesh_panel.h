@@ -40,6 +40,7 @@ class BedMeshPanel : public NotifyConsumer {
   void show_table_view();
   void show_3d_fullscreen();
   void apply_portrait_table_layout();
+  void reset_scroll();
   void handle_canvas_scroll(lv_event_t *event);
   void handle_canvas_gesture(lv_event_t *event);
   void scroll_check_timer_callback();

@@ -61,12 +61,12 @@ WifiRowItem::WifiRowItem(lv_obj_t *parent,
   lv_label_set_text(name_lbl, ssid.c_str());
   lv_label_set_long_mode(name_lbl, LV_LABEL_LONG_DOT);
   lv_obj_set_width(name_lbl, LV_PCT(100));
-  lv_obj_set_style_text_font(name_lbl, &lv_font_montserrat_14, 0);
+  lv_obj_set_style_text_font(name_lbl, &lv_font_montserrat_16, 0);
 
   if (connected) {
     lv_obj_t *sub = lv_label_create(text_col);
     lv_label_set_text(sub, "Connected");
-    lv_obj_set_style_text_font(sub, &lv_font_montserrat_10, 0);
+    lv_obj_set_style_text_font(sub, &lv_font_montserrat_12, 0);
     lv_obj_set_style_text_color(sub, lv_color_hex(TC_OK), 0);
   }
 

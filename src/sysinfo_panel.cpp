@@ -399,7 +399,7 @@ SysInfoPanel::SysInfoPanel()
     lv_obj_move_to_index(t, 0);
 
     lv_obj_t *list = pui_list(cont);
-    lv_obj_set_style_text_font(list, &lv_font_montserrat_12, 0);
+    lv_obj_set_style_text_font(list, &lv_font_montserrat_14, 0);
     lv_obj_move_to_index(list, 1);
     lv_obj_t *card = pui_card(list);
     lv_obj_set_style_pad_all(card, 4, 0);
@@ -420,7 +420,7 @@ SysInfoPanel::SysInfoPanel()
     }
     for (lv_obj_t *dd : {display_sleep_dd, brightness_dd, loglevel_dd, ui_theme_dd, theme_dd, def_temp_dd}) {
       lv_obj_set_width(dd, 118);
-      lv_obj_set_style_text_font(dd, &lv_font_montserrat_12, 0);
+      lv_obj_set_style_text_font(dd, &lv_font_montserrat_14, 0);
     }
     // info de red/version en su propia tarjeta
     lv_obj_t *info = pui_card(list);
@@ -630,12 +630,12 @@ void SysInfoPanel::show_reset_options() {
 
     lv_obj_t *lbl = lv_label_create(btn);
     lv_label_set_text(lbl, lbl_text);
-    lv_obj_set_style_text_font(lbl, &lv_font_montserrat_12, 0);
+    lv_obj_set_style_text_font(lbl, &lv_font_montserrat_14, 0);
     lv_obj_set_width(lbl, LV_PCT(100));
 
     lv_obj_t *desc = lv_label_create(btn);
     lv_label_set_text(desc, desc_text);
-    lv_obj_set_style_text_font(desc, &lv_font_montserrat_10, 0);
+    lv_obj_set_style_text_font(desc, &lv_font_montserrat_12, 0);
     lv_obj_set_width(desc, LV_PCT(100));
     lv_label_set_long_mode(desc, LV_LABEL_LONG_WRAP);
 

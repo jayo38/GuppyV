@@ -157,7 +157,7 @@ WifiPanel::WifiPanel(std::mutex &l)
   }
   lv_obj_set_style_pad_all(pm_btn, 2, 0);
   lv_label_set_text(pm_label, "Low Latency: OFF");
-  lv_obj_set_style_text_font(pm_label, &lv_font_montserrat_12, 0);
+  lv_obj_set_style_text_font(pm_label, &lv_font_montserrat_14, 0);
   lv_obj_set_style_text_decor(pm_label, LV_TEXT_DECOR_UNDERLINE, 0);
   lv_obj_center(pm_label);
 
@@ -165,7 +165,7 @@ WifiPanel::WifiPanel(std::mutex &l)
   lv_label_set_long_mode(pm_hint, LV_LABEL_LONG_WRAP);
   lv_obj_set_style_text_align(pm_hint, LV_TEXT_ALIGN_CENTER, 0);
   lv_label_set_text(pm_hint, "steadier WiFi - no power-save/roam/BT");
-  lv_obj_set_style_text_font(pm_hint, &lv_font_montserrat_10, 0);
+  lv_obj_set_style_text_font(pm_hint, &lv_font_montserrat_12, 0);
   lv_obj_set_style_text_color(pm_hint, lv_color_hex(TC_TEXT2), 0);
 
   {
@@ -187,7 +187,7 @@ WifiPanel::WifiPanel(std::mutex &l)
     // cabecera: titulo + boton Scan
     lv_obj_t *head = pui_row(cont);
     lv_obj_move_to_index(head, 0);
-    pui_label(head, LV_SYMBOL_WIFI "  WiFi Networks", &lv_font_montserrat_16, TC_TITLE);
+    pui_label(head, LV_SYMBOL_WIFI "  WiFi Networks", &lv_font_montserrat_18, TC_TITLE);
     lv_obj_t *scan = lv_btn_create(head);
     lv_obj_set_size(scan, LV_SIZE_CONTENT, 30);
     lv_obj_set_style_radius(scan, 15, 0);
@@ -197,7 +197,7 @@ WifiPanel::WifiPanel(std::mutex &l)
     lv_obj_set_style_shadow_width(scan, 0, 0);
     lv_obj_t *sl = lv_label_create(scan);
     lv_label_set_text(sl, LV_SYMBOL_REFRESH "  Scan");
-    lv_obj_set_style_text_font(sl, &lv_font_montserrat_12, 0);
+    lv_obj_set_style_text_font(sl, &lv_font_montserrat_14, 0);
     lv_obj_center(sl);
     lv_obj_add_event_cb(scan, [](lv_event_t *e) {
       if (lv_event_get_code(e) == LV_EVENT_CLICKED) ((WifiPanel *)e->user_data)->foreground();
@@ -232,7 +232,7 @@ WifiPanel::WifiPanel(std::mutex &l)
     lv_obj_set_flex_align(prompt_cont, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
     lv_obj_set_width(wifi_label, LV_PCT(100));
     lv_obj_set_style_text_align(wifi_label, LV_TEXT_ALIGN_LEFT, 0);
-    lv_obj_set_style_text_font(wifi_label, &lv_font_montserrat_12, 0);
+    lv_obj_set_style_text_font(wifi_label, &lv_font_montserrat_14, 0);
     lv_obj_set_width(pw_row, LV_PCT(100));
 
     // Low Latency como tarjeta con interruptor visual (pm_btn sigue siendo el control)
@@ -242,9 +242,9 @@ WifiPanel::WifiPanel(std::mutex &l)
     lv_obj_set_style_pad_all(pm_cont, 10, 0);
     lv_obj_set_flex_align(pm_cont, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
     lv_obj_set_style_text_align(pm_hint, LV_TEXT_ALIGN_LEFT, 0);
-    lv_obj_set_style_text_font(pm_hint, &lv_font_montserrat_10, 0);
+    lv_obj_set_style_text_font(pm_hint, &lv_font_montserrat_12, 0);
     lv_obj_set_style_text_decor(pm_label, LV_TEXT_DECOR_NONE, 0);
-    lv_obj_set_style_text_font(pm_label, &lv_font_montserrat_14, 0);
+    lv_obj_set_style_text_font(pm_label, &lv_font_montserrat_16, 0);
     lv_obj_set_style_text_color(pm_label, lv_color_hex(TC_WHITE), 0);
     lv_obj_set_style_bg_opa(pm_btn, LV_OPA_COVER, LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_bg_color(pm_btn, lv_color_hex(TC_BTN_NEUTRAL), LV_PART_MAIN | LV_STATE_DEFAULT);
@@ -350,7 +350,7 @@ void WifiPanel::rebuild_wifi_rows() {
   auto make_group_label = [&](const char *text) {
     lv_obj_t *l = lv_label_create(wifi_list_cont);
     lv_label_set_text(l, text);
-    lv_obj_set_style_text_font(l, &lv_font_montserrat_10, 0);
+    lv_obj_set_style_text_font(l, &lv_font_montserrat_12, 0);
     lv_obj_set_style_text_color(l, lv_color_hex(TC_TEXT2), 0);
     lv_obj_set_style_pad_top(l, 8, 0);
     lv_obj_set_style_pad_bottom(l, 2, 0);

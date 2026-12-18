@@ -148,7 +148,7 @@ GuppyScreen *GuppyScreen::init(std::function<void(lv_color_t, lv_color_t)> hal_i
    * on style_container (applied to every obj via theme_apply_cb) propagates
    * via LV_STYLE_PROP_INHERIT to descendant labels too. */
   if (lv_disp_get_physical_hor_res(NULL) <= 480) {
-    lv_style_set_text_font(&style_container, &lv_font_montserrat_10);
+    lv_style_set_text_font(&style_container, &lv_font_montserrat_12);
   }
 
 //  lv_style_init(&style_imgbtn_default);
@@ -234,6 +234,12 @@ GuppyScreen *GuppyScreen::init(std::function<void(lv_color_t, lv_color_t)> hal_i
    * sensor data so the home panel renders something visible. */
   gs->init_panel.sim_hide();
   gs->main_panel.sim_setup_mock_data();
+  if (getenv("GUPPY_TOAST_DEMO")) {
+    lv_timer_t *td = lv_timer_create([](lv_timer_t *t) {
+      ((NotificationManager *)t->user_data)->sim_demo();
+    }, 3000, &gs->notification_manager);
+    lv_timer_set_repeat_count(td, 1);
+  }
 #endif
 
   return gs;

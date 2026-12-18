@@ -34,7 +34,7 @@ CommandItem::CommandItem(lv_obj_t *parent,
   lv_obj_set_flex_grow(label, 1);
   lv_label_set_long_mode(label, LV_LABEL_LONG_DOT);
   lv_label_set_text(label, "");
-  lv_obj_set_style_text_font(label, &lv_font_montserrat_16, 0);
+  lv_obj_set_style_text_font(label, &lv_font_montserrat_18, 0);
   lv_obj_set_style_text_color(label, lv_color_hex(TC_TITLE), 0);
   lv_obj_set_style_min_height(cont, 54, 0);
   lv_obj_set_style_border_color(cont, lv_color_hex(TC_DISABLED), 0);

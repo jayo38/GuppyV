@@ -29,7 +29,7 @@ ZOffsetPanel::ZOffsetPanel(KWebSocketClient &websocket_client, std::mutex &l)
   lv_obj_t *title = lv_label_create(panel_cont);
   lv_label_set_text(title, LV_SYMBOL_UP LV_SYMBOL_DOWN "  Z-Offset");
   lv_obj_set_width(title, LV_PCT(94));
-  lv_obj_set_style_text_font(title, &lv_font_montserrat_16, 0);
+  lv_obj_set_style_text_font(title, &lv_font_montserrat_18, 0);
   lv_obj_set_style_text_color(title, lv_color_hex(TC_TITLE), 0);
   lv_obj_move_to_index(title, 0);
 
@@ -57,7 +57,7 @@ ZOffsetPanel::ZOffsetPanel(KWebSocketClient &websocket_client, std::mutex &l)
     lv_obj_set_style_border_width(b, 0, 0);
     lv_obj_t *lbl = lv_label_create(b);
     lv_label_set_text(lbl, txt);
-    lv_obj_set_style_text_font(lbl, &lv_font_montserrat_14, 0);
+    lv_obj_set_style_text_font(lbl, &lv_font_montserrat_16, 0);
     lv_obj_set_style_text_color(lbl, c, 0);
     lv_obj_center(lbl);
   };
@@ -74,7 +74,7 @@ ZOffsetPanel::ZOffsetPanel(KWebSocketClient &websocket_client, std::mutex &l)
   lv_label_set_long_mode(auto_save_hint, LV_LABEL_LONG_WRAP);
   lv_obj_set_width(auto_save_hint, LV_PCT(94));
   lv_obj_set_style_text_align(auto_save_hint, LV_TEXT_ALIGN_CENTER, 0);
-  lv_obj_set_style_text_font(auto_save_hint, &lv_font_montserrat_12, 0);
+  lv_obj_set_style_text_font(auto_save_hint, &lv_font_montserrat_14, 0);
   lv_obj_set_style_text_color(auto_save_hint, lv_color_hex(TC_MUTED), 0);
 
   // bottom row: Reset | Back

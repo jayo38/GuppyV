@@ -49,14 +49,14 @@ PrinterSelectContainer::PrinterSelectContainer(PrinterSelectPanel &ps,
     lv_obj_set_style_pad_all(col, 0, 0);
     lv_obj_set_style_pad_row(col, 2, 0);
     lv_obj_set_flex_flow(col, LV_FLEX_FLOW_COLUMN);
-    lv_obj_t *nm = pui_label(col, pname.c_str(), &lv_font_montserrat_14, TC_WHITE);
+    lv_obj_t *nm = pui_label(col, pname.c_str(), &lv_font_montserrat_16, TC_WHITE);
     lv_label_set_long_mode(nm, LV_LABEL_LONG_DOT);
     lv_obj_set_width(nm, LV_PCT(100));
     if (active) {
-      lv_obj_t *b = pui_label(col, LV_SYMBOL_OK " Active", &lv_font_montserrat_10, TC_OK);
+      lv_obj_t *b = pui_label(col, LV_SYMBOL_OK " Active", &lv_font_montserrat_12, TC_OK);
       (void)b;
     }
-    pui_label(col, fmt::format("{}:{}", ip, port).c_str(), &lv_font_montserrat_10, TC_TEXT2);
+    pui_label(col, fmt::format("{}:{}", ip, port).c_str(), &lv_font_montserrat_12, TC_TEXT2);
     l = nullptr;
   } else {
   l = lv_label_create(cont);
@@ -73,7 +73,7 @@ PrinterSelectContainer::PrinterSelectContainer(PrinterSelectPanel &ps,
     lv_obj_set_style_radius(btn, 12, 0);
     lv_obj_set_style_bg_color(btn, lv_color_hex(TC_BTN_PRIMARY2), 0);
     lv_obj_set_style_shadow_width(btn, 0, 0);
-    lv_obj_set_style_text_font(l, &lv_font_montserrat_12, 0);
+    lv_obj_set_style_text_font(l, &lv_font_montserrat_14, 0);
   }
 
   lv_obj_add_event_cb(btn, [](lv_event_t *e) {
@@ -326,7 +326,7 @@ PrinterSelectPanel::PrinterSelectPanel()
     lv_obj_set_flex_align(left, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
     for (lv_obj_t *ta : {printer_name, moonraker_ip, moonraker_port}) {
       lv_obj_set_width(ta, LV_PCT(100));
-      lv_obj_set_style_text_font(ta, &lv_font_montserrat_12, 0);
+      lv_obj_set_style_text_font(ta, &lv_font_montserrat_14, 0);
       lv_obj_set_style_pad_ver(ta, 5, 0);
     }
     lv_obj_set_width(btn, LV_PCT(100));

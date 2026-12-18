@@ -91,13 +91,13 @@ FineTunePanel::FineTunePanel(KWebSocketClient &websocket_client, std::mutex &l)
       lv_obj_add_flag(lv_obj_get_child(vc, 0), LV_OBJ_FLAG_HIDDEN);
       lv_obj_t *lb = lv_obj_get_child(vc, 1);
       lv_obj_set_style_text_color(lb, lv_color_hex(TC_WHITE), 0);
-      lv_obj_set_style_text_font(lb, &lv_font_montserrat_12, 0);
+      lv_obj_set_style_text_font(lb, &lv_font_montserrat_14, 0);
       lv_obj_set_width(vc, 80);
       lv_obj_set_style_clip_corner(vc, true, 0);
       lv_obj_align(lb, LV_ALIGN_CENTER, 0, -8);
       lv_obj_t *hint = lv_label_create(vc);
       lv_label_set_text(hint, LV_SYMBOL_REFRESH " reset");
-      lv_obj_set_style_text_font(hint, &lv_font_montserrat_10, 0);
+      lv_obj_set_style_text_font(hint, &lv_font_montserrat_12, 0);
       lv_obj_set_style_text_color(hint, lv_color_hex(TC_TEXT2), 0);
       lv_obj_align(hint, LV_ALIGN_CENTER, 0, 12);
       lv_obj_add_flag(vc, LV_OBJ_FLAG_CLICKABLE);

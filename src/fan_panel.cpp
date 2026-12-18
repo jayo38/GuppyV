@@ -35,7 +35,7 @@ FanPanel::FanPanel(KWebSocketClient &websocket_client, std::mutex &lock)
   if (KUtils::is_portrait()) {
     lv_obj_t *title = lv_label_create(fanpanel_cont);
     lv_label_set_text(title, LV_SYMBOL_REFRESH "  Fans");
-    lv_obj_set_style_text_font(title, &lv_font_montserrat_16, 0);
+    lv_obj_set_style_text_font(title, &lv_font_montserrat_18, 0);
     lv_obj_set_style_text_color(title, lv_color_hex(TC_TITLE), 0);
     lv_obj_align(title, LV_ALIGN_TOP_LEFT, 12, 8);
 
@@ -182,11 +182,11 @@ void FanPanel::create_readonly_fans() {
       lv_obj_set_style_bg_opa(row, LV_OPA_COVER, 0);
       lv_obj_set_style_border_width(row, 1, 0);
       lv_obj_set_style_pad_ver(row, 14, 0);
-      lv_obj_set_style_text_font(name, &lv_font_montserrat_14, 0);
+      lv_obj_set_style_text_font(name, &lv_font_montserrat_16, 0);
     }
     lv_obj_t *val = lv_label_create(row);
     if (KUtils::is_portrait()) {
-      lv_obj_set_style_text_font(val, &lv_font_montserrat_14, 0);
+      lv_obj_set_style_text_font(val, &lv_font_montserrat_16, 0);
       lv_obj_set_style_text_color(val, lv_color_hex(TC_OK), 0);
     }
     lv_label_set_text(val, "-");

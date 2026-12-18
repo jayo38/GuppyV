@@ -47,12 +47,12 @@ FilePanel::FilePanel(lv_obj_t *parent)
   lv_label_set_long_mode(fname_label, LV_LABEL_LONG_SCROLL);
   lv_obj_set_width(fname_label, LV_PCT(100));
   lv_obj_set_style_pad_all(fname_label, 0, 0);
-  lv_obj_set_style_text_font(fname_label, &lv_font_montserrat_10, 0);
+  lv_obj_set_style_text_font(fname_label, &lv_font_montserrat_12, 0);
 
   // Setup detail label
   lv_obj_set_width(detail_label, LV_PCT(100));
   lv_obj_set_style_pad_all(detail_label, 0, 0);
-  lv_obj_set_style_text_font(detail_label, &lv_font_montserrat_10, 0);
+  lv_obj_set_style_text_font(detail_label, &lv_font_montserrat_12, 0);
 
   if (KUtils::is_portrait()) {
     /* Vertical: tarjeta con la miniatura a la izquierda y nombre + datos a la derecha. */
@@ -81,9 +81,9 @@ FilePanel::FilePanel(lv_obj_t *parent)
     lv_obj_clear_flag(col, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_set_parent(fname_label, col);
     lv_obj_set_parent(detail_label, col);
-    lv_obj_set_style_text_font(fname_label, &lv_font_montserrat_14, 0);
+    lv_obj_set_style_text_font(fname_label, &lv_font_montserrat_16, 0);
     lv_obj_set_style_text_color(fname_label, lv_color_hex(TC_WHITE), 0);
-    lv_obj_set_style_text_font(detail_label, &lv_font_montserrat_12, 0);
+    lv_obj_set_style_text_font(detail_label, &lv_font_montserrat_14, 0);
     lv_obj_set_style_text_color(detail_label, lv_color_hex(TC_TEXT2), 0);
   }
 }

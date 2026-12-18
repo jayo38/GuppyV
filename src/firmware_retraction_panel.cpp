@@ -92,7 +92,7 @@ FirmwareRetractionPanel::FirmwareRetractionPanel(KWebSocketClient &websocket_cli
   if (KUtils::is_portrait()) {
     lv_obj_t *title = lv_label_create(body);
     lv_label_set_text(title, LV_SYMBOL_REFRESH "  Retraction");
-    lv_obj_set_style_text_font(title, &lv_font_montserrat_16, 0);
+    lv_obj_set_style_text_font(title, &lv_font_montserrat_18, 0);
     lv_obj_set_style_text_color(title, lv_color_hex(TC_TITLE), 0);
     lv_obj_move_to_index(title, 0);
     lv_obj_set_style_pad_all(body, 8, 0);
@@ -126,7 +126,7 @@ FirmwareRetractionPanel::FirmwareRetractionPanel(KWebSocketClient &websocket_cli
     "Add a [firmware_retraction] section to\n"
     "printer.cfg and restart Klipper.");
   lv_obj_set_style_text_align(empty_lbl, LV_TEXT_ALIGN_CENTER, 0);
-  lv_obj_set_style_text_font(empty_lbl, &lv_font_montserrat_16, 0);
+  lv_obj_set_style_text_font(empty_lbl, &lv_font_montserrat_18, 0);
   lv_obj_set_height(empty_back_btn, 40);
   lv_obj_set_width(empty_back_btn, 140);
   lv_obj_t *eb_lbl = lv_label_create(empty_back_btn);
@@ -176,11 +176,11 @@ void FirmwareRetractionPanel::build_row(Field &f) {
 
     f.value = lv_label_create(col);
     lv_label_set_text(f.value, "-");
-    lv_obj_set_style_text_font(f.value, &lv_font_montserrat_20, 0);
+    lv_obj_set_style_text_font(f.value, &lv_font_montserrat_22, 0);
     lv_obj_set_style_text_color(f.value, lv_color_hex(TC_WHITE), 0);
     lv_obj_t *name = lv_label_create(col);
     lv_label_set_text(name, f.name);
-    lv_obj_set_style_text_font(name, &lv_font_montserrat_12, 0);
+    lv_obj_set_style_text_font(name, &lv_font_montserrat_14, 0);
     lv_obj_set_style_text_color(name, lv_color_hex(TC_TEXT2), 0);
 
     auto make_btn = [&](const char *sym, uint32_t accent) {
@@ -195,7 +195,7 @@ void FirmwareRetractionPanel::build_row(Field &f) {
       lv_obj_set_style_shadow_width(b, 0, 0);
       lv_obj_t *lbl = lv_label_create(b);
       lv_label_set_text(lbl, sym);
-      lv_obj_set_style_text_font(lbl, &lv_font_montserrat_20, 0);
+      lv_obj_set_style_text_font(lbl, &lv_font_montserrat_22, 0);
       lv_obj_set_style_text_color(lbl, lv_color_hex(TC_WHITE), 0);
       lv_obj_center(lbl);
       lv_obj_add_event_cb(b, &FirmwareRetractionPanel::_handle_callback, LV_EVENT_CLICKED, this);
@@ -222,13 +222,13 @@ void FirmwareRetractionPanel::build_row(Field &f) {
   lv_obj_t *name = lv_label_create(row);
   lv_label_set_text(name, f.name);
   lv_obj_set_flex_grow(name, 1);
-  lv_obj_set_style_text_font(name, &lv_font_montserrat_16, 0);
+  lv_obj_set_style_text_font(name, &lv_font_montserrat_18, 0);
   lv_obj_set_style_text_color(name, lv_color_hex(TC_TEXT2), 0);
 
   f.value = lv_label_create(row);
   lv_label_set_text(f.value, "-");
   lv_obj_set_width(f.value, 110);
-  lv_obj_set_style_text_font(f.value, &lv_font_montserrat_20, 0);
+  lv_obj_set_style_text_font(f.value, &lv_font_montserrat_22, 0);
   lv_obj_set_style_text_align(f.value, LV_TEXT_ALIGN_RIGHT, 0);
 
   // - / + buttons
@@ -238,7 +238,7 @@ void FirmwareRetractionPanel::build_row(Field &f) {
     lv_obj_set_style_bg_color(b, lv_palette_darken(LV_PALETTE_GREY, 2), LV_PART_MAIN);
     lv_obj_t *lbl = lv_label_create(b);
     lv_label_set_text(lbl, sym);
-    lv_obj_set_style_text_font(lbl, &lv_font_montserrat_20, 0);
+    lv_obj_set_style_text_font(lbl, &lv_font_montserrat_22, 0);
     lv_obj_center(lbl);
     lv_obj_add_event_cb(b, &FirmwareRetractionPanel::_handle_callback, LV_EVENT_CLICKED, this);
     return b;

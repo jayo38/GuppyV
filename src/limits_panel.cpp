@@ -15,12 +15,12 @@ LimitsPanel::LimitsPanel(KWebSocketClient &c, std::mutex &l)
   , velocity(limit_cont, "Velocity (mm/s)", &refresh_img, "Reset", &refresh_img, NULL, &LimitsPanel::_handle_callback, this, "")
   , acceleration(limit_cont, "Acceleration (mm/s2)", &refresh_img, "Reset", &refresh_img, NULL, &LimitsPanel::_handle_callback, this, "")
   , square_corner(limit_cont, "Square Corner (mm/s)", &refresh_img, "Reset", &refresh_img, NULL, &LimitsPanel::_handle_callback, this, "")
-  , accel_to_decel(limit_cont, "Accel to Decel (mm/s2)", &refresh_img, "Reset", &refresh_img, NULL, &LimitsPanel::_handle_callback, this, "")
+  , accel_to_decel(limit_cont, "Cruise ratio (%)", &refresh_img, "Reset", &refresh_img, NULL, &LimitsPanel::_handle_callback, this, "")
   , back_btn(cont, &back, "Back", &LimitsPanel::_handle_callback, this)
   , reset_all_btn(cont, &refresh_img, "Reset all", &LimitsPanel::_handle_callback, this)
   , max_velocity_default(1000)
   , max_accel_default(20000)
-  , max_accel_to_decel_default(10000)
+  , max_accel_to_decel_default(50)
   , square_corner_default(5)
 {
   lv_obj_move_background(cont);
@@ -38,7 +38,7 @@ LimitsPanel::LimitsPanel(KWebSocketClient &c, std::mutex &l)
     // Vertical: titulo, 4 tarjetas con deslizador y valor, y abajo "Reset all" + Back anchos.
     lv_obj_t *title = lv_label_create(cont);
     lv_label_set_text(title, LV_SYMBOL_SHUFFLE "  Speed Limits");
-    lv_obj_set_style_text_font(title, &lv_font_montserrat_16, 0);
+    lv_obj_set_style_text_font(title, &lv_font_montserrat_18, 0);
     lv_obj_set_style_text_color(title, lv_color_hex(TC_TITLE), 0);
     lv_obj_align(title, LV_ALIGN_TOP_LEFT, 12, 8);
 
@@ -63,7 +63,7 @@ LimitsPanel::LimitsPanel(KWebSocketClient &c, std::mutex &l)
     velocity.set_range(1, 1000);      velocity.update_value(300);
     acceleration.set_range(1, 20000); acceleration.update_value(4000);
     square_corner.set_range(0, 20);   square_corner.update_value(5);
-    accel_to_decel.set_range(1, 10000); accel_to_decel.update_value(2000);
+    accel_to_decel.set_range(0, 100); accel_to_decel.update_value(50);
 #endif
   } else {
     lv_obj_add_flag(reset_all_btn.get_container(), LV_OBJ_FLAG_HIDDEN);
@@ -93,9 +93,12 @@ void LimitsPanel::init(json &j) {
       acceleration.set_range(1, max_accel_default);
     }
 
-    if (v.contains("max_accel_to_decel")) {
-      max_accel_to_decel_default = v["max_accel_to_decel"].template get<int>();
-      accel_to_decel.set_range(1, max_accel_to_decel_default);
+    // Kalico / Klipper nuevo: minimum_cruise_ratio (0-1) sustituye a max_accel_to_decel; se muestra en %.
+    accel_to_decel.set_range(0, 100);
+    if (v.contains("minimum_cruise_ratio")) {
+      max_accel_to_decel_default = (int)(v["minimum_cruise_ratio"].template get<double>() * 100.0 + 0.5);
+    } else {
+      max_accel_to_decel_default = 50;
     }
 
     if (v.contains("square_corner_velocity")) {
@@ -115,9 +118,9 @@ void LimitsPanel::init(json &j) {
     acceleration.update_value(v.template get<int>());
   }
 
-  v = j["/result/status/toolhead/max_accel_to_decel"_json_pointer];
+  v = j["/result/status/toolhead/minimum_cruise_ratio"_json_pointer];
   if (!v.is_null()) {
-    accel_to_decel.update_value(v.template get<int>());
+    accel_to_decel.update_value((int)(v.template get<double>() * 100.0 + 0.5));
   }
 
   v = j["/result/status/toolhead/square_corner_velocity"_json_pointer];
@@ -142,9 +145,9 @@ void LimitsPanel::consume(json &j) {
     acceleration.update_value(v.template get<int>());
   }
 
-  v = j["/params/0/toolhead/max_accel_to_decel"_json_pointer];
+  v = j["/params/0/toolhead/minimum_cruise_ratio"_json_pointer];
   if (!v.is_null()) {
-    accel_to_decel.update_value(v.template get<int>());
+    accel_to_decel.update_value((int)(v.template get<double>() * 100.0 + 0.5));
   }
 
   v = j["/params/0/toolhead/square_corner_velocity"_json_pointer];
@@ -173,7 +176,7 @@ void LimitsPanel::handle_callback(lv_event_t *e) {
       ws.gcode_script(fmt::format("SET_VELOCITY_LIMIT ACCEL={}", v));
 
     } else if (obj == accel_to_decel.get_slider()) {
-      ws.gcode_script(fmt::format("SET_VELOCITY_LIMIT ACCEL_TO_DECEL={}", v));
+      ws.gcode_script(fmt::format("SET_VELOCITY_LIMIT MINIMUM_CRUISE_RATIO={:.2f}", v / 100.0));
       
     } else if (obj == square_corner.get_slider()) {
       ws.gcode_script(fmt::format("SET_VELOCITY_LIMIT SQUARE_CORNER_VELOCITY={}", v));
@@ -182,8 +185,8 @@ void LimitsPanel::handle_callback(lv_event_t *e) {
     
   } else if (lv_event_get_code(e) == LV_EVENT_CLICKED) {
     if (btn == reset_all_btn.get_container()) {
-      ws.gcode_script(fmt::format("SET_VELOCITY_LIMIT VELOCITY={} ACCEL={} ACCEL_TO_DECEL={} SQUARE_CORNER_VELOCITY={}",
-        max_velocity_default, max_accel_default, max_accel_to_decel_default, square_corner_default));
+      ws.gcode_script(fmt::format("SET_VELOCITY_LIMIT VELOCITY={} ACCEL={} MINIMUM_CRUISE_RATIO={:.2f} SQUARE_CORNER_VELOCITY={}",
+        max_velocity_default, max_accel_default, max_accel_to_decel_default / 100.0, square_corner_default));
     } else if (btn == velocity.get_off()) {
       ws.gcode_script(fmt::format("SET_VELOCITY_LIMIT VELOCITY={}", max_velocity_default));
 
@@ -191,7 +194,7 @@ void LimitsPanel::handle_callback(lv_event_t *e) {
       ws.gcode_script(fmt::format("SET_VELOCITY_LIMIT ACCEL={}", max_accel_default));
 
     } else if (btn == accel_to_decel.get_off()) {
-      ws.gcode_script(fmt::format("SET_VELOCITY_LIMIT ACCEL_TO_DECEL={}", max_accel_to_decel_default));
+      ws.gcode_script(fmt::format("SET_VELOCITY_LIMIT MINIMUM_CRUISE_RATIO={:.2f}", max_accel_to_decel_default / 100.0));
       
     } else if (btn == square_corner.get_off()) {
       ws.gcode_script(fmt::format("SET_VELOCITY_LIMIT SQUARE_CORNER_VELOCITY={}", square_corner_default));

@@ -38,7 +38,7 @@ TmcStatusPanel::TmcStatusPanel(KWebSocketClient &c,
     lv_obj_set_style_pad_all(warn, 8, 0);
     lv_obj_move_to_index(warn, 1);
     lv_obj_t *wl = pui_label(warn, LV_SYMBOL_WARNING "  Experimental, off by default. See the TMC datasheet.",
-                             &lv_font_montserrat_12, TC_WARN);
+                             &lv_font_montserrat_14, TC_WARN);
     lv_obj_set_width(wl, LV_PCT(100));
     lv_label_set_long_mode(wl, LV_LABEL_LONG_WRAP);
 
@@ -50,7 +50,7 @@ TmcStatusPanel::TmcStatusPanel(KWebSocketClient &c,
     lv_obj_set_style_pad_all(top, 10, 0);
     lv_obj_set_flex_flow(top, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(top, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_t *tl = pui_label(top, "Enable Metrics", &lv_font_montserrat_14, TC_WHITE);
+    lv_obj_t *tl = pui_label(top, "Enable Metrics", &lv_font_montserrat_16, TC_WHITE);
     lv_obj_move_to_index(tl, 0);
     lv_obj_clear_state(toggle, LV_STATE_CHECKED);
 

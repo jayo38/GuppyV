@@ -64,7 +64,7 @@ MacroItem::MacroItem(KWebSocketClient &c,
   lv_obj_set_flex_grow(macro_label, 1);
   lv_label_set_long_mode(macro_label, LV_LABEL_LONG_DOT);
   lv_label_set_text(macro_label, mname.c_str());
-  lv_obj_set_style_text_font(macro_label, &lv_font_montserrat_16, 0);
+  lv_obj_set_style_text_font(macro_label, &lv_font_montserrat_18, 0);
   lv_obj_set_style_text_color(macro_label, lv_color_hex(TC_TITLE), 0);
   lv_obj_set_style_min_height(top_cont, 46, 0);
   lv_obj_add_flag(macro_label, LV_OBJ_FLAG_CLICKABLE);
@@ -72,7 +72,7 @@ MacroItem::MacroItem(KWebSocketClient &c,
 
   // run button
   lv_obj_t *run_btn = lv_btn_create(top_cont);
-  lv_obj_set_style_text_font(run_btn, &lv_font_montserrat_10, LV_STATE_DEFAULT);
+  lv_obj_set_style_text_font(run_btn, &lv_font_montserrat_12, LV_STATE_DEFAULT);
   lv_obj_set_width(run_btn, 52); lv_obj_set_height(run_btn, 34); lv_obj_set_style_radius(run_btn, LV_RADIUS_CIRCLE, 0);
   lv_obj_t *run_btn_label = lv_label_create(run_btn);
   lv_label_set_text(run_btn_label, LV_SYMBOL_PLAY);

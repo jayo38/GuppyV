@@ -110,7 +110,7 @@ SpoolmanPanel::SpoolmanPanel(KWebSocketClient &c, std::mutex &l)
     lv_obj_set_style_border_width(spool_table, 1, 0);
     lv_obj_set_style_border_color(spool_table, lv_color_hex(TC_BORDER), 0);
     lv_obj_set_style_pad_all(spool_table, 0, 0);
-    lv_obj_set_style_text_font(spool_table, &lv_font_montserrat_10, LV_PART_ITEMS);
+    lv_obj_set_style_text_font(spool_table, &lv_font_montserrat_12, LV_PART_ITEMS);
     lv_obj_set_style_pad_all(spool_table, 4, LV_PART_ITEMS);
     lv_obj_set_style_bg_opa(spool_table, LV_OPA_TRANSP, LV_PART_ITEMS);
     lv_obj_set_style_border_width(spool_table, 0, LV_PART_ITEMS);
@@ -146,7 +146,7 @@ SpoolmanPanel::SpoolmanPanel(KWebSocketClient &c, std::mutex &l)
     lv_obj_set_flex_grow(switch_cont, 1);
     lv_obj_set_style_pad_all(switch_cont, 0, 0);
     lv_obj_t *sl = lv_obj_get_child(switch_cont, 1);
-    lv_obj_set_style_text_font(sl, &lv_font_montserrat_12, 0);
+    lv_obj_set_style_text_font(sl, &lv_font_montserrat_14, 0);
     lv_label_set_text(sl, "Archived");
     lv_obj_align(sl, LV_ALIGN_LEFT_MID, 10, 0);
     lv_obj_align(show_archived, LV_ALIGN_RIGHT_MID, -8, 0);
@@ -356,25 +356,25 @@ void SpoolmanPanel::populate_cards(std::vector<json> &sorted_spools) {
     lv_obj_set_width(nm, LV_PCT(100));
     lv_obj_set_height(nm, 18);
     lv_label_set_text(nm, name.c_str());
-    lv_obj_set_style_text_font(nm, &lv_font_montserrat_14, 0);
+    lv_obj_set_style_text_font(nm, &lv_font_montserrat_16, 0);
     lv_obj_set_style_text_color(nm, lv_color_hex(is_archived ? TC_MUTED : TC_TITLE), 0);
 
     lv_obj_t *sub = lv_label_create(col);
     lv_label_set_long_mode(sub, LV_LABEL_LONG_DOT);
     lv_obj_set_width(sub, LV_PCT(100));
     lv_label_set_text(sub, (vendor.empty() ? mat : (mat.empty() ? vendor : vendor + "  |  " + mat)).c_str());
-    lv_obj_set_style_text_font(sub, &lv_font_montserrat_10, 0);
+    lv_obj_set_style_text_font(sub, &lv_font_montserrat_12, 0);
     lv_obj_set_style_text_color(sub, lv_color_hex(TC_TEXT2), 0);
 
     lv_obj_t *st = lv_label_create(col);
     lv_label_set_text(st, fmt::format("{:.0f} g   {:.0f} m", weight, len).c_str());
-    lv_obj_set_style_text_font(st, &lv_font_montserrat_12, 0);
+    lv_obj_set_style_text_font(st, &lv_font_montserrat_14, 0);
     lv_obj_set_style_text_color(st, lv_color_hex(TC_TEXT2), 0);
 
     if (is_active) {
       lv_obj_t *ok = lv_label_create(card);
       lv_label_set_text(ok, LV_SYMBOL_OK);
-      lv_obj_set_style_text_font(ok, &lv_font_montserrat_20, 0);
+      lv_obj_set_style_text_font(ok, &lv_font_montserrat_22, 0);
       lv_obj_set_style_text_color(ok, lv_color_hex(TC_ACCENT), 0);
     } else {
       lv_obj_t *ab = lv_btn_create(card);

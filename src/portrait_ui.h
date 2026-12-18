@@ -37,7 +37,7 @@ static inline lv_obj_t *pui_label(lv_obj_t *parent, const char *text, const lv_f
 }
 
 static inline lv_obj_t *pui_title(lv_obj_t *parent, const char *text) {
-  return pui_label(parent, text, &lv_font_montserrat_16, TC_TITLE);
+  return pui_label(parent, text, &lv_font_montserrat_18, TC_TITLE);
 }
 
 /* columna que se desplaza, ocupa el espacio libre */
