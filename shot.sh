@@ -1,6 +1,6 @@
 #!/bin/bash
 # uso: shot.sh salida.png [x,y ...]  (coordenadas de la ventana 544x960)
-cd ~/guppysim
+cd ~/guppyv
 export GUPPY_SMALL_SCREEN=1 GUPPYSCREEN_VERSION=sim
 export LDFLAGS="-lm -Llibhv/lib -Lspdlog/build -l:libhv.a -latomic -lpthread -Lwpa_supplicant/wpa_supplicant/ -l:libwpa_client.a -lstdc++fs -l:libspdlog.a"
 make -j$(nproc) >/tmp/mk.log 2>&1 || { grep -m8 "error" /tmp/mk.log; exit 1; }
