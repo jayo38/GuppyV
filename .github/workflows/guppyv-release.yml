@@ -1,0 +1,60 @@
+# GuppyV: compila el binario ARM (Kobra 3) en GitHub y crea la release.
+# Uso: git tag v10 && git push origin v10  -> en ~10 min hay release "latest"
+# con los assets guppyscreen + update.sh que descarga el boton Update.
+name: GuppyV release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    env:
+      CROSS_COMPILE: arm-linux-gnueabihf-
+      CC: arm-linux-gnueabihf-gcc
+      CXX: arm-linux-gnueabihf-g++
+      GUPPY_SMALL_SCREEN: "1"
+      EVDEV_CALIBRATE: "1"
+      GUPPYSCREEN_VERSION: GuppyV-${{ github.ref_name }}
+
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        submodules: recursive
+
+    - name: toolchain ARM
+      run: |
+        sudo apt-get update -qq
+        sudo apt-get install -y -qq gcc-arm-linux-gnueabihf g++-arm-linux-gnueabihf cmake
+
+    - name: parches spdlog / lvgl
+      run: |
+        cd spdlog && (git apply --check ../patches/0002-spdlog_fmt_initializer_list.patch && git apply ../patches/0002-spdlog_fmt_initializer_list.patch || echo "spdlog: parche no aplicado") && cd ..
+        cd lvgl && (git apply --check ../patches/0003-lvgl-dpi-text-scale.patch && git apply ../patches/0003-lvgl-dpi-text-scale.patch || echo "lvgl: parche no aplicado") && cd ..
+
+    - name: librerias
+      run: make wpaclient && make libhv.a && make libspdlog.a
+
+    - name: guppyscreen
+      run: |
+        make -j$(nproc)
+        arm-linux-gnueabihf-strip -o guppyscreen build/bin/guppyscreen
+        cp kobra3/update.sh update.sh
+        file guppyscreen
+        strings guppyscreen | grep -m1 "GuppyV-"
+
+    - name: release
+      if: startsWith(github.ref, 'refs/tags/')
+      uses: softprops/action-gh-release@v2
+      with:
+        files: |
+          guppyscreen
+          update.sh
+        generate_release_notes: true
+        make_latest: true
+        fail_on_unmatched_files: true
