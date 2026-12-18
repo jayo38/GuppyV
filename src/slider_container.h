@@ -69,6 +69,7 @@ class SliderContainer {
   lv_obj_t *slider_value;
   ButtonContainer max_btn;
   std::string unit;
+  bool portrait = false;
 };
 
 #endif // __SLIDER_CONTAINER_H__

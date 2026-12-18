@@ -1,4 +1,5 @@
 #include "print_status_panel.h"
+#include "theme_colors.h"
 #include "finetune_panel.h"
 #include "state.h"
 #include "utils.h"
@@ -167,6 +168,120 @@ PrintStatusPanel::PrintStatusPanel(KWebSocketClient &websocket_client,
   //row 2
   lv_obj_set_grid_cell(buttons_cont, LV_GRID_ALIGN_STRETCH, 0, 2, LV_GRID_ALIGN_STRETCH, 1, 1);
 
+
+  if (KUtils::is_portrait()) {
+    /* Vertical: tarjeta con anillo de progreso, tarjeta de datos y botones anchos. */
+    const lv_color_t card_bg = lv_color_hex(TC_CARD), card_bd = lv_color_hex(TC_BORDER);
+    auto style_card = [&](lv_obj_t *o) {
+      lv_obj_set_style_bg_color(o, card_bg, 0);
+      lv_obj_set_style_bg_opa(o, LV_OPA_COVER, 0);
+      lv_obj_set_style_radius(o, 16, 0);
+      lv_obj_set_style_border_width(o, 1, 0);
+      lv_obj_set_style_border_color(o, card_bd, 0);
+    };
+    lv_obj_set_style_pad_all(status_cont, 6, 0);
+    lv_obj_set_style_pad_row(status_cont, 6, 0);
+    lv_obj_set_flex_flow(status_cont, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_flex_align(status_cont, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_move_to_index(thumbnail_cont, 0);
+    lv_obj_move_to_index(detail_cont, 1);
+    lv_obj_move_to_index(buttons_cont, 2);
+
+    // --- tarjeta superior: "Printing" + nombre + anillo ---
+    lv_obj_set_width(thumbnail_cont, LV_PCT(100));
+    style_card(thumbnail_cont);
+    lv_obj_set_style_pad_all(thumbnail_cont, 8, 0);
+    lv_obj_set_style_pad_row(thumbnail_cont, 4, 0);
+    lv_obj_set_flex_align(thumbnail_cont, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_add_flag(thumbnail, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_add_flag(pbar_cont, LV_OBJ_FLAG_HIDDEN);
+
+    lv_obj_t *printing_lbl = lv_label_create(thumbnail_cont);
+    lv_label_set_text(printing_lbl, "Printing:");
+    lv_obj_set_style_text_font(printing_lbl, &lv_font_montserrat_10, 0);
+    lv_obj_set_style_text_color(printing_lbl, lv_color_hex(TC_MUTED), 0);
+    lv_obj_move_to_index(printing_lbl, 0);
+    lv_obj_set_style_text_font(filename_label, &lv_font_montserrat_14, 0);
+    lv_obj_set_style_text_color(filename_label, lv_color_hex(TC_WHITE), 0);
+
+    progress_arc = lv_arc_create(thumbnail_cont);
+    lv_obj_set_size(progress_arc, 124, 124);
+    lv_arc_set_rotation(progress_arc, 270);
+    lv_arc_set_bg_angles(progress_arc, 0, 360);
+    lv_arc_set_range(progress_arc, 0, 100);
+    lv_arc_set_value(progress_arc, 0);
+    lv_obj_remove_style(progress_arc, NULL, LV_PART_KNOB);
+    lv_obj_clear_flag(progress_arc, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_style_arc_width(progress_arc, 11, LV_PART_MAIN);
+    lv_obj_set_style_arc_width(progress_arc, 11, LV_PART_INDICATOR);
+    lv_obj_set_style_arc_color(progress_arc, lv_color_hex(TC_BORDER), LV_PART_MAIN);
+    lv_obj_set_style_arc_color(progress_arc, lv_color_hex(TC_ACCENT), LV_PART_INDICATOR);
+    lv_obj_move_to_index(filename_label, 1);
+    lv_obj_move_to_index(progress_arc, 2);
+    lv_obj_set_parent(progress_label, progress_arc);
+    lv_obj_set_style_text_font(progress_label, &lv_font_montserrat_20, 0);
+    lv_obj_set_style_text_color(progress_label, lv_color_hex(TC_WHITE), 0);
+    lv_obj_center(progress_label);
+
+    // --- tarjeta de datos: 2 columnas x 5 filas, sin bordes ---
+    lv_obj_set_width(detail_cont, LV_PCT(100));
+    lv_obj_set_height(detail_cont, 5 * 27 + 12);
+    style_card(detail_cont);
+    lv_obj_set_style_pad_all(detail_cont, 6, 0);
+    lv_obj_set_style_pad_column(detail_cont, 8, 0);
+    ImageLabel *metrics[] = {&extruder_temp, &bed_temp, &chamber_temp, &print_speed, &z_offset,
+                             &flow_rate, &layers, &elapsed, &fan0, &time_left};
+    for (ImageLabel *m : metrics) {
+      lv_obj_t *c = m->get_container();
+      lv_obj_set_style_border_width(c, 0, 0);
+      lv_obj_set_style_bg_opa(c, LV_OPA_TRANSP, 0);
+      lv_obj_set_style_pad_ver(c, 0, 0);
+      lv_obj_set_style_text_font(c, &lv_font_montserrat_12, 0);
+      lv_img_set_zoom(lv_obj_get_child(c, 0), 64);
+    }
+
+    // --- botones: fila 1 Pause/Resume + Cancel, fila 2 resto ---
+    lv_obj_set_size(buttons_cont, LV_PCT(100), 2 * 44 + 6);
+    lv_obj_set_flex_flow(buttons_cont, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_flex_align(buttons_cont, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
+    lv_obj_set_style_pad_row(buttons_cont, 6, 0);
+    auto make_row = [&]() {
+      lv_obj_t *r = lv_obj_create(buttons_cont);
+      lv_obj_remove_style_all(r);
+      lv_obj_set_size(r, LV_PCT(100), 44);
+      lv_obj_set_flex_flow(r, LV_FLEX_FLOW_ROW);
+      lv_obj_set_flex_align(r, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+      lv_obj_set_style_pad_column(r, 6, 0);
+      lv_obj_clear_flag(r, LV_OBJ_FLAG_SCROLLABLE);
+      return r;
+    };
+    lv_obj_t *row1 = make_row();
+    lv_obj_t *row2 = make_row();
+
+    pause_btn.set_text(LV_SYMBOL_PAUSE "  Pause");
+    resume_btn.set_text(LV_SYMBOL_PLAY "  Resume");
+    cancel_btn.set_text(LV_SYMBOL_STOP "  Cancel");
+    emergency_btn.set_text("E-Stop");
+    pause_btn.set_accent(lv_color_hex(TC_MUTED));
+    resume_btn.set_accent(lv_color_hex(TC_OK));
+    cancel_btn.set_accent(lv_color_hex(TC_DANGER));
+    ButtonContainer *top[] = {&pause_btn, &resume_btn, &cancel_btn};
+    for (ButtonContainer *b : top) {
+      b->make_wide(NULL, 0);
+      lv_obj_set_parent(b->get_container(), row1);
+      lv_obj_set_size(b->get_container(), LV_PCT(48), 44);
+      lv_obj_set_flex_grow(b->get_container(), 0);
+    }
+    ButtonContainer *rest[] = {&finetune_btn, &objects_btn, &emergency_btn, &back_btn};
+    for (ButtonContainer *b : rest) {
+      b->make_wide(NULL, 0);
+      lv_obj_set_parent(b->get_container(), row2);
+      lv_obj_set_size(b->get_container(), 56, 44);
+      lv_obj_set_flex_grow(b->get_container(), 1);
+      lv_obj_set_style_text_font(b->get_label(), &lv_font_montserrat_10, 0);
+    }
+  }
+
   // ---- completion overlay (own full-screen layer, shown by show_completion) ----
   complete_cont = lv_obj_create(lv_scr_act());
   lv_obj_move_background(complete_cont);
@@ -190,7 +305,7 @@ PrintStatusPanel::PrintStatusPanel(KWebSocketClient &websocket_client,
 
   complete_stats = lv_label_create(complete_cont);
   lv_obj_set_style_text_align(complete_stats, LV_TEXT_ALIGN_CENTER, 0);
-  lv_obj_set_style_text_color(complete_stats, lv_palette_lighten(LV_PALETTE_GREY, 2), 0);
+  lv_obj_set_style_text_color(complete_stats, lv_color_hex(TC_TEXT2), 0);
   lv_label_set_text(complete_stats, "");
 
   complete_done_btn = lv_btn_create(complete_cont);
@@ -255,6 +370,7 @@ void PrintStatusPanel::show_completion(const std::string &state) {
 void PrintStatusPanel::reset() {
   lv_obj_move_background(complete_cont);  // a new print clears any completion summary
   lv_bar_set_value(progress_bar, 0, LV_ANIM_OFF);
+  if (progress_arc) lv_arc_set_value(progress_arc, 0);
   lv_label_set_text(progress_label, "0%");
   print_speed.update_label("0 mm/s");
   flow_rate.update_label("0.0 mm3/s");
@@ -358,6 +474,7 @@ void PrintStatusPanel::populate() {
     current_progress = v.template get<double>();
     int new_value = static_cast<int>(current_progress * 100);
     lv_bar_set_value(progress_bar, new_value, LV_ANIM_ON);
+    if (progress_arc) lv_arc_set_value(progress_arc, new_value);
     lv_label_set_text(progress_label, fmt::format("{}%", new_value).c_str());
     mini_print_status.update_progress(new_value);
   }
@@ -608,6 +725,7 @@ void PrintStatusPanel::consume(json &j) {
   if (!v.is_null()) {
     int new_value = static_cast<int>(v.template get<double>() * 100);
     lv_bar_set_value(progress_bar, new_value, LV_ANIM_ON);
+    if (progress_arc) lv_arc_set_value(progress_arc, new_value);
     lv_label_set_text(progress_label, fmt::format("{}%", new_value).c_str());
     mini_print_status.update_progress(new_value);
   }
@@ -692,7 +810,7 @@ void PrintStatusPanel::handle_callback(lv_event_t *event) {
       delay = "\n\nStartup in progress — cancel is queued\n"
               "and will run when startup finishes.";
 
-    static const char *cancel_dlg_btns[] = {"Cancel Print", "Back", ""};
+    static const char *cancel_dlg_btns[] = {"Stop", "Back", ""};
     std::string cancel_msg = fmt::format("Cancel the print?{}", delay);
     lv_obj_t *mbox = lv_msgbox_create(NULL, NULL, cancel_msg.c_str(), cancel_dlg_btns, false);
     lv_obj_add_event_cb(mbox, [](lv_event_t *ev) {
@@ -710,7 +828,7 @@ void PrintStatusPanel::handle_callback(lv_event_t *event) {
     lv_obj_add_event_cb(btnm, [](lv_event_t *e) {
       lv_obj_draw_part_dsc_t *dsc = lv_event_get_draw_part_dsc(e);
       if (dsc->part == LV_PART_ITEMS && dsc->id == 0) {
-        dsc->rect_dsc->bg_color = lv_color_hex(0xC62828);
+        dsc->rect_dsc->bg_color = lv_color_hex(TC_DANGER_DARK);
         dsc->rect_dsc->bg_opa   = LV_OPA_COVER;
         dsc->label_dsc->color   = lv_color_white();
       }
@@ -852,7 +970,7 @@ void PrintStatusPanel::sim_setup_mock_data() {
   json mock = {{"params", {{
     {"print_stats", {
       {"filename", "BunnyHighResLongFilenameTest_v3.gcode"},
-      {"state", "printing"},
+      {"state", "standby"},
       {"print_duration", 600.0},
       {"filament_used", 1234.5},
       {"info", {{"current_layer", 12}, {"total_layer", 60}}}

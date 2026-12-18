@@ -1,4 +1,5 @@
 #include "macro_item.h"
+#include "theme_colors.h"
 #include "utils.h"
 #include "spdlog/spdlog.h"
 
@@ -35,10 +36,10 @@ MacroItem::MacroItem(KWebSocketClient &c,
   lv_obj_set_style_pad_row(cont, 0, 0);
   // match the console-commands row separator: a thin 1px bottom border
   lv_obj_set_style_border_side(cont, LV_BORDER_SIDE_BOTTOM, LV_PART_MAIN);
-  lv_obj_set_style_border_width(cont, 1, 0);
+  lv_obj_set_style_border_width(cont, 0, 0);
   // transparent by default; set_highlight fills it (the inner rows below are
   // kept transparent too, so the highlight reads as a solid band like console)
-  lv_obj_set_style_bg_opa(cont, LV_OPA_TRANSP, LV_PART_MAIN);
+  lv_obj_set_style_bg_color(cont, lv_color_hex(TC_CARD), LV_PART_MAIN); lv_obj_set_style_bg_opa(cont, LV_OPA_COVER, LV_PART_MAIN); lv_obj_set_style_radius(cont, 16, 0); lv_obj_set_style_pad_hor(cont, 8, 0); lv_obj_set_style_border_width(cont, 1, 0); lv_obj_set_style_border_color(cont, lv_color_hex(TC_BORDER), 0); lv_obj_set_style_border_side(cont, LV_BORDER_SIDE_FULL, 0);
   lv_obj_clear_flag(cont, LV_OBJ_FLAG_SCROLLABLE);
 
   // top row: [ * ] [ macro name (grows) ] [ play ]
@@ -63,13 +64,16 @@ MacroItem::MacroItem(KWebSocketClient &c,
   lv_obj_set_flex_grow(macro_label, 1);
   lv_label_set_long_mode(macro_label, LV_LABEL_LONG_DOT);
   lv_label_set_text(macro_label, mname.c_str());
+  lv_obj_set_style_text_font(macro_label, &lv_font_montserrat_16, 0);
+  lv_obj_set_style_text_color(macro_label, lv_color_hex(TC_TITLE), 0);
+  lv_obj_set_style_min_height(top_cont, 46, 0);
   lv_obj_add_flag(macro_label, LV_OBJ_FLAG_CLICKABLE);
   lv_obj_add_event_cb(macro_label, &MacroItem::_handle_expand, LV_EVENT_CLICKED, this);
 
   // run button
   lv_obj_t *run_btn = lv_btn_create(top_cont);
   lv_obj_set_style_text_font(run_btn, &lv_font_montserrat_10, LV_STATE_DEFAULT);
-  lv_obj_set_width(run_btn, 62);
+  lv_obj_set_width(run_btn, 52); lv_obj_set_height(run_btn, 34); lv_obj_set_style_radius(run_btn, LV_RADIUS_CIRCLE, 0);
   lv_obj_t *run_btn_label = lv_label_create(run_btn);
   lv_label_set_text(run_btn_label, LV_SYMBOL_PLAY);
   lv_obj_center(run_btn_label);
@@ -119,9 +123,9 @@ MacroItem::~MacroItem() {
 void MacroItem::update_favorite_icon() {
   lv_obj_set_style_img_recolor_opa(fav_img, LV_OPA_COVER, LV_PART_MAIN);
   if (favorite) {
-    lv_obj_set_style_img_recolor(fav_img, lv_palette_main(LV_PALETTE_AMBER), LV_PART_MAIN);
+    lv_obj_set_style_img_recolor(fav_img, lv_color_hex(TC_WARN), LV_PART_MAIN);
   } else {
-    lv_obj_set_style_img_recolor(fav_img, lv_palette_lighten(LV_PALETTE_GREY, 2), LV_PART_MAIN);
+    lv_obj_set_style_img_recolor(fav_img, lv_color_hex(TC_TEXT2), LV_PART_MAIN);
   }
 }
 
@@ -137,12 +141,12 @@ void MacroItem::set_visible(bool v) {
 void MacroItem::set_highlight(bool h) {
   highlighted = h;
   if (h) {
-    lv_obj_set_style_bg_color(cont, lv_palette_lighten(LV_PALETTE_GREY, 1), LV_PART_MAIN);
-    lv_obj_set_style_bg_opa(cont, LV_OPA_30, LV_PART_MAIN);
+    lv_obj_set_style_bg_color(cont, lv_color_hex(TC_CARD_HI), LV_PART_MAIN);
+    lv_obj_set_style_bg_opa(cont, LV_OPA_COVER, LV_PART_MAIN);
     // scroll the selected row's name so a long macro name is fully readable
     lv_label_set_long_mode(macro_label, LV_LABEL_LONG_SCROLL_CIRCULAR);
   } else {
-    lv_obj_set_style_bg_opa(cont, LV_OPA_TRANSP, LV_PART_MAIN);
+    lv_obj_set_style_bg_color(cont, lv_color_hex(TC_CARD), LV_PART_MAIN);
     lv_label_set_long_mode(macro_label, LV_LABEL_LONG_DOT);
   }
 }

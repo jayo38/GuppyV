@@ -1,5 +1,8 @@
 #include "tmc_status_panel.h"
+#include "theme_colors.h"
 #include "spdlog/spdlog.h"
+#include "utils.h"
+#include "portrait_ui.h"
 
 LV_IMG_DECLARE(back);
 
@@ -23,6 +26,39 @@ TmcStatusPanel::TmcStatusPanel(KWebSocketClient &c,
   
   lv_obj_set_flex_flow(cont, LV_FLEX_FLOW_COLUMN);
 
+  if (KUtils::is_portrait()) {
+    lv_obj_set_style_pad_all(cont, 8, 0);
+    lv_obj_set_style_pad_row(cont, 8, 0);
+    lv_obj_set_style_border_width(cont, 0, 0);
+    lv_obj_clear_flag(cont, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_t *t = pui_title(cont, LV_SYMBOL_SHUFFLE "  TMC Metrics");
+    lv_obj_move_to_index(t, 0);
+
+    lv_obj_t *warn = pui_card(cont);
+    lv_obj_set_style_pad_all(warn, 8, 0);
+    lv_obj_move_to_index(warn, 1);
+    lv_obj_t *wl = pui_label(warn, LV_SYMBOL_WARNING "  Experimental, off by default. See the TMC datasheet.",
+                             &lv_font_montserrat_12, TC_WARN);
+    lv_obj_set_width(wl, LV_PCT(100));
+    lv_label_set_long_mode(wl, LV_LABEL_LONG_WRAP);
+
+    // top = tarjeta "Enable Metrics" + interruptor
+    lv_obj_set_parent(top, cont);
+    lv_obj_move_to_index(top, 2);
+    lv_obj_set_size(top, LV_PCT(100), LV_SIZE_CONTENT);
+    pui_card_style(top);
+    lv_obj_set_style_pad_all(top, 10, 0);
+    lv_obj_set_flex_flow(top, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(top, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_t *tl = pui_label(top, "Enable Metrics", &lv_font_montserrat_14, TC_WHITE);
+    lv_obj_move_to_index(tl, 0);
+    lv_obj_clear_state(toggle, LV_STATE_CHECKED);
+
+    list = pui_list(cont);
+    lv_obj_move_to_index(list, 3);
+    lv_obj_add_flag(list, LV_OBJ_FLAG_SCROLLABLE);
+    pui_back(back_btn);
+  } else {
   lv_obj_set_size(top, LV_PCT(100), LV_SIZE_CONTENT);
   lv_obj_t *l = lv_label_create(top);
   lv_label_set_text(l, "TMC Metrics is experimental and disabled by default. "
@@ -33,6 +69,7 @@ TmcStatusPanel::TmcStatusPanel(KWebSocketClient &c,
 
   lv_obj_align(toggle, LV_ALIGN_RIGHT_MID, 0, 0);
   lv_obj_clear_state(toggle, LV_STATE_CHECKED);
+  }
 
   lv_obj_add_event_cb(toggle, [](lv_event_t *e) {
     lv_event_code_t code = lv_event_get_code(e);
@@ -47,8 +84,23 @@ TmcStatusPanel::TmcStatusPanel(KWebSocketClient &c,
     }
   }, LV_EVENT_VALUE_CHANGED, this);
 
-  lv_obj_add_flag(back_btn.get_container(), LV_OBJ_FLAG_FLOATING);  
-  lv_obj_align(back_btn.get_container(), LV_ALIGN_BOTTOM_RIGHT, 0, -20);
+  if (!KUtils::is_portrait()) {
+    lv_obj_add_flag(back_btn.get_container(), LV_OBJ_FLAG_FLOATING);
+    lv_obj_align(back_btn.get_container(), LV_ALIGN_BOTTOM_RIGHT, 0, -20);
+  }
+
+#ifdef SIMULATOR
+  if (KUtils::is_portrait()) {
+    json m = {{"i_rms", 706}, {"sg_result", 120}, {"semin", 2}, {"semax", 4},
+              {"seup", 1}, {"sedn", 1}, {"toff", 3}, {"tbl", 2}, {"hstrt", 4}, {"hend", 2}};
+    for (const char *n : {"tmc2209 stepper_x", "tmc2209 stepper_y"}) {
+      auto c = std::make_shared<TmcStatusContainer>(ws, list, n);
+      metrics.insert({n, c});
+      c->update(m);
+    }
+    lv_obj_add_state(toggle, LV_STATE_CHECKED);
+  }
+#endif
 
   ws.register_notify_update(this);    
 }
@@ -81,7 +133,7 @@ void TmcStatusPanel::init(json &j) {
 	s->second->update(el.value());
       } else {
 	spdlog::debug("tmc stepper created {}", el.key());
-	auto tmc_status_cont = std::make_shared<TmcStatusContainer>(ws, cont, el.key());
+	auto tmc_status_cont = std::make_shared<TmcStatusContainer>(ws, list ? list : cont, el.key());
 	metrics.insert({el.key(), tmc_status_cont});      
 	tmc_status_cont->update(el.value());
       }
@@ -102,12 +154,14 @@ void TmcStatusPanel::consume(json &j) {
 	s->second->update(el.value());
       } else {
 	spdlog::debug("tmc stepper created {}", el.key());
-	auto tmc_status_cont = std::make_shared<TmcStatusContainer>(ws, cont, el.key());
+	auto tmc_status_cont = std::make_shared<TmcStatusContainer>(ws, list ? list : cont, el.key());
 	metrics.insert({el.key(), tmc_status_cont});      
 	tmc_status_cont->update(el.value());
       }
     }
   }
 
-  lv_obj_move_foreground(back_btn.get_container());
+  if (!KUtils::is_portrait()) {
+    lv_obj_move_foreground(back_btn.get_container());
+  }
 }

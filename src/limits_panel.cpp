@@ -1,5 +1,7 @@
 #include "limits_panel.h"
+#include "theme_colors.h"
 #include "state.h"
+#include "utils.h"
 #include "spdlog/spdlog.h"
 
 LV_IMG_DECLARE(refresh_img);
@@ -12,9 +14,10 @@ LimitsPanel::LimitsPanel(KWebSocketClient &c, std::mutex &l)
   , limit_cont(lv_obj_create(cont))
   , velocity(limit_cont, "Velocity (mm/s)", &refresh_img, "Reset", &refresh_img, NULL, &LimitsPanel::_handle_callback, this, "")
   , acceleration(limit_cont, "Acceleration (mm/s2)", &refresh_img, "Reset", &refresh_img, NULL, &LimitsPanel::_handle_callback, this, "")
-  , square_corner(limit_cont, "Square Corner Velocity (mm/s)", &refresh_img, "Reset", &refresh_img, NULL, &LimitsPanel::_handle_callback, this, "")
-  , accel_to_decel(limit_cont, "Acceleration to Deceleration (mm/s2)", &refresh_img, "Reset", &refresh_img, NULL, &LimitsPanel::_handle_callback, this, "")
+  , square_corner(limit_cont, "Square Corner (mm/s)", &refresh_img, "Reset", &refresh_img, NULL, &LimitsPanel::_handle_callback, this, "")
+  , accel_to_decel(limit_cont, "Accel to Decel (mm/s2)", &refresh_img, "Reset", &refresh_img, NULL, &LimitsPanel::_handle_callback, this, "")
   , back_btn(cont, &back, "Back", &LimitsPanel::_handle_callback, this)
+  , reset_all_btn(cont, &refresh_img, "Reset all", &LimitsPanel::_handle_callback, this)
   , max_velocity_default(1000)
   , max_accel_default(20000)
   , max_accel_to_decel_default(10000)
@@ -30,7 +33,42 @@ LimitsPanel::LimitsPanel(KWebSocketClient &c, std::mutex &l)
   lv_obj_set_flex_flow(limit_cont, LV_FLEX_FLOW_COLUMN);
 
   lv_obj_align(back_btn.get_container(), LV_ALIGN_BOTTOM_RIGHT, 0, -20);
-  
+
+  if (KUtils::is_portrait()) {
+    // Vertical: titulo, 4 tarjetas con deslizador y valor, y abajo "Reset all" + Back anchos.
+    lv_obj_t *title = lv_label_create(cont);
+    lv_label_set_text(title, LV_SYMBOL_SHUFFLE "  Speed Limits");
+    lv_obj_set_style_text_font(title, &lv_font_montserrat_16, 0);
+    lv_obj_set_style_text_color(title, lv_color_hex(TC_TITLE), 0);
+    lv_obj_align(title, LV_ALIGN_TOP_LEFT, 12, 8);
+
+    lv_obj_set_size(limit_cont, LV_PCT(100), 366);
+    lv_obj_align(limit_cont, LV_ALIGN_TOP_MID, 0, 34);
+    lv_obj_set_style_bg_opa(limit_cont, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_border_width(limit_cont, 0, 0);
+    lv_obj_set_style_pad_all(limit_cont, 8, 0);
+    lv_obj_set_style_pad_row(limit_cont, 8, 0);
+    lv_obj_clear_flag(limit_cont, LV_OBJ_FLAG_SCROLLABLE);
+    SliderContainer *ss[] = {&velocity, &acceleration, &square_corner, &accel_to_decel};
+    for (auto *s : ss) lv_obj_add_flag(s->get_off(), LV_OBJ_FLAG_HIDDEN);  // el reset va abajo, uno para todos
+
+    reset_all_btn.make_wide(NULL, 0);
+    reset_all_btn.set_accent(lv_color_hex(TC_WARN));
+    lv_obj_set_size(reset_all_btn.get_container(), LV_PCT(94), 40);
+    lv_obj_align(reset_all_btn.get_container(), LV_ALIGN_BOTTOM_MID, 0, -58);
+    back_btn.make_wide(NULL, 0);
+    lv_obj_set_size(back_btn.get_container(), LV_PCT(94), 44);
+    lv_obj_align(back_btn.get_container(), LV_ALIGN_BOTTOM_MID, 0, -10);
+#ifdef SIMULATOR
+    velocity.set_range(1, 1000);      velocity.update_value(300);
+    acceleration.set_range(1, 20000); acceleration.update_value(4000);
+    square_corner.set_range(0, 20);   square_corner.update_value(5);
+    accel_to_decel.set_range(1, 10000); accel_to_decel.update_value(2000);
+#endif
+  } else {
+    lv_obj_add_flag(reset_all_btn.get_container(), LV_OBJ_FLAG_HIDDEN);
+  }
+
   ws.register_notify_update(this);
 }
 
@@ -143,7 +181,10 @@ void LimitsPanel::handle_callback(lv_event_t *e) {
     }
     
   } else if (lv_event_get_code(e) == LV_EVENT_CLICKED) {
-    if (btn == velocity.get_off()) {
+    if (btn == reset_all_btn.get_container()) {
+      ws.gcode_script(fmt::format("SET_VELOCITY_LIMIT VELOCITY={} ACCEL={} ACCEL_TO_DECEL={} SQUARE_CORNER_VELOCITY={}",
+        max_velocity_default, max_accel_default, max_accel_to_decel_default, square_corner_default));
+    } else if (btn == velocity.get_off()) {
       ws.gcode_script(fmt::format("SET_VELOCITY_LIMIT VELOCITY={}", max_velocity_default));
 
     } else if (btn == acceleration.get_off()) {

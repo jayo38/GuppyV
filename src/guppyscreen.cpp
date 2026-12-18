@@ -1,3 +1,4 @@
+#include "theme_colors.h"
 #include "guppyscreen.h"
 
 #include "config.h"
@@ -36,9 +37,9 @@ std::mutex GuppyScreen::lv_lock;
 GuppyScreen::GuppyScreen()
   : spoolman_panel(ws, lv_lock)
   , main_panel(ws, lv_lock, spoolman_panel)
-  , init_panel(main_panel, main_panel.get_tune_panel().get_bedmesh_panel(), lv_lock)
+  , init_panel(main_panel, main_panel.get_tune_panel().get_bedmesh_panel(), filament_runout_panel, lv_lock)
   , notification_manager(ws, lv_lock)
-  , filament_runout_panel(ws, lv_lock)
+  , filament_runout_panel(ws, lv_lock, [this]() { return main_panel.is_prompt_visible(); })
 {
   main_panel.create_panel();
 }
@@ -70,9 +71,9 @@ GuppyScreen *GuppyScreen::init(std::function<void(lv_color_t, lv_color_t)> hal_i
   ThemeConfig *theme_conf = ThemeConfig::get_instance();
   theme_conf->init(theme_config);
 
-  auto primary_color = theme_conf->get_json("/primary_color").empty()
-          ? lv_color_hex(0x2196F3)
-          : lv_color_hex(std::stoul(theme_conf->get<std::string>("/primary_color"), nullptr, 16));
+  tc_apply(conf->get_json("/ui_theme").empty() ? "medio" : conf->get<std::string>("/ui_theme"),
+           conf->get_json("/theme").empty() ? "blue" : conf->get<std::string>("/theme"));
+  auto primary_color = lv_color_hex(TC_ACCENT);
 
   auto secondary_color = theme_conf->get_json("/secondary_color").empty()
           ? lv_color_hex(0xF44336)
@@ -141,6 +142,7 @@ GuppyScreen *GuppyScreen::init(std::function<void(lv_color_t, lv_color_t)> hal_i
   lv_style_init(&style_container);
   lv_style_set_border_width(&style_container, 0);
   lv_style_set_radius(&style_container, 0);
+  lv_style_set_bg_color(&style_container, lv_color_hex(TC_BG));
   /* Force m10 on all lv_obj instances on small screens. Theme cascade alone
    * doesn't reach plain lv_label children of lv_btn etc.; setting text_font
    * on style_container (applied to every obj via theme_apply_cb) propagates
@@ -159,7 +161,7 @@ GuppyScreen *GuppyScreen::init(std::function<void(lv_color_t, lv_color_t)> hal_i
 
   lv_style_init(&style_imgbtn_disabled);
   lv_style_set_img_recolor_opa(&style_imgbtn_disabled, LV_OPA_100);
-  lv_style_set_img_recolor(&style_imgbtn_disabled, lv_palette_darken(LV_PALETTE_GREY, 1));
+  lv_style_set_img_recolor(&style_imgbtn_disabled, lv_color_hex(TC_ICON_DISABLED));
 
   /*Initia1ize the new theme from the current theme*/
 
@@ -247,8 +249,11 @@ void GuppyScreen::loop() {
   // Apply the user's configured brightness on startup. Fall back to whatever
   // the device already has if no value is stored.
   auto stored_b = conf->get_json("/display_brightness");
-  if (!stored_b.is_null()) {
+  if (!stored_b.is_null() && stored_b.template get<int>() > 0) {
     KUtils::backlight_set(stored_b.template get<int>());
+  } else if (KUtils::backlight_get() <= 0 && KUtils::backlight_max() > 0) {
+    // A restart while the display was asleep leaves the backlight at 0.
+    KUtils::backlight_set(KUtils::backlight_max());
   }
 
   // Cache sleep config; re-read only periodically so the hot loop doesn't
@@ -288,9 +293,8 @@ void GuppyScreen::loop() {
           fbdev_unblank();
           lv_obj_move_background(screen_saver);
           lv_obj_invalidate(lv_scr_act());
-          if (saved_brightness > 0) {
-            KUtils::backlight_set(saved_brightness);
-          }
+          KUtils::backlight_set(saved_brightness > 0 ? saved_brightness
+                                                     : KUtils::backlight_max());
           is_sleeping = false;
         }
       }
@@ -319,6 +323,19 @@ void GuppyScreen::new_theme_apply_cb(lv_theme_t *th, lv_obj_t *obj) {
     lv_obj_add_style(obj, &style_container, 0);
   }
 
+  /* Estilo moderno: botones y tarjetas con esquinas muy redondeadas */
+  static lv_style_t style_round;
+  static bool round_init = false;
+  if (!round_init) {
+    round_init = true;
+    lv_style_init(&style_round);
+    lv_style_set_radius(&style_round, 14);
+    lv_style_set_shadow_width(&style_round, 0);
+  }
+  if (lv_obj_check_type(obj, &lv_btn_class)) {
+    lv_obj_add_style(obj, &style_round, 0);
+  }
+
   if (lv_obj_check_type(obj, &lv_imgbtn_class)) {
 //    lv_obj_add_style(obj, &style_imgbtn_default, LV_STATE_DEFAULT);
     lv_obj_add_style(obj, &style_imgbtn_pressed, LV_STATE_PRESSED);
@@ -342,16 +359,14 @@ void GuppyScreen::save_calibration_coeff(lv_tc_coeff_t coeff) {
 void GuppyScreen::refresh_theme() {
   lv_theme_t *th = lv_theme_default_get();
   ThemeConfig *theme_conf = ThemeConfig::get_instance();
-  auto primary_color = theme_conf->get_json("/primary_color").empty()
-                       ? lv_color_hex(0x2196F3)
-                       : lv_color_hex(std::stoul(theme_conf->get<std::string>("/primary_color"), nullptr, 16));
+  auto primary_color = lv_color_hex(TC_ACCENT);
 
   auto secondary_color = theme_conf->get_json("/secondary_color").empty()
                          ? lv_color_hex(0xF44336)
                          : lv_color_hex(std::stoul(theme_conf->get<std::string>("/secondary_color"), nullptr, 16));
 
   lv_disp_t *disp = lv_disp_get_default();
-  lv_theme_t * new_theme =  lv_theme_default_init(disp, primary_color, secondary_color, true, th->font_normal);
+  lv_theme_t * new_theme =  lv_theme_default_init(disp, primary_color, secondary_color, tc_pal.dark, th->font_normal);
   lv_disp_set_theme(disp, new_theme);
   lv_style_set_img_recolor(&style_imgbtn_pressed, primary_color);
 }

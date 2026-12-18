@@ -1,0 +1,17 @@
+#!/bin/sh
+# /etc/init.d/S90guppyscreen (Debian del pendrive). S90helixscreen es un enlace a este archivo
+# para que main.sh lo siga lanzando igual. Relanza Guppy si se cae (bucle vigilante).
+D=/root/guppyscreen; PIDF=/tmp/guppy_vigilante.pid
+matar(){ for p in /proc/[0-9]*; do [ "$(cat $p/comm 2>/dev/null)" = guppyscreen ] && kill ${p#/proc/}; done; }
+start(){
+  [ -f $PIDF ] && kill -0 "$(cat $PIDF)" 2>/dev/null && { echo "Guppy ya estaba en marcha"; return; }
+  nohup sh -c "cd $D; while true; do ./guppyscreen > /tmp/guppyscreen.out 2>&1; sleep 3; done" >/dev/null 2>&1 &
+  echo $! > $PIDF; echo "Guppy arrancado"
+}
+stop(){
+  [ -f $PIDF ] && kill "$(cat $PIDF)" 2>/dev/null; rm -f $PIDF; matar; sleep 2; echo "Guppy parado"
+}
+case "$1" in
+  start) start;; stop) stop;; restart) stop; start;;
+  *) echo "uso: $0 start|stop|restart";;
+esac

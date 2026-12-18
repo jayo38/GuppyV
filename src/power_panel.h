@@ -42,6 +42,7 @@ class PowerPanel {
 
     std::map<std::string, lv_obj_t*> devices;
 
+    lv_obj_t *list = nullptr;
     lv_obj_t *recovery_cont = nullptr;
     lv_obj_t *recovery_status = nullptr;
     lv_obj_t *recovery_resume_btn = nullptr;

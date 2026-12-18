@@ -1,4 +1,5 @@
 #include "fan_panel.h"
+#include "theme_colors.h"
 #include "state.h"
 #include "utils.h"
 #include "spdlog/spdlog.h"
@@ -30,6 +31,26 @@ FanPanel::FanPanel(KWebSocketClient &websocket_client, std::mutex &lock)
 #endif
 
   lv_obj_align(back_btn.get_container(), LV_ALIGN_BOTTOM_RIGHT, 0, -20);
+
+  if (KUtils::is_portrait()) {
+    lv_obj_t *title = lv_label_create(fanpanel_cont);
+    lv_label_set_text(title, LV_SYMBOL_REFRESH "  Fans");
+    lv_obj_set_style_text_font(title, &lv_font_montserrat_16, 0);
+    lv_obj_set_style_text_color(title, lv_color_hex(TC_TITLE), 0);
+    lv_obj_align(title, LV_ALIGN_TOP_LEFT, 12, 8);
+
+    lv_obj_set_size(fans_cont, LV_PCT(100), 360);
+    lv_obj_align(fans_cont, LV_ALIGN_TOP_MID, 0, 34);
+    lv_obj_set_style_bg_opa(fans_cont, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_border_width(fans_cont, 0, 0);
+    lv_obj_set_style_pad_all(fans_cont, 8, 0);
+    lv_obj_set_style_pad_bottom(fans_cont, 0, 0);
+    lv_obj_set_style_pad_row(fans_cont, 10, 0);
+
+    back_btn.make_wide(NULL, 0);
+    lv_obj_set_size(back_btn.get_container(), LV_PCT(94), 44);
+    lv_obj_align(back_btn.get_container(), LV_ALIGN_BOTTOM_MID, 0, -10);
+  }
   ws.register_notify_update(this);
 }
 
@@ -90,6 +111,14 @@ void FanPanel::create_fans(json &f) {
     auto fptr = std::make_shared<SliderContainer>(fans_cont, display_name.c_str(), &cancel, "Off",
       &fan_on, "Max", fan_cb, this);
     fans.insert({key, fptr});
+    if (KUtils::is_portrait()) {
+      /* porcentaje grande y deslizador mas alto */
+      lv_obj_t *hdr = lv_obj_get_child(fptr->get_container(), 0);
+      if (hdr != NULL && lv_obj_get_child_cnt(hdr) > 1)
+        lv_obj_set_style_text_font(lv_obj_get_child(hdr, 1), &lv_font_montserrat_32, 0);
+      lv_obj_set_height(fptr->get_slider(), 24);
+      lv_obj_set_height(lv_obj_get_parent(fptr->get_slider()), 44);
+    }
     // lv_obj_set_grid_cell(fptr->get_container(), LV_GRID_ALIGN_CENTER, 0, 1, LV_GRID_ALIGN_CENTER, rowidx++, 1);
   }
 
@@ -129,6 +158,13 @@ void FanPanel::create_readonly_fans() {
     }
     lv_obj_t *row = lv_obj_create(fans_cont);
     lv_obj_set_size(row, LV_PCT(100), LV_SIZE_CONTENT);
+    if (KUtils::is_portrait()) {
+      lv_obj_set_style_bg_color(row, lv_color_hex(TC_CARD), 0);
+      lv_obj_set_style_bg_opa(row, LV_OPA_COVER, 0);
+      lv_obj_set_style_radius(row, 14, 0);
+      lv_obj_set_style_border_side(row, LV_BORDER_SIDE_FULL, 0);
+      lv_obj_set_style_border_color(row, lv_color_hex(TC_BORDER), 0);
+    }
     lv_obj_clear_flag(row, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_set_style_pad_hor(row, 10, 0);
     lv_obj_set_style_pad_ver(row, 10, 0);
@@ -140,9 +176,19 @@ void FanPanel::create_readonly_fans() {
 
     lv_obj_t *name = lv_label_create(row);
     lv_label_set_text(name, KUtils::fan_display_name(key).c_str());
-    lv_obj_set_style_text_color(name, lv_palette_lighten(LV_PALETTE_GREY, 2), 0);
+    lv_obj_set_style_text_color(name, lv_color_hex(TC_TEXT2), 0);
 
+    if (KUtils::is_portrait()) {
+      lv_obj_set_style_bg_opa(row, LV_OPA_COVER, 0);
+      lv_obj_set_style_border_width(row, 1, 0);
+      lv_obj_set_style_pad_ver(row, 14, 0);
+      lv_obj_set_style_text_font(name, &lv_font_montserrat_14, 0);
+    }
     lv_obj_t *val = lv_label_create(row);
+    if (KUtils::is_portrait()) {
+      lv_obj_set_style_text_font(val, &lv_font_montserrat_14, 0);
+      lv_obj_set_style_text_color(val, lv_color_hex(TC_OK), 0);
+    }
     lv_label_set_text(val, "-");
     ro_labels[key] = val;
   }

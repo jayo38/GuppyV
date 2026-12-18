@@ -50,10 +50,17 @@ class SpoolmanPanel {
   };
 
  private:
+  void populate_cards(std::vector<json> &sorted_spools);
+  void select_spool(int id);
+  void set_archived(uint32_t id, bool archived);
+  void handle_card_click(lv_event_t *e);
+  static void _handle_card_click(lv_event_t *e) { ((SpoolmanPanel*)e->user_data)->handle_card_click(e); }
   KWebSocketClient &ws;
   std::mutex &lv_lock;
   lv_obj_t *cont;
   lv_obj_t *spool_table;
+  lv_obj_t *list_cont;   // vertical: lista de tarjetas (sustituye a la tabla)
+  std::map<lv_obj_t*, uint32_t> card_ids;
   lv_obj_t *controls;
   lv_obj_t *switch_cont;
   lv_obj_t *show_archived;

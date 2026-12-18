@@ -51,6 +51,7 @@ private:
   ButtonContainer emergency_btn;
   ButtonContainer motoroff_btn;
   ButtonContainer back_btn;
+  ButtonContainer home_z_btn;
   Selector speed_selector;
   Selector distance_selector;
 };

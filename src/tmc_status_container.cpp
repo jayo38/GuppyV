@@ -1,5 +1,8 @@
 #include "tmc_status_container.h"
+#include "theme_colors.h"
 #include "spdlog/spdlog.h"
+#include "utils.h"
+#include "portrait_ui.h"
 
 TmcStatusContainer::TmcStatusContainer(KWebSocketClient &c,
 				       lv_obj_t *parent,
@@ -106,7 +109,34 @@ TmcStatusContainer::TmcStatusContainer(KWebSocketClient &c,
   lv_chart_set_zoom_x(chart, 5000);
   lv_obj_scroll_to_x(chart, LV_COORD_MAX, LV_ANIM_OFF);
 
-  lv_obj_set_flex_grow(stepper_config, 1);
+  if (KUtils::is_portrait()) {
+    pui_card_style(cont);
+    lv_obj_set_style_pad_all(cont, 8, 0);
+    lv_obj_set_style_pad_row(cont, 6, 0);
+    lv_obj_set_style_border_width(cont, 1, 0);
+    lv_obj_set_flex_flow(cont, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_flex_align(cont, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
+    lv_obj_set_width(chart_cont, LV_PCT(100));
+    lv_obj_set_style_pad_left(chart_cont, 0, 0);
+    lv_obj_set_style_bg_opa(chart_cont, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_border_width(chart_cont, 0, 0);
+    lv_obj_set_style_pad_all(chart_cont, 0, 0);
+    lv_obj_set_style_text_color(label, lv_color_hex(TC_WHITE), 0);
+    lv_obj_set_style_text_align(label, LV_TEXT_ALIGN_LEFT, 0);
+    lv_obj_set_style_text_font(legend, &lv_font_montserrat_10, 0);
+    lv_obj_set_flex_flow(legend, LV_FLEX_FLOW_ROW_WRAP);
+    lv_obj_set_style_bg_opa(legend, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_border_width(legend, 0, 0);
+    lv_obj_set_style_pad_column(legend, 8, 0);
+    lv_obj_set_size(chart, LV_PCT(100), 80);
+    lv_obj_set_style_bg_opa(stepper_config, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_border_width(stepper_config, 0, 0);
+    lv_obj_set_width(stepper_config, LV_PCT(100));
+    lv_obj_move_to_index(stepper_config, -1);
+    lv_obj_clear_flag(stepper_config, LV_OBJ_FLAG_SCROLLABLE);
+  }
+
+  lv_obj_set_flex_grow(stepper_config, KUtils::is_portrait() ? 0 : 1);
   lv_obj_set_height(stepper_config, LV_SIZE_CONTENT);
   lv_obj_set_flex_flow(stepper_config, LV_FLEX_FLOW_COLUMN);
   lv_obj_set_style_pad_row(stepper_config, 0, 0);

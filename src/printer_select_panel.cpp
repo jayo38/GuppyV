@@ -1,7 +1,9 @@
 #include "printer_select_panel.h"
+#include "theme_colors.h"
 #include "guppyscreen.h"
 #include "config.h"
 #include "utils.h"
+#include "portrait_ui.h"
 #include "hv/json.hpp"
 #include "subprocess.hpp"
 
@@ -27,15 +29,52 @@ PrinterSelectContainer::PrinterSelectContainer(PrinterSelectPanel &ps,
   lv_obj_clear_flag(cont, LV_OBJ_FLAG_SCROLLABLE);  
   lv_obj_set_flex_align(cont, LV_FLEX_ALIGN_SPACE_EVENLY, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);  
   lv_obj_set_style_border_width(cont, 2, 0);
-  
-  lv_obj_t *l = lv_label_create(cont);
+
+  const bool portrait = KUtils::is_portrait();
+  lv_obj_t *l;
+  if (portrait) {
+    bool active = false;
+    auto dp = Config::get_instance()->get_json("/default_printer");
+    if (!dp.is_null()) active = dp.template get<std::string>() == pname;
+    pui_card_style(cont, active ? TC_OK_BORDER : TC_BORDER);
+    lv_obj_set_style_pad_all(cont, 10, 0);
+    lv_obj_set_style_pad_column(cont, 6, 0);
+    lv_obj_set_flex_align(cont, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_t *col = lv_obj_create(cont);
+    lv_obj_set_height(col, LV_SIZE_CONTENT);
+    lv_obj_set_flex_grow(col, 1);
+    lv_obj_clear_flag(col, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_style_bg_opa(col, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_border_width(col, 0, 0);
+    lv_obj_set_style_pad_all(col, 0, 0);
+    lv_obj_set_style_pad_row(col, 2, 0);
+    lv_obj_set_flex_flow(col, LV_FLEX_FLOW_COLUMN);
+    lv_obj_t *nm = pui_label(col, pname.c_str(), &lv_font_montserrat_14, TC_WHITE);
+    lv_label_set_long_mode(nm, LV_LABEL_LONG_DOT);
+    lv_obj_set_width(nm, LV_PCT(100));
+    if (active) {
+      lv_obj_t *b = pui_label(col, LV_SYMBOL_OK " Active", &lv_font_montserrat_10, TC_OK);
+      (void)b;
+    }
+    pui_label(col, fmt::format("{}:{}", ip, port).c_str(), &lv_font_montserrat_10, TC_TEXT2);
+    l = nullptr;
+  } else {
+  l = lv_label_create(cont);
   lv_label_set_text(l, fmt::format("Name: {}\nIP: {}\nPort: {}", pname, ip, port).c_str());
   lv_obj_set_width(l, LV_PCT(55));
+  }
 
   lv_obj_t *btn = lv_btn_create(cont);
   l = lv_label_create(btn);
   lv_label_set_text(l, "Switch");
   lv_obj_center(l);
+  if (portrait) {
+    lv_obj_set_size(btn, LV_SIZE_CONTENT, 34);
+    lv_obj_set_style_radius(btn, 12, 0);
+    lv_obj_set_style_bg_color(btn, lv_color_hex(TC_BTN_PRIMARY2), 0);
+    lv_obj_set_style_shadow_width(btn, 0, 0);
+    lv_obj_set_style_text_font(l, &lv_font_montserrat_12, 0);
+  }
 
   lv_obj_add_event_cb(btn, [](lv_event_t *e) {
     lv_event_code_t code = lv_event_get_code(e);
@@ -73,6 +112,12 @@ PrinterSelectContainer::PrinterSelectContainer(PrinterSelectPanel &ps,
   l = lv_label_create(btn);
   lv_label_set_text(l, LV_SYMBOL_CLOSE);
   lv_obj_center(l);
+  if (portrait) {
+    lv_obj_set_size(btn, 34, 34);
+    lv_obj_set_style_radius(btn, 12, 0);
+    lv_obj_set_style_bg_color(btn, lv_color_hex(TC_DANGER), 0);
+    lv_obj_set_style_shadow_width(btn, 0, 0);
+  }
 
   lv_obj_add_event_cb(btn, [](lv_event_t *e) {
     lv_event_code_t code = lv_event_get_code(e);
@@ -230,6 +275,7 @@ PrinterSelectPanel::PrinterSelectPanel()
       p->add_printer(pname, ip, port);
 
       lv_obj_add_flag(p->kb, LV_OBJ_FLAG_HIDDEN);
+      if (KUtils::is_portrait()) lv_obj_clear_flag(p->back_btn.get_container(), LV_OBJ_FLAG_HIDDEN);
 
       if (conf->get_json("/default_printer").is_null()) {
         // connect to the one and only added printer
@@ -246,6 +292,50 @@ PrinterSelectPanel::PrinterSelectPanel()
   lv_obj_set_height(right, LV_PCT(100));
   lv_obj_set_flex_flow(right, LV_FLEX_FLOW_ROW_WRAP);
 
+  if (KUtils::is_portrait()) {
+    lv_obj_set_style_pad_all(cont, 8, 0);
+    lv_obj_set_style_pad_row(cont, 8, 0);
+    lv_obj_set_style_border_width(cont, 0, 0);
+    lv_obj_clear_flag(cont, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_t *t = pui_title(cont, LV_SYMBOL_DIRECTORY "  Printers & Remote");
+    lv_obj_move_to_index(t, 0);
+
+    lv_obj_set_flex_flow(top, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_style_pad_row(top, 8, 0);
+    lv_obj_set_style_bg_opa(top, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_border_width(top, 0, 0);
+    lv_obj_clear_flag(top, LV_OBJ_FLAG_SCROLLABLE);
+
+    // lista de impresoras arriba, formulario debajo
+    lv_obj_move_to_index(right, 0);
+    lv_obj_set_width(right, LV_PCT(100));
+    lv_obj_set_flex_grow(right, 1);
+    lv_obj_set_height(right, 0);
+    lv_obj_set_flex_flow(right, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_style_pad_all(right, 0, 0);
+    lv_obj_set_style_pad_row(right, 8, 0);
+    lv_obj_set_style_bg_opa(right, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_border_width(right, 0, 0);
+    lv_obj_add_flag(right, LV_OBJ_FLAG_SCROLLABLE);
+
+    pui_card_style(left);
+    lv_obj_set_width(left, LV_PCT(100));
+    lv_obj_set_height(left, LV_SIZE_CONTENT);
+    lv_obj_set_style_pad_all(left, 8, 0);
+    lv_obj_set_style_pad_row(left, 6, 0);
+    lv_obj_set_flex_align(left, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
+    for (lv_obj_t *ta : {printer_name, moonraker_ip, moonraker_port}) {
+      lv_obj_set_width(ta, LV_PCT(100));
+      lv_obj_set_style_text_font(ta, &lv_font_montserrat_12, 0);
+      lv_obj_set_style_pad_ver(ta, 5, 0);
+    }
+    lv_obj_set_width(btn, LV_PCT(100));
+    lv_obj_set_height(btn, 38);
+    lv_obj_set_style_radius(btn, 12, 0);
+    lv_obj_set_style_bg_color(btn, lv_color_hex(TC_BTN_PRIMARY2), 0);
+    lv_obj_set_style_shadow_width(btn, 0, 0);
+  }
+
   Config *conf = Config::get_instance();    
   const auto &configured_printers = conf->get<json>("/printers");
 
@@ -261,6 +351,16 @@ PrinterSelectPanel::PrinterSelectPanel()
 
   lv_obj_add_flag(kb, LV_OBJ_FLAG_HIDDEN);
 
+  if (KUtils::is_portrait()) {
+    pui_back(back_btn);
+#ifdef SIMULATOR
+    if (printers.empty()) {
+      printers.insert({"Kobra 3", std::make_shared<PrinterSelectContainer>(*this, right, "Kobra 3", "192.168.1.50", 7125)});
+      printers.insert({"Ender 3", std::make_shared<PrinterSelectContainer>(*this, right, "Ender 3", "192.168.1.61", 7125)});
+    }
+#endif
+    return;
+  }
   lv_obj_add_flag(back_btn.get_container(), LV_OBJ_FLAG_FLOATING);  
   lv_obj_align(back_btn.get_container(), LV_ALIGN_BOTTOM_RIGHT, 0, -20);
 }
@@ -285,10 +385,12 @@ void PrinterSelectPanel::handle_input(lv_event_t *e) {
 
     lv_keyboard_set_textarea(kb, ta);
     lv_obj_clear_flag(kb, LV_OBJ_FLAG_HIDDEN);
+    if (KUtils::is_portrait()) lv_obj_add_flag(back_btn.get_container(), LV_OBJ_FLAG_HIDDEN);
   }
 
-  if (code == LV_EVENT_CANCEL) {
+  if (code == LV_EVENT_CANCEL || (code == LV_EVENT_READY && KUtils::is_portrait())) {
     lv_obj_add_flag(kb, LV_OBJ_FLAG_HIDDEN);
+    if (KUtils::is_portrait()) lv_obj_clear_flag(back_btn.get_container(), LV_OBJ_FLAG_HIDDEN);
   }
 
 }

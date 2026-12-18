@@ -1,5 +1,6 @@
 #include "numpad.h"
 #include "spdlog/spdlog.h"
+#include "utils.h"
 
 #include <string>
 
@@ -21,10 +22,40 @@ Numpad::Numpad(lv_obj_t *parent)
   lv_obj_set_flex_align(edit_cont, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
   lv_obj_align(edit_cont, LV_ALIGN_RIGHT_MID, 0, 0);
 
+  if (KUtils::is_portrait()) {
+    lv_obj_add_flag(edit_cont, LV_OBJ_FLAG_FLOATING);
+    lv_obj_set_size(edit_cont, LV_PCT(100), LV_PCT(80));
+    lv_obj_align(edit_cont, LV_ALIGN_BOTTOM_MID, 0, 0);
+  }
   lv_obj_set_flex_flow(edit_cont, LV_FLEX_FLOW_COLUMN);
   lv_obj_set_style_pad_all(edit_cont, 0, 0);
 
-  lv_obj_set_size(input, LV_PCT(100), LV_SIZE_CONTENT);
+  {
+    // fila superior: [ valor ] [ X ]  (X = salir sin cambiar nada)
+    lv_obj_t *top = lv_obj_create(edit_cont);
+    lv_obj_move_to_index(top, 0);
+    lv_obj_clear_flag(top, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_size(top, LV_PCT(100), LV_SIZE_CONTENT);
+    lv_obj_set_style_pad_all(top, 0, 0);
+    lv_obj_set_style_border_width(top, 0, 0);
+    lv_obj_set_flex_flow(top, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(top, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_parent(input, top);
+    lv_obj_t *x = lv_btn_create(top);
+    lv_obj_set_size(x, 48, 40);
+    lv_obj_set_style_bg_color(x, lv_palette_main(LV_PALETTE_RED), 0);
+    lv_obj_t *xl = lv_label_create(x);
+    lv_label_set_text(xl, LV_SYMBOL_CLOSE);
+    lv_obj_center(xl);
+    lv_obj_add_event_cb(x, [](lv_event_t *e) {
+      Numpad *np = (Numpad*)e->user_data;
+      lv_obj_add_flag(np->edit_cont, LV_OBJ_FLAG_HIDDEN);
+      lv_obj_move_background(np->edit_cont);
+      lv_textarea_set_text(np->input, "");
+    }, LV_EVENT_CLICKED, this);
+  }
+  lv_obj_set_width(input, LV_SIZE_CONTENT);
+  lv_obj_set_flex_grow(input, 1);
   lv_textarea_set_one_line(input, true);
 
   lv_obj_set_size(kb, LV_PCT(100), LV_PCT(85));
@@ -122,7 +153,10 @@ void Numpad::handle_input(lv_event_t *e) {
 void Numpad::foreground_reset(int initial) {
   spdlog::trace("resetting foreground with initial {}", initial);
   if (initial > 0) {
-    lv_textarea_set_text(input, fmt::format("{}", initial).c_str());
+    // Kobra: campo vacío al abrir; el valor actual se ve en gris de fondo
+    lv_textarea_set_text(input, "");
+    lv_textarea_set_placeholder_text(input, fmt::format("{}", initial).c_str());
+  } else if (false) {
     /* Place the cursor at the end so the next digit appends; selecting all
      * would let a fresh number replace the value but feels surprising. */
     lv_textarea_set_cursor_pos(input, LV_TEXTAREA_CURSOR_LAST);

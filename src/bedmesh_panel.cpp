@@ -1,4 +1,5 @@
 #include "bedmesh_panel.h"
+#include "theme_colors.h"
 #include "state.h"
 #include "utils.h"
 #include "spdlog/spdlog.h"
@@ -324,7 +325,99 @@ BedMeshPanel::BedMeshPanel(KWebSocketClient &c, std::mutex &l)
 
   lv_obj_move_background(prompt);
 
+  if (KUtils::is_portrait()) {
+    portrait_title = lv_label_create(cont);
+    lv_label_set_text(portrait_title, LV_SYMBOL_LIST "  Bed Mesh");
+    lv_obj_set_style_text_font(portrait_title, &lv_font_montserrat_16, 0);
+    lv_obj_set_style_text_color(portrait_title, lv_color_hex(TC_TITLE), 0);
+    lv_obj_move_to_index(portrait_title, 0);
+    // perfil activo resaltado en azul en la lista de perfiles
+    lv_obj_add_event_cb(profile_table, [](lv_event_t *e) {
+      lv_obj_t *t = lv_event_get_target(e);
+      lv_obj_draw_part_dsc_t *d = lv_event_get_draw_part_dsc(e);
+      if (d->part != LV_PART_ITEMS) return;
+      uint32_t cc = lv_table_get_col_cnt(t);
+      uint32_t row = d->id / cc, col = d->id - row * cc;
+      if (col == 0) {
+        const char *c1 = lv_table_get_cell_value(t, row, 1);
+        if (c1 != NULL && strlen(c1) == 0) d->label_dsc->color = lv_color_hex(TC_ACCENT);
+      } else if (col == 2) {
+        d->label_dsc->color = lv_color_hex(TC_DANGER);
+      } else {
+        d->label_dsc->color = lv_color_hex(TC_TEAL);
+      }
+      if (col != 0) d->label_dsc->align = LV_TEXT_ALIGN_CENTER;
+    }, LV_EVENT_DRAW_PART_BEGIN, NULL);
+    apply_portrait_table_layout();
+  }
+
   ws.register_notify_update(this);
+}
+
+// Vertical (272x480): titulo, tarjeta con la malla, lista de perfiles, 4 botones 2x2 y Back ancho.
+void BedMeshPanel::apply_portrait_table_layout() {
+  lv_obj_set_style_pad_all(cont, 8, 0);
+  lv_obj_set_style_pad_row(cont, 6, 0);
+  lv_obj_set_style_border_width(cont, 0, 0);
+  lv_obj_set_flex_align(cont, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
+  lv_obj_clear_flag(portrait_title, LV_OBJ_FLAG_HIDDEN);
+
+  lv_obj_set_flex_grow(top_cont, 0);
+  lv_obj_set_size(top_cont, LV_PCT(100), LV_SIZE_CONTENT);
+  lv_obj_set_flex_flow(top_cont, LV_FLEX_FLOW_COLUMN);
+  lv_obj_set_style_pad_row(top_cont, 6, 0);
+  lv_obj_set_style_bg_opa(top_cont, LV_OPA_TRANSP, 0);
+  lv_obj_set_style_border_width(top_cont, 0, 0);
+
+  lv_obj_set_flex_grow(display_cont, 0);
+  lv_obj_set_size(display_cont, LV_PCT(100), 190);
+  lv_obj_set_style_bg_color(display_cont, lv_color_hex(TC_CARD), 0);
+  lv_obj_set_style_bg_opa(display_cont, LV_OPA_COVER, 0);
+  lv_obj_set_style_radius(display_cont, 14, 0);
+  lv_obj_set_style_border_width(display_cont, 1, 0);
+  lv_obj_set_style_border_color(display_cont, lv_color_hex(TC_BORDER), 0);
+  lv_obj_set_style_pad_all(display_cont, 8, 0);
+
+  lv_obj_set_flex_grow(profile_cont, 0);
+  lv_obj_set_size(profile_cont, LV_PCT(100), 88);
+  lv_obj_add_flag(profile_cont, LV_OBJ_FLAG_SCROLLABLE);
+  lv_obj_set_scroll_dir(profile_cont, LV_DIR_VER);
+  lv_obj_set_scrollbar_mode(profile_cont, LV_SCROLLBAR_MODE_OFF);
+  lv_obj_set_style_bg_color(profile_cont, lv_color_hex(TC_CARD), 0);
+  lv_obj_set_style_bg_opa(profile_cont, LV_OPA_COVER, 0);
+  lv_obj_set_style_radius(profile_cont, 14, 0);
+  lv_obj_set_style_border_width(profile_cont, 1, 0);
+  lv_obj_set_style_border_color(profile_cont, lv_color_hex(TC_BORDER), 0);
+  lv_obj_set_style_pad_all(profile_cont, 4, 0);
+  lv_obj_set_flex_grow(profile_table, 0);
+  lv_obj_set_width(profile_table, LV_PCT(100));
+  lv_obj_set_height(profile_table, LV_SIZE_CONTENT);
+  lv_obj_set_style_text_font(profile_table, &lv_font_montserrat_14, LV_PART_ITEMS);
+  lv_obj_set_style_bg_opa(profile_table, LV_OPA_TRANSP, 0);
+  lv_obj_set_style_bg_opa(profile_table, LV_OPA_TRANSP, LV_PART_ITEMS);
+  lv_obj_set_style_border_width(profile_table, 0, LV_PART_ITEMS);
+  lv_obj_set_style_pad_ver(profile_table, 6, LV_PART_ITEMS);
+  lv_obj_set_style_text_color(profile_table, lv_color_hex(TC_TITLE), LV_PART_ITEMS);
+  lv_obj_add_flag(profile_info, LV_OBJ_FLAG_HIDDEN);
+
+  lv_obj_set_size(controls_cont, LV_PCT(100), LV_SIZE_CONTENT);
+  lv_obj_set_flex_flow(controls_cont, LV_FLEX_FLOW_ROW_WRAP);
+  lv_obj_set_flex_align(controls_cont, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
+  lv_obj_set_style_pad_row(controls_cont, 6, 0);
+  lv_obj_set_style_bg_opa(controls_cont, LV_OPA_TRANSP, 0);
+  lv_obj_set_style_border_width(controls_cont, 0, 0);
+  ButtonContainer *bs[] = {&save_btn, &clear_btn, &calibrate_btn, &toggle_view_btn};
+  const uint32_t acc[] = {TC_ACCENT, TC_DANGER, TC_TEAL, TC_PURPLE};
+  static bool wide_done = false;
+  for (int i = 0; i < 4; i++) {
+    if (!wide_done) { bs[i]->make_wide(NULL, 0); bs[i]->set_accent(lv_color_hex(acc[i])); }
+    lv_obj_set_flex_grow(bs[i]->get_container(), 0);
+    lv_obj_set_size(bs[i]->get_container(), LV_PCT(48), 44);
+  }
+  if (!wide_done) back_btn.make_wide(NULL, 0);
+  wide_done = true;
+  lv_obj_set_flex_grow(back_btn.get_container(), 0);
+  lv_obj_set_size(back_btn.get_container(), LV_PCT(100), 40);
 }
 
 BedMeshPanel::~BedMeshPanel() {
@@ -564,6 +657,13 @@ void BedMeshPanel::refresh_profile_info(std::string profile) {
 
 void BedMeshPanel::foreground() {
   auto bm = State::get_instance()->get_data("/printer_state/bed_mesh"_json_pointer);
+#ifdef SIMULATOR
+  if (bm.is_null() || !bm.contains("probed_matrix")) {
+    bm = json::parse(R"({"profile_name":"default","profiles":{"default":{},"pla_60":{},"petg_80":{}},
+      "probed_matrix":[[0.02,0.05,0.08,0.05,0.01],[0.00,0.03,0.06,0.04,0.00],[-0.02,0.00,0.02,0.02,-0.01],
+      [-0.04,-0.02,0.00,0.00,-0.03],[-0.06,-0.04,-0.02,-0.01,-0.05]]})");
+  }
+#endif
   spdlog::trace("bm {}", bm.dump());
   refresh_views(bm);
   show_table_view();
@@ -857,7 +957,7 @@ void BedMeshPanel::draw_axes_and_labels(const std::vector<std::vector<BedMeshPan
 
   lv_draw_label_dsc_t label_dsc;
   lv_draw_label_dsc_init(&label_dsc);
-  label_dsc.color = lv_color_white();
+  label_dsc.color = lv_color_hex(TC_WHITE);
   label_dsc.font = &lv_font_montserrat_10;
 
 
@@ -949,12 +1049,12 @@ void BedMeshPanel::draw_axes_and_labels(const std::vector<std::vector<BedMeshPan
     // Add Z-axis labels along the front left edge (min X, max Y)
     lv_draw_label_dsc_t z_label_dsc;
     lv_draw_label_dsc_init(&z_label_dsc);
-    z_label_dsc.color = lv_color_white();
+    z_label_dsc.color = lv_color_hex(TC_WHITE);
     z_label_dsc.font = &lv_font_montserrat_10;
 
     lv_draw_label_dsc_t z_axis_label_dsc;
     lv_draw_label_dsc_init(&z_axis_label_dsc);
-    z_axis_label_dsc.color = lv_color_white();
+    z_axis_label_dsc.color = lv_color_hex(TC_WHITE);
     z_axis_label_dsc.font = &lv_font_montserrat_10;
 
     double left_x = (0 - cols / 2.0) * MESH_SCALE;
@@ -985,7 +1085,7 @@ void BedMeshPanel::draw_axes_and_labels(const std::vector<std::vector<BedMeshPan
   // Use smaller font for both labels
   lv_draw_label_dsc_t small_label_dsc;
   lv_draw_label_dsc_init(&small_label_dsc);
-  small_label_dsc.color = lv_color_white();
+  small_label_dsc.color = lv_color_hex(TC_WHITE);
   small_label_dsc.font = &lv_font_montserrat_10;
 
   // Left-justified mesh info
@@ -997,7 +1097,7 @@ void BedMeshPanel::draw_axes_and_labels(const std::vector<std::vector<BedMeshPan
   // Right-justified Z info
   lv_draw_label_dsc_t right_label_dsc;
   lv_draw_label_dsc_init(&right_label_dsc);
-  right_label_dsc.color = lv_color_white();
+  right_label_dsc.color = lv_color_hex(TC_WHITE);
   right_label_dsc.font = &lv_font_montserrat_10;
 
 #ifndef CROSS_COMPILE
@@ -1880,7 +1980,7 @@ void BedMeshPanel::draw_horizontal_axes(double mesh_origin_x, double mesh_origin
   // Add X-axis labels along the front edge (max Y)
   lv_draw_label_dsc_t label_dsc;
   lv_draw_label_dsc_init(&label_dsc);
-  label_dsc.color = lv_color_white();
+  label_dsc.color = lv_color_hex(TC_WHITE);
   label_dsc.font = &lv_font_montserrat_10;
 
   double front_y = ((rows-1) - rows / 2.0) * MESH_SCALE;
@@ -1891,7 +1991,7 @@ void BedMeshPanel::draw_horizontal_axes(double mesh_origin_x, double mesh_origin
   // Draw X-axis label
   lv_draw_label_dsc_t axis_label_dsc;
   lv_draw_label_dsc_init(&axis_label_dsc);
-  axis_label_dsc.color = lv_color_white();
+  axis_label_dsc.color = lv_color_hex(TC_WHITE);
   axis_label_dsc.font = &lv_font_montserrat_10;
 
   double middle_x_coord = ((cols/2) - cols / 2.0) * MESH_SCALE;
@@ -1956,7 +2056,7 @@ void BedMeshPanel::draw_color_gradient_band(int canvas_width, int canvas_height,
   // Add text labels for min and max values
   lv_draw_label_dsc_t label_dsc;
   lv_draw_label_dsc_init(&label_dsc);
-  label_dsc.color = lv_color_white();
+  label_dsc.color = lv_color_hex(TC_WHITE);
   label_dsc.opa = LV_OPA_COVER;
   label_dsc.font = &lv_font_montserrat_10;
 
@@ -2284,6 +2384,8 @@ void BedMeshPanel::show_table_view() {
   lv_obj_clear_flag(clear_btn.get_container(), LV_OBJ_FLAG_HIDDEN);
   lv_obj_clear_flag(calibrate_btn.get_container(), LV_OBJ_FLAG_HIDDEN);
   lv_obj_clear_flag(toggle_view_btn.get_container(), LV_OBJ_FLAG_HIDDEN);
+
+  if (KUtils::is_portrait()) apply_portrait_table_layout();
 }
 
 // Fullscreen 3D: canvas fills the left, a narrow right-side strip holds the
@@ -2316,6 +2418,25 @@ void BedMeshPanel::show_3d_fullscreen() {
   lv_obj_add_flag(clear_btn.get_container(), LV_OBJ_FLAG_HIDDEN);
   lv_obj_add_flag(calibrate_btn.get_container(), LV_OBJ_FLAG_HIDDEN);
   lv_obj_add_flag(toggle_view_btn.get_container(), LV_OBJ_FLAG_HIDDEN);
+
+  if (KUtils::is_portrait()) {
+    // Vertical: lienzo arriba a todo el ancho, abajo zoom (si hace falta) + Back.
+    lv_obj_set_flex_flow(cont, LV_FLEX_FLOW_COLUMN);
+    lv_obj_add_flag(portrait_title, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_size(top_cont, LV_PCT(100), LV_SIZE_CONTENT);
+    lv_obj_set_flex_grow(top_cont, 1);
+    lv_obj_set_flex_flow(top_cont, LV_FLEX_FLOW_ROW);
+    lv_obj_set_size(display_cont, LV_PCT(100), LV_PCT(100));
+    lv_obj_set_flex_grow(mesh_canvas, 0);
+    lv_obj_set_style_bg_opa(display_cont, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_border_width(display_cont, 0, 0);
+    lv_obj_set_size(controls_cont, LV_PCT(100), LV_SIZE_CONTENT);
+    lv_obj_set_flex_flow(controls_cont, LV_FLEX_FLOW_ROW_WRAP);
+    lv_obj_set_flex_align(controls_cont, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_flex_flow(rotation_cont, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_grow(back_btn.get_container(), 0);
+    lv_obj_set_size(back_btn.get_container(), LV_PCT(100), 40);
+  }
 
   // Recompute layout so the canvas resize fires against the new (larger) area.
   lv_obj_update_layout(cont);

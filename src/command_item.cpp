@@ -1,4 +1,5 @@
 #include "command_item.h"
+#include "theme_colors.h"
 
 LV_IMG_DECLARE(img_star);
 
@@ -16,7 +17,7 @@ CommandItem::CommandItem(lv_obj_t *parent,
   lv_obj_set_size(cont, LV_PCT(100), LV_SIZE_CONTENT);
   lv_obj_set_flex_flow(cont, LV_FLEX_FLOW_ROW);
   lv_obj_set_flex_align(cont, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-  lv_obj_set_style_pad_all(cont, 6, 0);
+  lv_obj_set_style_pad_all(cont, 8, 0);
   lv_obj_set_style_pad_column(cont, 6, 0);
   lv_obj_set_style_border_side(cont, LV_BORDER_SIDE_BOTTOM, LV_PART_MAIN);
   lv_obj_set_style_border_width(cont, 1, 0);
@@ -33,6 +34,10 @@ CommandItem::CommandItem(lv_obj_t *parent,
   lv_obj_set_flex_grow(label, 1);
   lv_label_set_long_mode(label, LV_LABEL_LONG_DOT);
   lv_label_set_text(label, "");
+  lv_obj_set_style_text_font(label, &lv_font_montserrat_16, 0);
+  lv_obj_set_style_text_color(label, lv_color_hex(TC_TITLE), 0);
+  lv_obj_set_style_min_height(cont, 54, 0);
+  lv_obj_set_style_border_color(cont, lv_color_hex(TC_DISABLED), 0);
 }
 
 CommandItem::~CommandItem() {

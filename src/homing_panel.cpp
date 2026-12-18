@@ -1,3 +1,5 @@
+#include "utils.h"
+#include "theme_colors.h"
 #include "homing_panel.h"
 #include "state.h"
 #include "spdlog/spdlog.h"
@@ -36,6 +38,7 @@ HomingPanel::HomingPanel(KWebSocketClient &websocket_client, std::mutex &lock)
     })
   , motoroff_btn(homing_cont, &motor_off_img, "Motor Off", &HomingPanel::_handle_callback, this)
   , back_btn(homing_cont, &back, "Back", &HomingPanel::_handle_callback, this)
+  , home_z_btn(homing_cont, &home, "Home Z", &HomingPanel::_handle_callback, this)
   , speed_selector(homing_cont, "Move Speed (mm/s)",
     {"10", "50", "100", "200", "400", "600", ""}, 2, 50, 10, &HomingPanel::_handle_speed_selector_cb, this)
   , distance_selector(homing_cont, "Move Distance (mm)",
@@ -69,8 +72,98 @@ HomingPanel::HomingPanel(KWebSocketClient &websocket_client, std::mutex &lock)
   lv_obj_set_grid_cell(speed_selector.get_container(), LV_GRID_ALIGN_STRETCH, 0, 4, LV_GRID_ALIGN_STRETCH, 2, 1);
   lv_obj_set_grid_cell(distance_selector.get_container(), LV_GRID_ALIGN_STRETCH, 0, 4, LV_GRID_ALIGN_STRETCH, 3, 1);
 
-  lv_obj_add_flag(back_btn.get_container(), LV_OBJ_FLAG_FLOATING);
-  lv_obj_align(back_btn.get_container(), LV_ALIGN_BOTTOM_RIGHT, 10, 0);
+  if (KUtils::is_portrait()) {
+    /* Vertical: fila de home/motores/stop arriba, cruz de flechas (X a los lados,
+     * Y arriba/abajo, Z a la derecha) y selectores abajo con Back al lado. */
+    static lv_coord_t p_row[] = {52, 52, 18, LV_GRID_FR(1), 80, LV_GRID_TEMPLATE_LAST};
+    static lv_coord_t p_col[] = {LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
+    lv_obj_set_grid_dsc_array(homing_cont, p_col, p_row);
+    lv_obj_set_style_pad_row(homing_cont, 6, 0);
+    lv_obj_set_grid_cell(speed_selector.get_container(), LV_GRID_ALIGN_STRETCH, 0, 4, LV_GRID_ALIGN_STRETCH, 0, 1);
+    lv_obj_set_grid_cell(distance_selector.get_container(), LV_GRID_ALIGN_STRETCH, 0, 4, LV_GRID_ALIGN_STRETCH, 1, 1);
+    lv_obj_set_grid_cell(home_all_btn.get_container(), LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, 4, 1);
+    lv_obj_set_grid_cell(motoroff_btn.get_container(), LV_GRID_ALIGN_STRETCH, 1, 1, LV_GRID_ALIGN_STRETCH, 4, 1);
+    lv_obj_set_grid_cell(emergency_btn.get_container(), LV_GRID_ALIGN_STRETCH, 2, 1, LV_GRID_ALIGN_STRETCH, 4, 1);
+    lv_obj_set_grid_cell(back_btn.get_container(), LV_GRID_ALIGN_STRETCH, 3, 1, LV_GRID_ALIGN_STRETCH, 4, 1);
+    /* 5c: sin tarjetas grises en selectores y fila de abajo */
+    for (lv_obj_t *sc : {speed_selector.get_container(), distance_selector.get_container()}) {
+      lv_obj_set_style_bg_opa(sc, LV_OPA_TRANSP, 0);
+      lv_obj_set_style_pad_hor(sc, 0, 0);
+    }
+    home_all_btn.make_flat(52);
+    motoroff_btn.make_flat(52);
+    emergency_btn.make_flat(52);
+    back_btn.make_flat(52);
+    /* 5c: titulos encima del joystick (XY) y de la barra (Z) */
+    lv_obj_t *lxy = lv_label_create(homing_cont);
+    lv_label_set_text(lxy, "XY");
+    lv_obj_t *lz = lv_label_create(homing_cont);
+    lv_label_set_text(lz, "Z");
+    for (lv_obj_t *l : {lxy, lz}) {
+      lv_obj_set_style_text_font(l, &lv_font_montserrat_14, 0);
+      lv_obj_set_style_text_color(l, lv_color_hex(TC_TITLE), 0);
+    }
+    lv_obj_set_grid_cell(lxy, LV_GRID_ALIGN_CENTER, 0, 3, LV_GRID_ALIGN_CENTER, 2, 1);
+    lv_obj_set_grid_cell(lz, LV_GRID_ALIGN_CENTER, 3, 1, LV_GRID_ALIGN_CENTER, 2, 1);
+
+    /* Joystick circular: 4 flechas en cruz y Home XY en el centro */
+    lv_obj_t *joy = lv_obj_create(homing_cont);
+    lv_obj_set_size(joy, 176, 176);
+    lv_obj_set_grid_cell(joy, LV_GRID_ALIGN_CENTER, 0, 3, LV_GRID_ALIGN_CENTER, 3, 1);
+    lv_obj_clear_flag(joy, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_style_pad_all(joy, 0, 0);
+    lv_obj_set_style_radius(joy, LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_bg_color(joy, lv_color_hex(TC_CARD), 0);
+    lv_obj_set_style_bg_opa(joy, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_width(joy, 0, 0);
+
+    /* Cápsula Z */
+    lv_obj_t *zcap = lv_obj_create(homing_cont);
+    lv_obj_set_size(zcap, 58, 176);
+    lv_obj_set_grid_cell(zcap, LV_GRID_ALIGN_CENTER, 3, 1, LV_GRID_ALIGN_CENTER, 3, 1);
+    lv_obj_clear_flag(zcap, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_style_pad_all(zcap, 0, 0);
+    lv_obj_set_style_radius(zcap, 29, 0);
+    lv_obj_set_style_bg_color(zcap, lv_color_hex(TC_CARD), 0);
+    lv_obj_set_style_bg_opa(zcap, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_width(zcap, 0, 0);
+
+    auto flat = [](ButtonContainer &b, lv_obj_t *parent, lv_align_t al, int dx, int dy) {
+      lv_obj_t *c = b.get_container();
+      lv_obj_set_parent(c, parent);
+      lv_obj_set_size(c, 52, 52);
+      lv_obj_set_style_pad_all(c, 0, 0);
+      lv_obj_set_size(lv_obj_get_child(c, 0), 48, 48);
+      lv_obj_set_style_bg_opa(c, LV_OPA_TRANSP, 0);
+      lv_obj_set_style_bg_opa(c, LV_OPA_50, LV_STATE_PRESSED);
+      lv_obj_set_style_border_width(c, 0, 0);
+      lv_obj_add_flag(b.get_label(), LV_OBJ_FLAG_HIDDEN);
+      lv_obj_align(c, al, dx, dy);
+    };
+    flat(y_up_btn, joy, LV_ALIGN_TOP_MID, 0, 6);
+    flat(y_down_btn, joy, LV_ALIGN_BOTTOM_MID, 0, -6);
+    flat(x_down_btn, joy, LV_ALIGN_LEFT_MID, 6, 0);
+    flat(x_up_btn, joy, LV_ALIGN_RIGHT_MID, -6, 0);
+    flat(home_xy_btn, joy, LV_ALIGN_CENTER, 0, 0);
+    lv_obj_set_style_radius(home_xy_btn.get_container(), LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_bg_color(home_xy_btn.get_container(), lv_color_hex(TC_ACCENT_BG), 0);
+    lv_obj_set_style_bg_opa(home_xy_btn.get_container(), LV_OPA_COVER, 0);
+    lv_obj_set_style_border_width(home_xy_btn.get_container(), 0, 0);
+    flat(z_down_btn, zcap, LV_ALIGN_TOP_MID, 0, 3);
+    flat(z_up_btn, zcap, LV_ALIGN_BOTTOM_MID, 0, -3);
+    flat(home_z_btn, zcap, LV_ALIGN_CENTER, 0, 0);
+    lv_obj_set_style_radius(home_z_btn.get_container(), LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_bg_color(home_z_btn.get_container(), lv_color_hex(TC_TEAL_BG), 0);
+    lv_obj_set_style_bg_opa(home_z_btn.get_container(), LV_OPA_COVER, 0);
+    lv_obj_set_style_border_width(home_z_btn.get_container(), 0, 0);
+    home_z_btn.set_accent(lv_color_hex(TC_TEAL));
+    lv_obj_set_style_bg_color(home_z_btn.get_container(), lv_color_hex(TC_TEAL_BG), 0);
+    lv_obj_set_style_border_width(home_z_btn.get_container(), 0, 0);
+  } else {
+    lv_obj_add_flag(home_z_btn.get_container(), LV_OBJ_FLAG_HIDDEN);
+    lv_obj_add_flag(back_btn.get_container(), LV_OBJ_FLAG_FLOATING);
+    lv_obj_align(back_btn.get_container(), LV_ALIGN_BOTTOM_RIGHT, 10, 0);
+  }
 
   ws.register_notify_update(this);
 }
@@ -179,6 +272,9 @@ void HomingPanel::handle_callback(lv_event_t *event) {
   } else if (btn == motoroff_btn.get_container()) {
     spdlog::debug("motor off pressed");
     ws.gcode_script("M84");
+  } else if (btn == home_z_btn.get_container()) {
+    spdlog::debug("home z pressed");
+    ws.gcode_script("G28 Z");
   } else if (btn == back_btn.get_container()) {
     lv_obj_move_background(homing_cont);
   }

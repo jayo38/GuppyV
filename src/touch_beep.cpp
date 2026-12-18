@@ -2,11 +2,14 @@
 #include "spdlog/spdlog.h"
 
 #include <atomic>
+#include <fstream>
+#include <string>
 
 #ifndef SIMULATOR
+#include <fstream>
+#include <thread>
+#include <chrono>
 #include <unistd.h>
-#include <sys/types.h>
-#include <sys/wait.h>
 #endif
 
 namespace {
@@ -19,9 +22,18 @@ namespace {
   constexpr uint32_t DEBOUNCE_MS = 120;
   uint32_t s_last_tick = 0;
 
-  // Hardware-PWM soft "tick" (see k1/k1_mods/buzzer/guppybeep.c). Far quieter
-  // and lower than /usr/bin/beep's fixed loud pulse - a phone-like touch tick.
-  const char *BEEP_PATH = "/usr/data/guppyscreen/guppybeep";
+  // Kobra 3 (RV1106): zumbador pasivo en pwmchip0/pwm0 (ff350000).
+  // pwmchip1 es la retroiluminacion: no tocar.
+  const char *PWM_CHIP = "/sys/class/pwm/pwmchip0";
+  constexpr int BEEP_MS = 35;
+  std::atomic<bool> s_busy{false};
+
+  bool write_sys(const std::string &path, const std::string &val) {
+    std::ofstream f(path);
+    if (!f) return false;
+    f << val;
+    return (bool)f;
+  }
 }
 
 namespace TouchBeep {
@@ -36,22 +48,19 @@ bool is_enabled() {
 
 void beep() {
 #ifndef SIMULATOR
-  // Double-fork: the grandchild execs guppybeep and is reparented to init
-  // (which reaps it), so we leave no zombie and never block the UI thread on
-  // the buzzer pulse. The parent only waits on the short-lived middle child,
-  // which exits immediately.
-  pid_t pid = fork();
-  if (pid == 0) {
-    pid_t grandchild = fork();
-    if (grandchild == 0) {
-      execl(BEEP_PATH, "guppybeep", "click", (char *)NULL);
-      _exit(127); // exec failed (guppybeep missing) - nothing we can do here
+  if (s_busy.exchange(true)) return;
+  std::thread([]() {
+    std::string pwm = std::string(PWM_CHIP) + "/pwm0";
+    if (access(pwm.c_str(), F_OK) != 0) {
+      write_sys(std::string(PWM_CHIP) + "/export", "0");
     }
-    _exit(0);
-  } else if (pid > 0) {
-    int status;
-    waitpid(pid, &status, 0);
-  }
+    write_sys(pwm + "/period", "250000");      // 4 kHz
+    write_sys(pwm + "/duty_cycle", "125000");  // 50%
+    write_sys(pwm + "/enable", "1");
+    std::this_thread::sleep_for(std::chrono::milliseconds(BEEP_MS));
+    write_sys(pwm + "/enable", "0");
+    s_busy.store(false);
+  }).detach();
 #else
   spdlog::debug("TouchBeep::beep() (no-op in simulator)");
 #endif

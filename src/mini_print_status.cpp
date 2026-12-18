@@ -1,3 +1,4 @@
+#include "theme_colors.h"
 #include "mini_print_status.h"
 #include "utils.h"
 #include "spdlog/spdlog.h"
@@ -89,7 +90,7 @@ MiniPrintStatus::MiniPrintStatus(lv_obj_t *parent,
 
   lv_obj_set_style_text_font(time_label, &lv_font_montserrat_16, 0);
   lv_obj_set_style_text_font(pct_label, &lv_font_montserrat_12, 0);
-  lv_obj_set_style_text_color(pct_label, lv_palette_lighten(LV_PALETTE_GREY, 2), 0);
+  lv_obj_set_style_text_color(pct_label, lv_color_hex(TC_TEXT2), 0);
   render();
 
   // Tiny "Paused" pill shown in place of the full overlay while paused. It's a

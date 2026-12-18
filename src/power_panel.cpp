@@ -1,5 +1,7 @@
 #include "power_panel.h"
+#include "theme_colors.h"
 #include "utils.h"
+#include "portrait_ui.h"
 #include "spdlog/spdlog.h"
 
 #include <map>
@@ -18,6 +20,24 @@ PowerPanel::PowerPanel(KWebSocketClient &websocket_client, std::mutex &l)
   lv_obj_set_flex_flow(cont, LV_FLEX_FLOW_COLUMN);
   lv_obj_set_flex_align(cont, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
 
+  if (KUtils::is_portrait()) {
+    lv_obj_set_style_pad_all(cont, 8, 0);
+    lv_obj_set_style_pad_row(cont, 8, 0);
+    lv_obj_set_style_border_width(cont, 0, 0);
+    lv_obj_clear_flag(cont, LV_OBJ_FLAG_SCROLLABLE);
+    pui_title(cont, LV_SYMBOL_CHARGE "  Power Settings");
+    list = pui_list(cont);
+    lv_obj_add_flag(list, LV_OBJ_FLAG_SCROLLABLE);
+    build_recovery_section();
+    pui_back(back_btn);
+#ifdef SIMULATOR
+    { json d1 = {{"device", "Printer PSU"}, {"status", "on"}};
+      json d2 = {{"device", "Chamber light"}, {"status", "off"}};
+      create_device(d1); create_device(d2); }
+#endif
+    return;
+  }
+
   // Power-loss recovery sits at the top, above the power-device toggles.
   build_recovery_section();
 
@@ -26,7 +46,8 @@ PowerPanel::PowerPanel(KWebSocketClient &websocket_client, std::mutex &l)
 }
 
 void PowerPanel::build_recovery_section() {
-  recovery_cont = lv_obj_create(cont);
+  const bool portrait = KUtils::is_portrait();
+  recovery_cont = lv_obj_create(portrait ? list : cont);
   lv_obj_set_size(recovery_cont, LV_PCT(100), LV_SIZE_CONTENT);
   lv_obj_set_style_pad_all(recovery_cont, 4, 0);
   lv_obj_set_flex_flow(recovery_cont, LV_FLEX_FLOW_COLUMN);
@@ -35,11 +56,22 @@ void PowerPanel::build_recovery_section() {
 
   lv_obj_t *heading = lv_label_create(recovery_cont);
   lv_label_set_text(heading, LV_SYMBOL_CHARGE " Power Loss Recovery");
+  if (portrait) {
+    pui_card_style(recovery_cont);
+    lv_obj_set_style_pad_all(recovery_cont, 10, 0);
+    lv_obj_set_style_pad_row(recovery_cont, 6, 0);
+    lv_obj_set_style_text_font(heading, &lv_font_montserrat_14, 0);
+    lv_obj_set_style_text_color(heading, lv_color_hex(TC_WHITE), 0);
+  }
 
   recovery_status = lv_label_create(recovery_cont);
   lv_obj_set_width(recovery_status, LV_PCT(100));
   lv_label_set_long_mode(recovery_status, LV_LABEL_LONG_WRAP);
   lv_label_set_text(recovery_status, "");
+  if (portrait) {
+    lv_obj_set_style_text_font(recovery_status, &lv_font_montserrat_12, 0);
+    lv_obj_set_style_text_color(recovery_status, lv_color_hex(TC_TEXT2), 0);
+  }
 
   lv_obj_t *btn_row = lv_obj_create(recovery_cont);
   lv_obj_set_size(btn_row, LV_PCT(100), LV_SIZE_CONTENT);
@@ -54,12 +86,20 @@ void PowerPanel::build_recovery_section() {
   lv_label_set_text(rl, LV_SYMBOL_PLAY " Resume Print");
   lv_obj_center(rl);
   lv_obj_add_event_cb(recovery_resume_btn, &PowerPanel::_handle_callback, LV_EVENT_CLICKED, this);
+  if (portrait) {
+    lv_obj_set_style_bg_color(recovery_resume_btn, lv_color_hex(TC_OK_BG), 0);
+    lv_obj_set_style_radius(recovery_resume_btn, 12, 0);
+  }
 
   recovery_dismiss_btn = lv_btn_create(btn_row);
   lv_obj_t *dl = lv_label_create(recovery_dismiss_btn);
   lv_label_set_text(dl, LV_SYMBOL_CLOSE " Dismiss");
   lv_obj_center(dl);
   lv_obj_add_event_cb(recovery_dismiss_btn, &PowerPanel::_handle_callback, LV_EVENT_CLICKED, this);
+  if (portrait) {
+    lv_obj_set_style_bg_color(recovery_dismiss_btn, lv_color_hex(TC_BTN_NEUTRAL), 0);
+    lv_obj_set_style_radius(recovery_dismiss_btn, 12, 0);
+  }
 
   // Hidden until refresh_recovery() finds a recoverable print.
   lv_obj_add_flag(recovery_resume_btn, LV_OBJ_FLAG_HIDDEN);
@@ -143,9 +183,15 @@ void PowerPanel::create_device(json &j) {
   lv_obj_t *power_device_toggle;
   auto entry = devices.find(name);
   if (entry == devices.end()) {
-    lv_obj_t *power_device_toggle_cont = lv_obj_create(cont);
+    const bool portrait = KUtils::is_portrait();
+    lv_obj_t *power_device_toggle_cont = lv_obj_create(portrait ? list : cont);
     lv_obj_set_size(power_device_toggle_cont, LV_PCT(100), LV_SIZE_CONTENT);
     lv_obj_set_style_pad_all(power_device_toggle_cont, 0, 0);
+    if (portrait) {
+      pui_card_style(power_device_toggle_cont);
+      lv_obj_set_style_pad_all(power_device_toggle_cont, 12, 0);
+      lv_obj_set_height(power_device_toggle_cont, 56);
+    }
 
     lv_obj_t *l = lv_label_create(power_device_toggle_cont);
     lv_label_set_text(l, name.c_str());

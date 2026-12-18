@@ -1,3 +1,5 @@
+#include "left_scrollbar.h"
+#include "theme_colors.h"
 #include "macros_panel.h"
 #include "state.h"
 #include "utils.h"
@@ -30,6 +32,7 @@ MacrosPanel::MacrosPanel(KWebSocketClient &c, std::mutex &l, lv_obj_t *parent,
   , on_macro_run(on_macro_run)
 {
   lv_obj_set_size(cont, LV_PCT(100), LV_PCT(100));
+  lv_obj_set_style_bg_color(cont, lv_color_hex(TC_BG), 0); lv_obj_set_style_bg_opa(cont, LV_OPA_COVER, 0);
   lv_obj_set_style_pad_all(cont, 0, 0);
   lv_obj_set_flex_flow(cont, LV_FLEX_FLOW_COLUMN);
   lv_obj_set_style_pad_row(cont, 0, 0);
@@ -50,8 +53,8 @@ MacrosPanel::MacrosPanel(KWebSocketClient &c, std::mutex &l, lv_obj_t *parent,
   lv_obj_set_style_border_width(view_toggle, 0, LV_PART_MAIN);
   lv_obj_set_style_bg_opa(view_toggle, LV_OPA_TRANSP, LV_PART_MAIN);
   lv_obj_set_style_pad_all(view_toggle, 0, LV_PART_MAIN);
-  lv_obj_set_style_pad_gap(view_toggle, 3, LV_PART_MAIN);
-  lv_obj_set_style_bg_color(view_toggle, lv_palette_darken(LV_PALETTE_GREY, 2), LV_PART_ITEMS);
+  lv_obj_set_style_pad_gap(view_toggle, 8, LV_PART_MAIN); lv_obj_set_style_radius(view_toggle, LV_RADIUS_CIRCLE, LV_PART_ITEMS);
+  lv_obj_set_style_bg_color(view_toggle, lv_color_hex(TC_CARD), LV_PART_ITEMS); lv_obj_set_style_border_width(view_toggle, 1, LV_PART_ITEMS); lv_obj_set_style_border_color(view_toggle, lv_color_hex(TC_BORDER), LV_PART_ITEMS); lv_obj_set_style_bg_color(view_toggle, lv_color_hex(TC_ACCENT_BG), LV_PART_ITEMS | LV_STATE_CHECKED); lv_obj_set_style_border_color(view_toggle, lv_color_hex(TC_ACCENT), LV_PART_ITEMS | LV_STATE_CHECKED); lv_obj_set_style_shadow_width(view_toggle, 0, LV_PART_ITEMS);
   lv_obj_add_event_cb(view_toggle, &MacrosPanel::_handle_view_changed, LV_EVENT_VALUE_CHANGED, this);
 
   // body: macro list (grows) + right-side nav column
@@ -68,10 +71,10 @@ MacrosPanel::MacrosPanel(KWebSocketClient &c, std::mutex &l, lv_obj_t *parent,
   lv_obj_set_style_pad_all(top_cont, 0, 0);
   // inset rows from the right so the Play buttons don't sit flush against the
   // up/ok/down column (avoids accidental presses)
-  lv_obj_set_style_pad_right(top_cont, 10, 0);
+  lv_obj_set_style_pad_right(top_cont, 4, 0);
   lv_obj_set_flex_flow(top_cont, LV_FLEX_FLOW_COLUMN);
-  lv_obj_set_style_pad_row(top_cont, 0, 0);
-  lv_obj_set_scrollbar_mode(top_cont, LV_SCROLLBAR_MODE_OFF);
+  lv_obj_set_style_pad_row(top_cont, 6, 0); lv_obj_set_style_pad_top(top_cont, 6, 0);
+  add_left_scrollbar(top_cont);
   // clamp scrolling to the content (no elastic over-scroll past the first/last
   // macro, which would leave whitespace at the top)
   lv_obj_clear_flag(top_cont, LV_OBJ_FLAG_SCROLL_ELASTIC);
@@ -100,7 +103,7 @@ MacrosPanel::MacrosPanel(KWebSocketClient &c, std::mutex &l, lv_obj_t *parent,
   auto style_nav_btn = [](lv_obj_t *btn) {
     lv_obj_set_width(btn, LV_PCT(100));
     lv_obj_set_flex_grow(btn, 1);
-    lv_obj_set_style_bg_color(btn, lv_palette_darken(LV_PALETTE_GREY, 2), LV_PART_MAIN);
+    lv_obj_set_style_bg_color(btn, lv_color_hex(TC_BTN_NEUTRAL), LV_PART_MAIN);
   };
 
   style_nav_btn(up_btn);
@@ -122,6 +125,8 @@ MacrosPanel::MacrosPanel(KWebSocketClient &c, std::mutex &l, lv_obj_t *parent,
   lv_obj_center(down_img);
   lv_obj_add_event_cb(down_btn, &MacrosPanel::_handle_nav, LV_EVENT_CLICKED, this);
 
+  // barra de flechas/tic oculta: se desliza con el dedo
+  lv_obj_add_flag(nav_cont, LV_OBJ_FLAG_HIDDEN);
   lv_obj_add_flag(kb, LV_OBJ_FLAG_HIDDEN);
   lv_obj_set_style_text_font(kb, &lv_font_montserrat_10, LV_STATE_DEFAULT);
 }

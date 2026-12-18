@@ -61,6 +61,8 @@ public:
 private:
   KWebSocketClient &ws;
   lv_obj_t *sensor_cont;
+  lv_obj_t *bar = NULL;
+  lv_color_t bar_color;
   lv_obj_t *sensor_img;
   lv_obj_t *sensor_label;
   lv_obj_t *value_label;

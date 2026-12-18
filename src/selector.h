@@ -25,6 +25,7 @@ class Selector {
   
   ~Selector();
   lv_obj_t *get_container();
+  void set_accent(lv_color_t c);
   lv_obj_t *get_selector();
   lv_obj_t *get_label();
   uint32_t get_selected_idx();

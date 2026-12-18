@@ -1,4 +1,5 @@
 #include "file_panel.h"
+#include "theme_colors.h"
 #include "config.h"
 #include "state.h"
 #include "utils.h"
@@ -52,6 +53,39 @@ FilePanel::FilePanel(lv_obj_t *parent)
   lv_obj_set_width(detail_label, LV_PCT(100));
   lv_obj_set_style_pad_all(detail_label, 0, 0);
   lv_obj_set_style_text_font(detail_label, &lv_font_montserrat_10, 0);
+
+  if (KUtils::is_portrait()) {
+    /* Vertical: tarjeta con la miniatura a la izquierda y nombre + datos a la derecha. */
+    lv_obj_set_style_bg_color(file_cont, lv_color_hex(TC_CARD), 0);
+    lv_obj_set_style_bg_opa(file_cont, LV_OPA_COVER, 0);
+    lv_obj_set_style_radius(file_cont, 16, 0);
+    lv_obj_set_style_border_width(file_cont, 1, 0);
+    lv_obj_set_style_border_color(file_cont, lv_color_hex(TC_BORDER), 0);
+    lv_obj_set_style_pad_all(file_cont, 8, 0);
+    lv_obj_set_style_pad_column(file_cont, 10, 0);
+    lv_obj_set_flex_flow(file_cont, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(file_cont, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+
+    lv_obj_set_size(thumbnail_container, 72, 72);
+    lv_obj_set_flex_grow(thumbnail_container, 0);
+    lv_obj_set_style_bg_opa(thumbnail_container, LV_OPA_COVER, 0);
+    lv_obj_set_style_bg_color(thumbnail_container, lv_color_hex(TC_LINE), 0);
+    lv_obj_set_style_radius(thumbnail_container, 12, 0);
+
+    lv_obj_t *col = lv_obj_create(file_cont);
+    lv_obj_remove_style_all(col);
+    lv_obj_set_height(col, LV_SIZE_CONTENT);
+    lv_obj_set_flex_grow(col, 1);
+    lv_obj_set_flex_flow(col, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_style_pad_row(col, 4, 0);
+    lv_obj_clear_flag(col, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_parent(fname_label, col);
+    lv_obj_set_parent(detail_label, col);
+    lv_obj_set_style_text_font(fname_label, &lv_font_montserrat_14, 0);
+    lv_obj_set_style_text_color(fname_label, lv_color_hex(TC_WHITE), 0);
+    lv_obj_set_style_text_font(detail_label, &lv_font_montserrat_12, 0);
+    lv_obj_set_style_text_color(detail_label, lv_color_hex(TC_TEXT2), 0);
+  }
 }
 
 FilePanel::~FilePanel() {
@@ -107,7 +141,7 @@ void FilePanel::refresh_view(json &j, const std::string &gcode_path) {
     float scale_w = raw_thumb_w ? (float)cont_w / raw_thumb_w : 1.0f;
     float scale_h = raw_thumb_h ? (float)cont_h / raw_thumb_h : 1.0f;
     float scale = std::min(scale_w, scale_h);
-    lv_img_set_zoom(thumbnail, (uint16_t)(scale * 320));
+    lv_img_set_zoom(thumbnail, (uint16_t)(scale * (KUtils::is_portrait() ? 256 : 320)));
     lv_obj_align_to(thumbnail, thumbnail_container, LV_ALIGN_CENTER, 0, 0);
     lv_obj_set_style_opa(thumbnail, LV_OPA_COVER, 0);
   } else {

@@ -1,5 +1,7 @@
 #include "firmware_retraction_panel.h"
+#include "theme_colors.h"
 #include "state.h"
+#include "utils.h"
 #include "spdlog/spdlog.h"
 
 #include <cmath>
@@ -87,6 +89,31 @@ FirmwareRetractionPanel::FirmwareRetractionPanel(KWebSocketClient &websocket_cli
   lv_obj_center(bk_lbl);
   lv_obj_add_event_cb(back_btn, &FirmwareRetractionPanel::_handle_callback, LV_EVENT_CLICKED, this);
 
+  if (KUtils::is_portrait()) {
+    lv_obj_t *title = lv_label_create(body);
+    lv_label_set_text(title, LV_SYMBOL_REFRESH "  Retraction");
+    lv_obj_set_style_text_font(title, &lv_font_montserrat_16, 0);
+    lv_obj_set_style_text_color(title, lv_color_hex(TC_TITLE), 0);
+    lv_obj_move_to_index(title, 0);
+    lv_obj_set_style_pad_all(body, 8, 0);
+    lv_obj_set_style_pad_row(body, 8, 0);
+    lv_obj_set_style_pad_row(list_area, 8, 0);
+    lv_obj_set_style_bg_opa(body, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_bg_opa(list_area, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_bg_opa(step_row, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_bg_opa(bottom_row, LV_OPA_TRANSP, 0);
+    lv_obj_set_height(reset_all_btn, 44);
+    lv_obj_set_height(back_btn, 44);
+    lv_obj_set_style_radius(reset_all_btn, 14, 0);
+    lv_obj_set_style_radius(back_btn, 14, 0);
+    lv_obj_set_style_bg_color(reset_all_btn, lv_color_hex(TC_WARN_BG), LV_PART_MAIN);
+    lv_obj_set_style_border_width(reset_all_btn, 0, 0);
+    lv_obj_set_style_bg_color(back_btn, lv_color_hex(TC_BACK_BG), LV_PART_MAIN);
+    lv_obj_set_style_border_width(back_btn, 0, 0);
+    lv_obj_set_style_shadow_width(reset_all_btn, 0, 0);
+    lv_obj_set_style_shadow_width(back_btn, 0, 0);
+  }
+
   // ---- empty state ----
   lv_obj_set_size(empty_cont, LV_PCT(100), LV_PCT(100));
   lv_obj_clear_flag(empty_cont, LV_OBJ_FLAG_SCROLLABLE);
@@ -120,6 +147,64 @@ FirmwareRetractionPanel::~FirmwareRetractionPanel() {
 }
 
 void FirmwareRetractionPanel::build_row(Field &f) {
+  if (KUtils::is_portrait()) {
+    // tarjeta: valor grande + nombre pequeno a la izquierda, botones - y + cuadrados a la derecha
+    lv_obj_t *row = lv_obj_create(list_area);
+    lv_obj_set_width(row, LV_PCT(100));
+    lv_obj_set_flex_grow(row, 1);
+    lv_obj_clear_flag(row, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_style_pad_all(row, 6, 0);
+    lv_obj_set_style_pad_column(row, 6, 0);
+    lv_obj_set_style_bg_color(row, lv_color_hex(TC_CARD), 0);
+    lv_obj_set_style_bg_opa(row, LV_OPA_COVER, 0);
+    lv_obj_set_style_radius(row, 14, 0);
+    lv_obj_set_style_border_width(row, 1, 0);
+    lv_obj_set_style_border_color(row, lv_color_hex(TC_BORDER), 0);
+    lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+
+    lv_obj_t *col = lv_obj_create(row);
+    lv_obj_set_height(col, LV_SIZE_CONTENT);
+    lv_obj_set_flex_grow(col, 1);
+    lv_obj_clear_flag(col, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_style_bg_opa(col, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_border_width(col, 0, 0);
+    lv_obj_set_style_pad_all(col, 0, 0);
+    lv_obj_set_style_pad_left(col, 4, 0);
+    lv_obj_set_style_pad_row(col, 0, 0);
+    lv_obj_set_flex_flow(col, LV_FLEX_FLOW_COLUMN);
+
+    f.value = lv_label_create(col);
+    lv_label_set_text(f.value, "-");
+    lv_obj_set_style_text_font(f.value, &lv_font_montserrat_20, 0);
+    lv_obj_set_style_text_color(f.value, lv_color_hex(TC_WHITE), 0);
+    lv_obj_t *name = lv_label_create(col);
+    lv_label_set_text(name, f.name);
+    lv_obj_set_style_text_font(name, &lv_font_montserrat_12, 0);
+    lv_obj_set_style_text_color(name, lv_color_hex(TC_TEXT2), 0);
+
+    auto make_btn = [&](const char *sym, uint32_t accent) {
+      lv_obj_t *b = lv_btn_create(row);
+      lv_obj_set_size(b, 54, LV_PCT(100));
+      lv_obj_set_style_radius(b, 12, 0);
+      lv_color_t ac = lv_color_hex(accent), base = lv_color_hex(TC_CARD);
+      (void)ac; (void)base;
+      lv_obj_set_style_bg_color(b, lv_color_hex(TC_BTN_NEUTRAL), LV_PART_MAIN);
+      lv_obj_set_style_bg_color(b, lv_color_hex(TC_CARD_PRESSED), LV_STATE_PRESSED);
+      lv_obj_set_style_border_width(b, 0, 0);
+      lv_obj_set_style_shadow_width(b, 0, 0);
+      lv_obj_t *lbl = lv_label_create(b);
+      lv_label_set_text(lbl, sym);
+      lv_obj_set_style_text_font(lbl, &lv_font_montserrat_20, 0);
+      lv_obj_set_style_text_color(lbl, lv_color_hex(TC_WHITE), 0);
+      lv_obj_center(lbl);
+      lv_obj_add_event_cb(b, &FirmwareRetractionPanel::_handle_callback, LV_EVENT_CLICKED, this);
+      return b;
+    };
+    f.minus = make_btn(LV_SYMBOL_MINUS, TC_PURPLE);
+    f.plus = make_btn(LV_SYMBOL_PLUS, TC_PURPLE);
+    return;
+  }
   // one line: [ name .......... ] [ value ] [ - ] [ + ], all vertically centred
   lv_obj_t *row = lv_obj_create(list_area);
   lv_obj_set_width(row, LV_PCT(100));
@@ -138,7 +223,7 @@ void FirmwareRetractionPanel::build_row(Field &f) {
   lv_label_set_text(name, f.name);
   lv_obj_set_flex_grow(name, 1);
   lv_obj_set_style_text_font(name, &lv_font_montserrat_16, 0);
-  lv_obj_set_style_text_color(name, lv_palette_lighten(LV_PALETTE_GREY, 2), 0);
+  lv_obj_set_style_text_color(name, lv_color_hex(TC_TEXT2), 0);
 
   f.value = lv_label_create(row);
   lv_label_set_text(f.value, "-");
@@ -213,6 +298,16 @@ void FirmwareRetractionPanel::refresh_values() {
 
 void FirmwareRetractionPanel::foreground() {
   auto fr = State::get_instance()->get_data("/printer_state/firmware_retraction"_json_pointer);
+#ifdef SIMULATOR
+  if (fr.is_null()) {
+    json m = json::parse(R"({"retract_length":0.5,"retract_speed":40,"unretract_extra_length":0.0,"unretract_speed":30})");
+    lv_obj_clear_flag(body, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_add_flag(empty_cont, LV_OBJ_FLAG_HIDDEN);
+    update_from(m);
+    lv_obj_move_foreground(panel_cont);
+    return;
+  }
+#endif
   if (!fr.is_null()) {
     lv_obj_clear_flag(body, LV_OBJ_FLAG_HIDDEN);
     lv_obj_add_flag(empty_cont, LV_OBJ_FLAG_HIDDEN);

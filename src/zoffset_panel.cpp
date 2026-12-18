@@ -1,6 +1,7 @@
 #include "zoffset_panel.h"
+#include "theme_colors.h"
 #include "state.h"
-#include "config.h"
+#include "spdlog/spdlog.h"
 #include "utils.h"
 
 ZOffsetPanel::ZOffsetPanel(KWebSocketClient &websocket_client, std::mutex &l)
@@ -22,24 +23,46 @@ ZOffsetPanel::ZOffsetPanel(KWebSocketClient &websocket_client, std::mutex &l)
   lv_obj_set_flex_flow(panel_cont, LV_FLEX_FLOW_COLUMN);
   lv_obj_set_flex_align(panel_cont, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
   lv_obj_set_style_pad_all(panel_cont, 6, 0);
-  lv_obj_set_style_pad_row(panel_cont, 6, 0);
+  lv_obj_set_style_pad_row(panel_cont, 10, 0);
 
-  // big live readout
+  // title row (icon + name), like every redesigned submenu
+  lv_obj_t *title = lv_label_create(panel_cont);
+  lv_label_set_text(title, LV_SYMBOL_UP LV_SYMBOL_DOWN "  Z-Offset");
+  lv_obj_set_width(title, LV_PCT(94));
+  lv_obj_set_style_text_font(title, &lv_font_montserrat_16, 0);
+  lv_obj_set_style_text_color(title, lv_color_hex(TC_TITLE), 0);
+  lv_obj_move_to_index(title, 0);
+
+  // big live readout, in a card
+  lv_obj_set_width(value_label, LV_PCT(94));
+  lv_obj_set_style_text_align(value_label, LV_TEXT_ALIGN_CENTER, 0);
   lv_label_set_text(value_label, "0.000 mm");
-  lv_obj_set_style_text_font(value_label, &lv_font_montserrat_20, 0);
+  lv_obj_set_style_text_font(value_label, &lv_font_montserrat_32, 0);
+  lv_obj_set_style_text_color(value_label, lv_color_hex(TC_ACCENT), 0);
+  lv_obj_set_style_bg_color(value_label, lv_color_hex(TC_CARD), 0);
+  lv_obj_set_style_bg_opa(value_label, LV_OPA_COVER, 0);
+  lv_obj_set_style_radius(value_label, 14, 0);
+  lv_obj_set_style_border_width(value_label, 0, 0);
+  lv_obj_set_style_pad_ver(value_label, 18, 0);
 
   // raise / lower buttons: full-width, clear physical direction
-  auto style_dir_btn = [](lv_obj_t *b, const char *txt) {
+  auto style_dir_btn = [](lv_obj_t *b, const char *txt, uint32_t accent) {
+    lv_color_t c = lv_color_hex(accent), base = lv_color_hex(TC_CARD);
     lv_obj_set_width(b, LV_PCT(94));
-    lv_obj_set_height(b, 42);
-    lv_obj_set_style_bg_color(b, lv_palette_darken(LV_PALETTE_GREY, 2), LV_PART_MAIN);
+    lv_obj_set_height(b, 52);
+    lv_obj_set_style_radius(b, 14, 0);
+    lv_obj_set_style_shadow_width(b, 0, 0);
+    lv_obj_set_style_bg_color(b, lv_color_mix(c, base, 45), 0);
+    lv_obj_set_style_bg_color(b, lv_color_mix(c, base, 90), LV_STATE_PRESSED);
+    lv_obj_set_style_border_width(b, 0, 0);
     lv_obj_t *lbl = lv_label_create(b);
     lv_label_set_text(lbl, txt);
-    lv_obj_set_style_text_font(lbl, &lv_font_montserrat_16, 0);
+    lv_obj_set_style_text_font(lbl, &lv_font_montserrat_14, 0);
+    lv_obj_set_style_text_color(lbl, c, 0);
     lv_obj_center(lbl);
   };
-  style_dir_btn(up_btn, LV_SYMBOL_UP "  Raise  (farther from bed)");
-  style_dir_btn(down_btn, LV_SYMBOL_DOWN "  Lower  (closer to bed)");
+  style_dir_btn(up_btn, LV_SYMBOL_UP "  Raise (farther from bed)", TC_ACCENT);
+  style_dir_btn(down_btn, LV_SYMBOL_DOWN "  Lower (closer to bed)", TC_WARN);
   lv_obj_add_event_cb(up_btn, &ZOffsetPanel::_handle_callback, LV_EVENT_CLICKED, this);
   lv_obj_add_event_cb(down_btn, &ZOffsetPanel::_handle_callback, LV_EVENT_CLICKED, this);
 
@@ -48,8 +71,11 @@ ZOffsetPanel::ZOffsetPanel(KWebSocketClient &websocket_client, std::mutex &l)
   // the Helper Script's Save Z-Offset macros persist every adjustment to
   // variables.cfg automatically, so there is no Save button - just say so.
   lv_label_set_text(auto_save_hint, LV_SYMBOL_OK "  Adjustments are saved automatically");
-  lv_obj_set_style_text_font(auto_save_hint, &lv_font_montserrat_14, 0);
-  lv_obj_set_style_text_color(auto_save_hint, lv_palette_lighten(LV_PALETTE_GREY, 1), 0);
+  lv_label_set_long_mode(auto_save_hint, LV_LABEL_LONG_WRAP);
+  lv_obj_set_width(auto_save_hint, LV_PCT(94));
+  lv_obj_set_style_text_align(auto_save_hint, LV_TEXT_ALIGN_CENTER, 0);
+  lv_obj_set_style_text_font(auto_save_hint, &lv_font_montserrat_12, 0);
+  lv_obj_set_style_text_color(auto_save_hint, lv_color_hex(TC_MUTED), 0);
 
   // bottom row: Reset | Back
   lv_obj_t *bottom = lv_obj_create(panel_cont);
@@ -68,14 +94,16 @@ ZOffsetPanel::ZOffsetPanel(KWebSocketClient &websocket_client, std::mutex &l)
 
   auto style_action_btn = [](lv_obj_t *b, const char *txt, lv_color_t col) {
     lv_obj_set_flex_grow(b, 1);
-    lv_obj_set_height(b, 40);
+    lv_obj_set_height(b, 44);
+    lv_obj_set_style_radius(b, 14, 0);
+    lv_obj_set_style_shadow_width(b, 0, 0);
     lv_obj_set_style_bg_color(b, col, LV_PART_MAIN);
     lv_obj_t *lbl = lv_label_create(b);
     lv_label_set_text(lbl, txt);
     lv_obj_center(lbl);
   };
-  style_action_btn(reset_btn, LV_SYMBOL_REFRESH "  Reset", lv_palette_darken(LV_PALETTE_GREY, 2));
-  style_action_btn(back_btn, LV_SYMBOL_LEFT "  Back", lv_palette_darken(LV_PALETTE_GREY, 2));
+  style_action_btn(reset_btn, LV_SYMBOL_REFRESH "  Reset", lv_color_hex(TC_BTN_NEUTRAL));
+  style_action_btn(back_btn, "Done", lv_color_hex(TC_BTN_PRIMARY));
   lv_obj_add_event_cb(reset_btn, &ZOffsetPanel::_handle_callback, LV_EVENT_CLICKED, this);
   lv_obj_add_event_cb(back_btn, &ZOffsetPanel::_handle_callback, LV_EVENT_CLICKED, this);
 
@@ -113,13 +141,12 @@ void ZOffsetPanel::apply_step(bool raise) {
   const char *step = lv_btnmatrix_get_btn_text(step_selector.get_selector(),
     step_selector.get_selected_idx());
 
-  // raise = nozzle up / farther from bed = positive Z_ADJUST, unless the printer
-  // is configured with an inverted Z direction (matches FineTune).
-  bool invert_z = false;
-  auto inv = Config::get_instance()->get_json("/invert_z_direction");
-  if (inv.is_boolean()) invert_z = inv.get<bool>();
-
-  const char *sign = (raise != invert_z) ? "+" : "-";
+  // SET_GCODE_OFFSET operates in Klipper's normalized gcode frame, where
+  // negative Z_ADJUST always means closer to the bed - independent of the
+  // printer's physical stepper wiring. invert_z_direction only corrects the
+  // on-screen jog arrows for manual G0 moves (see homing_panel.cpp) and must
+  // not be applied here.
+  const char *sign = raise ? "+" : "-";
   ws.gcode_script(fmt::format("SET_GCODE_OFFSET Z_ADJUST={}{} MOVE=1", sign, step));
 }
 

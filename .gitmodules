@@ -1,12 +1,12 @@
 [submodule "lvgl"]
 	path = lvgl
-	url = https://github.com/lvgl/lvgl.git
+	url = https://github.com/jayo38/lvgl.git
 [submodule "lv_drivers"]
 	path = lv_drivers
-	url = https://github.com/coreflake1/lv_drivers.git
+	url = https://github.com/jayo38/lv_drivers.git
 [submodule "libhv"]
 	path = libhv
-	url = https://github.com/ithewei/libhv.git
+	url = https://github.com/jayo38/libhv.git
 [submodule "spdlog"]
 	path = spdlog
-	url = https://github.com/gabime/spdlog.git
+	url = https://github.com/jayo38/spdlog.git

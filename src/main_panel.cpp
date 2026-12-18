@@ -1,3 +1,5 @@
+#include "config.h"
+#include "theme_colors.h"
 #include "main_panel.h"
 #include "state.h"
 #include "utils.h"
@@ -10,6 +12,7 @@ LV_IMG_DECLARE(filament_img);
 LV_IMG_DECLARE(light_img);
 LV_IMG_DECLARE(move);
 LV_IMG_DECLARE(print);
+LV_IMG_DECLARE(cooldown_img);
 LV_IMG_DECLARE(extruder);
 LV_IMG_DECLARE(bed);
 LV_IMG_DECLARE(fan);
@@ -30,7 +33,7 @@ MainPanel::MainPanel(KWebSocketClient &websocket,
   , homing_panel(ws, lock)
   , fan_panel(ws, lock)
   , led_panel(ws, lock)
-  , tabview(lv_tabview_create(lv_scr_act(), LV_DIR_LEFT, 60))
+  , tabview(lv_tabview_create(lv_scr_act(), KUtils::is_portrait() ? LV_DIR_BOTTOM : LV_DIR_LEFT, KUtils::is_portrait() ? 66 : 60))
   , main_tab(lv_tabview_add_tab(tabview, HOME_SYMBOL))
   , macros_tab(lv_tabview_add_tab(tabview, MACROS_SYMBOL))
   , macros_panel(ws, lock, macros_tab, [this]() { show_console(); })
@@ -54,12 +57,13 @@ MainPanel::MainPanel(KWebSocketClient &websocket,
   , action_btn(main_cont, &fan, "Fans", &MainPanel::_handle_fanpanel_cb, this)
   , led_btn(main_cont, &light_img, "LED", &MainPanel::_handle_ledpanel_cb, this)
   , print_btn(main_cont, &print, "Print", &MainPanel::_handle_print_cb, this)
+  , cooldown_btn(main_cont, &cooldown_img, "Cooldown", &MainPanel::_handle_cooldown_cb, this)
 {
   lv_style_init(&style);
   lv_style_set_img_recolor_opa(&style, LV_OPA_30);
   lv_style_set_img_recolor(&style, lv_color_black());
   lv_style_set_border_width(&style, 0);
-  lv_style_set_bg_color(&style, lv_palette_darken(LV_PALETTE_GREY, 4));
+  lv_style_set_bg_color(&style, lv_color_hex(TC_BG));
 
   ws.register_notify_update(this);
 }
@@ -134,6 +138,14 @@ static void scroll_begin_event(lv_event_t *e)
   }
 }
 
+/* Sustituye el gris por defecto del tema (0x282B30) por el fondo nuevo en toda la jerarquia */
+static void retheme_bg(lv_obj_t *o) {
+  if (lv_color_to32(lv_obj_get_style_bg_color(o, 0)) == 0xFF282B30 && lv_obj_get_style_bg_opa(o, 0) > LV_OPA_50) {
+    lv_obj_set_style_bg_color(o, lv_color_hex(TC_BG), 0);
+  }
+  for (uint32_t i = 0; i < lv_obj_get_child_cnt(o); i++) retheme_bg(lv_obj_get_child(o, i));
+}
+
 void MainPanel::create_panel() {
   lv_obj_clear_flag(lv_tabview_get_content(tabview), LV_OBJ_FLAG_SCROLLABLE);
   lv_obj_add_event_cb(lv_tabview_get_content(tabview), scroll_begin_event, LV_EVENT_SCROLL_BEGIN, NULL);
@@ -144,9 +156,35 @@ void MainPanel::create_panel() {
   lv_obj_t *tab_btns = lv_tabview_get_tab_btns(tabview);
   // catch re-taps of the already-active tab (no VALUE_CHANGED is raised then)
   lv_obj_add_event_cb(tab_btns, &MainPanel::_handle_tab_btn_clicked, LV_EVENT_CLICKED, this);
-  lv_obj_set_style_bg_color(tab_btns, lv_palette_main(LV_PALETTE_GREY), LV_STATE_CHECKED | LV_PART_ITEMS);
-  lv_obj_set_style_outline_width(tab_btns, 0, LV_PART_ITEMS | LV_STATE_FOCUS_KEY | LV_STATE_FOCUS_KEY);
-  lv_obj_set_style_border_side(tab_btns, 0, LV_PART_ITEMS | LV_STATE_CHECKED);
+  lv_obj_set_style_bg_color(tab_btns, lv_color_hex(TC_BAR_BG), LV_PART_MAIN);
+  lv_obj_set_style_bg_grad_color(tab_btns, lv_color_hex(TC_CARD_HI), LV_PART_MAIN);
+  lv_obj_set_style_bg_grad_dir(tab_btns, LV_GRAD_DIR_NONE, LV_PART_MAIN);
+  lv_obj_set_style_radius(tab_btns, 18, LV_PART_MAIN);
+  for (lv_obj_t *bo : {lv_scr_act(), tabview, lv_tabview_get_content(tabview), main_tab, macros_tab, console_tab, printertune_tab, setting_tab}) { lv_obj_set_style_bg_color(bo, lv_color_hex(TC_BG), 0); lv_obj_set_style_bg_opa(bo, LV_OPA_COVER, 0); }
+  lv_obj_set_style_border_width(tab_btns, 0, LV_PART_MAIN);
+  lv_obj_set_style_bg_opa(tab_btns, LV_OPA_TRANSP, LV_PART_ITEMS);
+  lv_obj_set_style_bg_opa(tab_btns, LV_OPA_COVER, LV_PART_ITEMS | LV_STATE_CHECKED); lv_obj_set_style_bg_color(tab_btns, lv_color_hex(TC_ACCENT_BG), LV_PART_ITEMS | LV_STATE_CHECKED); lv_obj_set_style_radius(tab_btns, 14, LV_PART_ITEMS | LV_STATE_CHECKED);
+  lv_obj_set_style_text_color(tab_btns, lv_color_hex(TC_TEXT2), LV_PART_ITEMS);
+  lv_obj_set_style_text_color(tab_btns, lv_color_hex(TC_ACCENT), LV_PART_ITEMS | LV_STATE_CHECKED);
+  lv_obj_set_style_border_side(tab_btns, LV_BORDER_SIDE_TOP, LV_PART_ITEMS | LV_STATE_CHECKED);
+  lv_obj_set_style_border_width(tab_btns, 0, LV_PART_ITEMS | LV_STATE_CHECKED);
+  lv_obj_set_style_border_color(tab_btns, lv_color_hex(TC_ACCENT), LV_PART_ITEMS | LV_STATE_CHECKED);
+  lv_obj_set_style_outline_width(tab_btns, 0, LV_PART_ITEMS | LV_STATE_FOCUS_KEY);
+  if (KUtils::is_portrait()) {
+    lv_obj_set_style_pad_bottom(tab_btns, 16, LV_PART_ITEMS);
+    const char *names[] = {"Home", "Macros", "Console", "Tune", "Settings"};
+    for (int i = 0; i < 5; i++) {
+      lv_obj_t *l = lv_label_create(tab_btns);
+      lv_obj_add_flag(l, LV_OBJ_FLAG_FLOATING);
+      lv_obj_clear_flag(l, LV_OBJ_FLAG_CLICKABLE);
+      lv_label_set_text(l, names[i]);
+      lv_obj_set_width(l, 54);
+      lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
+      lv_obj_set_style_text_font(l, &lv_font_montserrat_10, 0);
+      lv_obj_set_style_text_color(l, lv_color_hex(TC_TITLE), 0);
+      lv_obj_align(l, LV_ALIGN_BOTTOM_LEFT, i * 54 + 1, -6);
+    }
+  }
   lv_obj_set_style_text_font(tab_btns, &materialdesign_font_40, LV_STATE_DEFAULT);
 
   // lv_obj_set_style_text_font(lv_scr_act(), LV_FONT_DEFAULT, 0);
@@ -158,6 +196,8 @@ void MainPanel::create_panel() {
   lv_obj_set_style_pad_all(setting_tab, 0, 0);
 
   create_main(main_tab);
+  retheme_bg(tabview);
+  lv_obj_set_style_bg_color(temp_cont, lv_color_hex(TC_CARD), 0); lv_obj_set_style_radius(temp_cont, 16, 0);
 
 }
 
@@ -198,6 +238,17 @@ void MainPanel::handle_ledpanel_cb(lv_event_t *event) {
   if (lv_event_get_code(event) == LV_EVENT_CLICKED) {
     spdlog::trace("clicked led panel");
     led_panel.foreground();
+  }
+}
+
+void MainPanel::handle_cooldown_cb(lv_event_t *event) {
+  if (lv_event_get_code(event) == LV_EVENT_CLICKED) {
+    std::string g = "SET_HEATER_TEMPERATURE HEATER=extruder TARGET=0\nSET_HEATER_TEMPERATURE HEATER=heater_bed TARGET=0";
+    Config *conf = Config::get_instance();
+    auto v = conf->get_json(conf->df() + "default_macros/cooldown");
+    if (!v.is_null()) g = v.template get<std::string>();
+    ws.gcode_script(g);
+    KUtils::notify_toast("Cooldown", 1500);
   }
 }
 
@@ -252,11 +303,18 @@ void MainPanel::create_main(lv_obj_t *parent)
   static lv_coord_t grid_main_col_dsc[] = {LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_FR(1),
     LV_GRID_TEMPLATE_LAST};
 
+  lv_obj_set_style_bg_color(main_cont, lv_color_hex(TC_BG), 0); lv_obj_set_style_bg_opa(main_cont, LV_OPA_COVER, 0);
   lv_obj_clear_flag(main_cont, LV_OBJ_FLAG_SCROLLABLE);
   lv_obj_set_height(main_cont, LV_PCT(100));
 
   lv_obj_set_flex_grow(main_cont, 1);
   lv_obj_set_grid_dsc_array(main_cont, grid_main_col_dsc, grid_main_row_dsc);
+  const bool portrait = KUtils::is_portrait();
+  if (portrait) {
+    static lv_coord_t p_row[] = {LV_GRID_CONTENT, LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
+    static lv_coord_t p_col[] = {LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
+    lv_obj_set_grid_dsc_array(main_cont, p_col, p_row);
+  }
 
   // Wrap all buttons in a container spanning cols 2-3 across all 3 rows so
   // button heights are uniform and independent of the CONTENT-sized sensor row.
@@ -265,7 +323,10 @@ void MainPanel::create_main(lv_obj_t *parent)
   lv_obj_set_style_pad_all(btn_wrapper, 0, 0);
   lv_obj_set_style_border_width(btn_wrapper, 0, 0);
   lv_obj_set_style_bg_opa(btn_wrapper, LV_OPA_TRANSP, 0);
-  lv_obj_set_grid_cell(btn_wrapper, LV_GRID_ALIGN_STRETCH, 2, 2, LV_GRID_ALIGN_STRETCH, 0, 2);
+  if (portrait)
+    lv_obj_set_grid_cell(btn_wrapper, LV_GRID_ALIGN_STRETCH, 0, 2, LV_GRID_ALIGN_STRETCH, 1, 1);
+  else
+    lv_obj_set_grid_cell(btn_wrapper, LV_GRID_ALIGN_STRETCH, 2, 2, LV_GRID_ALIGN_STRETCH, 0, 2);
 
   static lv_coord_t btn_col_dsc[] = {LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
   static lv_coord_t btn_row_dsc[] = {LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
@@ -276,12 +337,15 @@ void MainPanel::create_main(lv_obj_t *parent)
   lv_obj_set_parent(action_btn.get_container(), btn_wrapper);
   lv_obj_set_parent(led_btn.get_container(), btn_wrapper);
   lv_obj_set_parent(print_btn.get_container(), btn_wrapper);
+  lv_obj_set_parent(cooldown_btn.get_container(), btn_wrapper);
+  homing_btn.set_accent(lv_color_hex(TC_ACCENT)); extrude_btn.set_accent(lv_color_hex(TC_PURPLE)); action_btn.set_accent(lv_color_hex(TC_TEAL)); led_btn.set_accent(lv_color_hex(TC_WARN)); print_btn.set_accent(lv_color_hex(TC_ACCENT)); cooldown_btn.set_accent(lv_color_hex(TC_CYAN));
 
   lv_obj_set_grid_cell(homing_btn.get_container(), LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, 0, 1);
   lv_obj_set_grid_cell(extrude_btn.get_container(), LV_GRID_ALIGN_STRETCH, 1, 1, LV_GRID_ALIGN_STRETCH, 0, 1);
   lv_obj_set_grid_cell(action_btn.get_container(), LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, 1, 1);
   lv_obj_set_grid_cell(led_btn.get_container(), LV_GRID_ALIGN_STRETCH, 1, 1, LV_GRID_ALIGN_STRETCH, 1, 1);
-  lv_obj_set_grid_cell(print_btn.get_container(), LV_GRID_ALIGN_STRETCH, 0, 2, LV_GRID_ALIGN_STRETCH, 2, 1);
+  lv_obj_set_grid_cell(print_btn.get_container(), LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, 2, 1);
+  lv_obj_set_grid_cell(cooldown_btn.get_container(), LV_GRID_ALIGN_STRETCH, 1, 1, LV_GRID_ALIGN_STRETCH, 2, 1);
 
   // The print overlay (shown only while printing, when Homing/Extrude are
   // locked) lives in the button cluster, left-aligned with the Homing box.
@@ -316,6 +380,7 @@ void MainPanel::create_main(lv_obj_t *parent)
   lv_chart_set_range(temp_chart, LV_CHART_AXIS_PRIMARY_Y, 0, 300);
   /* Chart in row 1, stretches to fill remaining space below the sensor rows. */
   lv_obj_set_grid_cell(temp_chart, LV_GRID_ALIGN_END, 0, 2, LV_GRID_ALIGN_STRETCH, 1, 1);
+  if (portrait) lv_obj_add_flag(temp_chart, LV_OBJ_FLAG_HIDDEN);
   /* 7 major ticks = labels at 0,50,100,...,300 - 50° steps for easier reading. */
   lv_chart_set_axis_tick(temp_chart, LV_CHART_AXIS_PRIMARY_Y, 0, 0, 7, 5, true, 25);
   lv_obj_set_style_text_font(temp_chart, &lv_font_montserrat_8, LV_PART_TICKS);
@@ -338,15 +403,15 @@ void MainPanel::create_sensors(json &temp_sensors) {
     std::string sensor_name = key;
     bool controllable = sensor.value()["controllable"].template get<bool>();
 
-    lv_color_t color_code = lv_palette_main(LV_PALETTE_ORANGE);
+    lv_color_t color_code = lv_color_hex(TC_WARN);
     if (!sensor.value()["color"].is_number()) {
       std::string color = sensor.value()["color"].template get<std::string>();
       if (color == "red") {
-        color_code = lv_palette_main(LV_PALETTE_RED);
+        color_code = lv_color_hex(TC_DANGER);
       } else if (color == "purple") {
-        color_code = lv_palette_main(LV_PALETTE_PURPLE);
+        color_code = lv_color_hex(TC_PURPLE);
       } else if (color == "blue") {
-        color_code = lv_palette_main(LV_PALETTE_BLUE);
+        color_code = lv_color_hex(TC_ACCENT);
       }
     } else {
       color_code = lv_palette_main((lv_palette_t)sensor.value()["color"].template get<int>());
@@ -443,11 +508,11 @@ void MainPanel::sim_setup_mock_data() {
     const std::string &key = kv.first;
     auto &s = kv.second;
     if (key.find("extruder") != std::string::npos) {
-      s->update_value(205); s->update_target(210);
+      s->update_value(25); s->update_target(0);
     } else if (key.find("heater_bed") != std::string::npos) {
-      s->update_value(62); s->update_target(65);
+      s->update_value(24); s->update_target(0);
     } else {
-      s->update_value(38);
+      s->update_value(30);
     }
   }
 
@@ -459,11 +524,11 @@ void MainPanel::sim_setup_mock_data() {
       auto &s = kv.second;
       int v;
       if (key.find("extruder") != std::string::npos) {
-        v = 200 + (i % 12) - 6;
+        v = 25 + (i % 2);
       } else if (key.find("heater_bed") != std::string::npos) {
-        v = 60 + (i % 6) - 3;
+        v = 24 + (i % 2);
       } else {
-        v = 35 + (i % 8) - 4;
+        v = 30 + (i % 2);
       }
       s->update_series(v);
     }
@@ -600,18 +665,18 @@ void MainPanel::sim_setup_mock_data() {
     }
     console_panel.handle_macros(help);
     json resp;
-    resp["params"] = json::array({"Klipper state: Ready", "// probe: open"});
+    resp["params"] = json::array({"Klipper state: Ready", "// probe: open", "> G28 #x", "!! Error: Move out of range", "Warning: bed temp low", "ok #1 fine"});
     console_panel.handle_macro_response(resp);
   }
 
   /* Drive the print status panel so its new widgets (filename label,
    * dynamic ETA, spinner-on-extruder etc.) render with sensible values. */
-  print_status_panel.sim_setup_mock_data();
+  // print_status_panel.sim_setup_mock_data();  // sim: sin impresion (descomentar para ver Print Status)
 
   /* Then bring the extruder panel up in its busy state so #48's spinner is
    * visible at startup. Foregrounded *after* the print status panel so the
    * extruder is what we see; press Back from there to inspect each panel. */
-  extruder_panel.sim_show_busy();
+  // extruder_panel.sim_show_busy();
 
   /* Enable the Spoolman entry points and populate the panel with fake spools
    * so the Spoolman UI is testable without a live Moonraker + Spoolman backend.
@@ -621,12 +686,12 @@ void MainPanel::sim_setup_mock_data() {
   extruder_panel.enable_spoolman();
   print_panel.enable_spoolman();
   spoolman_panel.sim_setup_mock_data();
-  spoolman_panel.foreground();
+  // spoolman_panel.foreground();
 
   /* Top-most: the System settings panel, so the new brightness slider is the
    * first thing visible in the sim. Press Back to step back through the stack:
    * sysinfo → spoolman → extruder → home. */
-  setting_panel.get_sysinfo_panel().foreground();
+  // setting_panel.get_sysinfo_panel().foreground();
 
   /* Faster timer (300ms) gives a denser live chart since SIMULATOR mode
    * bypasses the 1s throttle in SensorContainer::update_series. */
@@ -639,11 +704,11 @@ void MainPanel::sim_setup_mock_data() {
       auto &s = kv.second;
       int v;
       if (key.find("extruder") != std::string::npos) {
-        v = 205 + (n % 12) - 6;
+        v = 25 + (n % 2);
       } else if (key.find("heater_bed") != std::string::npos) {
-        v = 62 + (n % 6) - 3;
+        v = 24 + (n % 2);
       } else {
-        v = 38 + (n % 8) - 4;
+        v = 30 + (n % 2);
       }
       s->update_value(v);
       s->update_series(v);

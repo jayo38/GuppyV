@@ -1,4 +1,5 @@
 #include "console_panel.h"
+#include "theme_colors.h"
 #include "state.h"
 #include "utils.h"
 #include "spdlog/spdlog.h"
@@ -97,6 +98,7 @@ ConsolePanel::ConsolePanel(KWebSocketClient &websocket_client, std::mutex &lock,
   , active_cat(-1)
 {
   lv_obj_set_size(console_cont, LV_PCT(100), LV_PCT(100));
+  lv_obj_set_style_bg_color(console_cont, lv_color_hex(TC_BG), 0); lv_obj_set_style_bg_opa(console_cont, LV_OPA_COVER, 0);
   lv_obj_set_style_pad_all(console_cont, 0, 0);
   lv_obj_set_flex_flow(console_cont, LV_FLEX_FLOW_COLUMN);
   lv_obj_set_style_pad_row(console_cont, 0, 0);
@@ -116,6 +118,7 @@ ConsolePanel::ConsolePanel(KWebSocketClient &websocket_client, std::mutex &lock,
   lv_obj_set_width(output, LV_PCT(100));
   lv_obj_set_style_border_width(output, 0, 0);
   lv_textarea_set_cursor_click_pos(output, false);
+  lv_label_set_recolor(lv_textarea_get_label(output), true);  // color por tipo de linea
   lv_obj_clear_flag(output, LV_OBJ_FLAG_CLICK_FOCUSABLE);
   lv_obj_set_scrollbar_mode(output, LV_SCROLLBAR_MODE_AUTO);
 
@@ -135,7 +138,7 @@ ConsolePanel::ConsolePanel(KWebSocketClient &websocket_client, std::mutex &lock,
   // open the command browser (left of the input)
   lv_obj_t *cmds_btn = lv_btn_create(input_bar);
   lv_obj_set_size(cmds_btn, BAR_BTN_W, BAR_H);
-  lv_obj_set_style_bg_color(cmds_btn, lv_palette_darken(LV_PALETTE_GREY, 2), LV_PART_MAIN);
+  lv_obj_set_style_bg_color(cmds_btn, lv_color_hex(TC_BTN_NEUTRAL), LV_PART_MAIN);
   lv_obj_t *cmds_lbl = lv_label_create(cmds_btn);
   lv_obj_set_style_text_font(cmds_lbl, &lv_font_montserrat_20, 0);
   lv_label_set_text(cmds_lbl, LV_SYMBOL_LIST);
@@ -153,7 +156,7 @@ ConsolePanel::ConsolePanel(KWebSocketClient &websocket_client, std::mutex &lock,
 
   lv_obj_t *clear_btn = lv_btn_create(input_bar);
   lv_obj_set_size(clear_btn, BAR_BTN_W, BAR_H);
-  lv_obj_set_style_bg_color(clear_btn, lv_palette_darken(LV_PALETTE_GREY, 2), LV_PART_MAIN);
+  lv_obj_set_style_bg_color(clear_btn, lv_color_hex(TC_BTN_NEUTRAL), LV_PART_MAIN);
   lv_obj_t *clear_lbl = lv_label_create(clear_btn);
   lv_obj_set_style_text_font(clear_lbl, &lv_font_montserrat_20, 0);
   lv_label_set_text(clear_lbl, LV_SYMBOL_CLOSE);
@@ -167,6 +170,69 @@ ConsolePanel::ConsolePanel(KWebSocketClient &websocket_client, std::mutex &lock,
   lv_label_set_text(send_lbl, LV_SYMBOL_NEW_LINE);
   lv_obj_center(send_lbl);
   lv_obj_add_event_cb(send_btn, &ConsolePanel::_handle_send, LV_EVENT_CLICKED, this);
+
+  if (KUtils::is_portrait()) {
+    // log: dark card with thin border, small mono text; input bar: pills + blue Send
+    lv_obj_set_style_bg_color(output, lv_color_hex(TC_CONSOLE_BG), 0);
+    lv_obj_set_style_bg_opa(output, LV_OPA_COVER, 0);
+    lv_obj_set_style_radius(output, 12, 0);
+    lv_obj_set_style_border_width(output, 1, 0);
+    lv_obj_set_style_border_color(output, lv_color_hex(TC_BORDER), 0);
+    lv_obj_set_style_pad_all(output, 8, 0);
+    lv_obj_set_style_text_font(output, &lv_font_montserrat_10, 0);
+    lv_obj_set_style_text_color(output, lv_color_hex(TC_CONSOLE_TEXT), 0);
+    lv_obj_set_style_pad_all(term_view, 6, 0);
+    lv_obj_set_style_pad_row(term_view, 8, 0);
+    lv_obj_set_style_pad_all(input_bar, 0, 0);
+    lv_obj_set_style_bg_opa(input_bar, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_pad_column(input_bar, 5, 0);
+
+    auto pill = [](lv_obj_t *b, uint32_t col) {
+      lv_obj_set_style_radius(b, 12, 0);
+      lv_obj_set_style_shadow_width(b, 0, 0);
+      lv_obj_set_style_bg_color(b, lv_color_hex(col), 0);
+    };
+    pill(cmds_btn, TC_PILL);
+    pill(clear_btn, TC_PILL);
+    pill(send_btn, TC_BTN_PRIMARY);
+    lv_obj_set_size(cmds_btn, 40, BAR_H);
+    lv_obj_set_size(clear_btn, 40, BAR_H);
+    lv_obj_set_size(send_btn, 64, BAR_H);
+    lv_obj_set_style_text_font(cmds_lbl, &lv_font_montserrat_16, 0);
+    lv_obj_set_style_text_font(clear_lbl, &lv_font_montserrat_14, 0);
+    lv_obj_set_style_text_font(send_lbl, &lv_font_montserrat_14, 0);
+    lv_label_set_text(send_lbl, "Send");
+    lv_obj_set_style_radius(input, 12, 0);
+    lv_obj_set_style_bg_color(input, lv_color_hex(TC_CARD), 0);
+    lv_obj_set_style_border_color(input, lv_color_hex(TC_BORDER), 0);
+    lv_obj_set_style_text_font(input, &lv_font_montserrat_14, LV_PART_MAIN);
+
+    /* 5d: log en monoespaciada; escritura a todo el ancho y botones en su propia fila */
+    lv_obj_set_style_text_font(output, &dejavusans_mono_14, 0);
+    lv_obj_t *btn_row = lv_obj_create(term_view);
+    lv_obj_set_size(btn_row, LV_PCT(100), 50);
+    lv_obj_set_style_pad_all(btn_row, 0, 0);
+    lv_obj_set_style_border_width(btn_row, 0, 0);
+    lv_obj_set_style_bg_opa(btn_row, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_pad_column(btn_row, 6, 0);
+    lv_obj_set_flex_flow(btn_row, LV_FLEX_FLOW_ROW);
+    lv_obj_clear_flag(btn_row, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_parent(cmds_btn, btn_row);
+    lv_obj_set_parent(clear_btn, btn_row);
+    lv_obj_set_parent(send_btn, btn_row);
+    lv_label_set_text(cmds_lbl, LV_SYMBOL_LIST "  Commands");
+    lv_obj_set_style_text_font(cmds_lbl, &lv_font_montserrat_16, 0);
+    lv_label_set_text(clear_lbl, LV_SYMBOL_CLOSE);
+    lv_obj_set_style_text_font(clear_lbl, &lv_font_montserrat_16, 0);
+    lv_label_set_text(send_lbl, LV_SYMBOL_NEW_LINE "  Send");
+    lv_obj_set_style_text_font(send_lbl, &lv_font_montserrat_16, 0);
+    lv_obj_set_size(cmds_btn, 10, 50);
+    lv_obj_set_size(clear_btn, 10, 50);
+    lv_obj_set_size(send_btn, 10, 50);
+    lv_obj_set_flex_grow(cmds_btn, 5);
+    lv_obj_set_flex_grow(clear_btn, 2);
+    lv_obj_set_flex_grow(send_btn, 4);
+  }
 
   // ================= COMMANDS VIEW =================
   lv_obj_set_flex_grow(cmd_view, 1);
@@ -190,7 +256,7 @@ ConsolePanel::ConsolePanel(KWebSocketClient &websocket_client, std::mutex &lock,
 
   // a clearly-tappable "< Back" pill
   lv_obj_set_height(back_btn, 34);
-  lv_obj_set_style_bg_color(back_btn, lv_palette_darken(LV_PALETTE_GREY, 2), LV_PART_MAIN);
+  lv_obj_set_style_bg_color(back_btn, lv_color_hex(TC_BACK_BG), LV_PART_MAIN);
   lv_obj_set_style_pad_hor(back_btn, 14, LV_PART_MAIN);
   lv_obj_t *back_lbl = lv_label_create(back_btn);
   lv_label_set_text(back_lbl, LV_SYMBOL_LEFT "  Back");
@@ -220,7 +286,7 @@ ConsolePanel::ConsolePanel(KWebSocketClient &websocket_client, std::mutex &lock,
   lv_obj_set_style_border_width(cat_cont, 0, 0);
   lv_obj_set_flex_flow(cat_cont, LV_FLEX_FLOW_COLUMN);
   lv_obj_set_style_pad_row(cat_cont, 0, 0);
-  lv_obj_set_scrollbar_mode(cat_cont, LV_SCROLLBAR_MODE_OFF);
+  lv_obj_set_scrollbar_mode(cat_cont, LV_SCROLLBAR_MODE_AUTO);
   lv_obj_clear_flag(cat_cont, LV_OBJ_FLAG_SCROLL_ELASTIC);
 
   // level-2 command list (pooled rows)
@@ -231,7 +297,7 @@ ConsolePanel::ConsolePanel(KWebSocketClient &websocket_client, std::mutex &lock,
   lv_obj_set_style_border_width(list_cont, 0, 0);
   lv_obj_set_flex_flow(list_cont, LV_FLEX_FLOW_COLUMN);
   lv_obj_set_style_pad_row(list_cont, 0, 0);
-  lv_obj_set_scrollbar_mode(list_cont, LV_SCROLLBAR_MODE_OFF);
+  lv_obj_set_scrollbar_mode(list_cont, LV_SCROLLBAR_MODE_AUTO);
   lv_obj_clear_flag(list_cont, LV_OBJ_FLAG_SCROLL_ELASTIC);
   lv_obj_add_flag(list_cont, LV_OBJ_FLAG_HIDDEN);
 
@@ -255,7 +321,7 @@ ConsolePanel::ConsolePanel(KWebSocketClient &websocket_client, std::mutex &lock,
   auto style_nav = [](lv_obj_t *b) {
     lv_obj_set_width(b, LV_PCT(100));
     lv_obj_set_flex_grow(b, 1);
-    lv_obj_set_style_bg_color(b, lv_palette_darken(LV_PALETTE_GREY, 2), LV_PART_MAIN);
+    lv_obj_set_style_bg_color(b, lv_color_hex(TC_BTN_NEUTRAL), LV_PART_MAIN);
   };
   style_nav(up_btn);
   lv_obj_t *up_img = lv_img_create(up_btn);
@@ -275,12 +341,13 @@ ConsolePanel::ConsolePanel(KWebSocketClient &websocket_client, std::mutex &lock,
   lv_img_set_src(down_img, &arrow_down);
   lv_obj_center(down_img);
   lv_obj_add_event_cb(down_btn, &ConsolePanel::_handle_nav, LV_EVENT_CLICKED, this);
+  lv_obj_add_flag(nav_cont, LV_OBJ_FLAG_HIDDEN);  // sin flechas/tic: se desliza
 
   // footer (only shown when the list is truncated)
   lv_obj_set_width(footer_label, LV_PCT(100));
   lv_obj_set_style_text_font(footer_label, &lv_font_montserrat_10, 0);
   lv_obj_set_style_text_align(footer_label, LV_TEXT_ALIGN_CENTER, 0);
-  lv_obj_set_style_text_color(footer_label, lv_palette_main(LV_PALETTE_GREY), 0);
+  lv_obj_set_style_text_color(footer_label, lv_color_hex(TC_TEXT2), 0);
   lv_obj_add_flag(footer_label, LV_OBJ_FLAG_HIDDEN);
 
   // filter box (level 2 only)
@@ -372,7 +439,28 @@ void ConsolePanel::handle_macro_response(json &j) {
 }
 
 void ConsolePanel::append_output(const std::string &line) {
-  lv_textarea_add_text(output, line.c_str());
+  // Color segun el tipo: comando enviado azul, error rojo, aviso ambar, resto texto normal.
+  std::string low;
+  for (char ch : line) low += (char)tolower((unsigned char)ch);
+  uint32_t col = 0;
+  if (line.rfind("> ", 0) == 0) col = TC_ACCENT;
+  else if (line.rfind("!!", 0) == 0 || low.find("error") != std::string::npos) col = TC_DANGER;
+  else if (low.find("warn") != std::string::npos) col = TC_WARN;
+
+  std::string out;
+  if (col == 0) {
+    for (char ch : line) { out += ch; if (ch == '#') out += '#'; }  // "##" = # literal en recolor
+  } else {
+    char hex[16];
+    snprintf(hex, sizeof(hex), "#%06X ", (unsigned)col);
+    out = hex;
+    for (char ch : line) {
+      if (ch == '#') { out += "###"; out += hex; }  // cierra, # literal (##) y reabre
+      else out += ch;
+    }
+    out += "#";
+  }
+  lv_textarea_add_text(output, out.c_str());
   lv_textarea_add_text(output, "\n");
   trim_output_lines();
   lv_textarea_set_cursor_pos(output, LV_TEXTAREA_CURSOR_LAST);  // auto-scroll to bottom
@@ -568,7 +656,7 @@ void ConsolePanel::rebuild_category_rows() {
     lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_hor(row, 8, 0);
-    lv_obj_set_style_pad_ver(row, 9, 0);
+    lv_obj_set_style_pad_ver(row, 15, 0);  /* 5d: filas mas altas */
     lv_obj_set_style_pad_column(row, 6, 0);
     lv_obj_set_style_border_side(row, LV_BORDER_SIDE_BOTTOM, LV_PART_MAIN);
     lv_obj_set_style_border_width(row, 1, 0);
@@ -584,7 +672,7 @@ void ConsolePanel::rebuild_category_rows() {
 
     lv_obj_t *chev = lv_label_create(row);
     lv_label_set_text(chev, LV_SYMBOL_RIGHT);
-    lv_obj_set_style_text_color(chev, lv_palette_main(LV_PALETTE_GREY), 0);
+    lv_obj_set_style_text_color(chev, lv_color_hex(TC_TEXT2), 0);
   }
 }
 

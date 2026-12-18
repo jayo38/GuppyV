@@ -101,7 +101,7 @@
 #  define SDL_VER_RES     272
 
 /* Scale window by this factor (useful when simulating small screens) */
-#  define SDL_ZOOM        1
+#  define SDL_ZOOM        2
 
 /* Used to test true double buffering with only address changing.
  * Use 2 draw buffers, bith with SDL_HOR_RES x SDL_VER_RES size*/
@@ -452,7 +452,7 @@
 #  define EVDEV_NAME   "/dev/input/event0"        /*You can use the "evtest" Linux tool to get the list of devices and test them*/
 #  define EVDEV_SWAP_AXES         0               /*Swap the x and y axes of the touchscreen*/
 
-#  define EVDEV_CALIBRATE         1               /*Scale and offset the touchscreen coordinates by using maximum and minimum values for each axis*/
+#  define EVDEV_CALIBRATE         0               /*Scale and offset the touchscreen coordinates by using maximum and minimum values for each axis*/
 
 #  if EVDEV_CALIBRATE
 #    define EVDEV_HOR_MIN         0               /*to invert axis swap EVDEV_XXX_MIN by EVDEV_XXX_MAX*/
@@ -586,8 +586,8 @@
 
 #if USE_SDL || USE_SDL_GPU
     #ifdef GUPPY_SMALL_SCREEN
-      #  define SDL_HOR_RES     480
-      #  define SDL_VER_RES     272
+      #  define SDL_HOR_RES     272
+      #  define SDL_VER_RES     480
     #else
       #  define SDL_HOR_RES     800
       #  define SDL_VER_RES     480
@@ -597,7 +597,7 @@
 #define MONITOR_VER_RES SDL_VER_RES
 
 /* Scale window by this factor (useful when simulating small screens) */
-#  define SDL_ZOOM        1
+#  define SDL_ZOOM        2
 
 /* Used to test true double buffering with only address changing.
  * Use 2 draw buffers, bith with SDL_HOR_RES x SDL_VER_RES size*/
@@ -950,7 +950,7 @@
 #  define EVDEV_NAME   "/dev/input/event0"        /*You can use the "evtest" Linux tool to get the list of devices and test them*/
 #  define EVDEV_SWAP_AXES         0               /*Swap the x and y axes of the touchscreen*/
 
-#  define EVDEV_CALIBRATE         1               /*Scale and offset the touchscreen coordinates by using maximum and minimum values for each axis*/
+#  define EVDEV_CALIBRATE         0               /*Scale and offset the touchscreen coordinates by using maximum and minimum values for each axis*/
 
 #  if EVDEV_CALIBRATE
 #    define EVDEV_HOR_MIN         0               /*to invert axis swap EVDEV_XXX_MIN by EVDEV_XXX_MAX*/

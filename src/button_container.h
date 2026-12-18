@@ -18,6 +18,10 @@ class ButtonContainer {
   ~ButtonContainer();
 
   lv_obj_t *get_container();
+  void set_accent(lv_color_t c);
+  void make_wide(const char *desc, int bubble_size);
+  /* sin tarjeta gris: solo el globo del icono (cuadrado redondeado si bubble>0) */
+  void make_flat(int bubble = 0);
   lv_obj_t *get_button();
   lv_obj_t *get_label();
   void disable();

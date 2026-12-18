@@ -79,6 +79,7 @@ class PrintStatusPanel : public NotifyConsumer {
   lv_obj_t *pbar_cont;
   lv_obj_t *progress_bar;
   lv_obj_t *progress_label;
+  lv_obj_t *progress_arc = nullptr;  // anillo de progreso (solo vertical)
   lv_obj_t *detail_cont;
 
   // completion overlay (shown when a print finishes, instead of auto-dismissing)

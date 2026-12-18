@@ -1,7 +1,7 @@
 #include "finetune_panel.h"
+#include "theme_colors.h"
 #include "state.h"
 #include "spdlog/spdlog.h"
-#include "config.h"
 #include "utils.h"
 
 #include <algorithm>
@@ -24,8 +24,8 @@ FineTunePanel::FineTunePanel(KWebSocketClient &websocket_client, std::mutex &l)
   , panel_cont(lv_obj_create(lv_scr_act()))
   , values_cont(lv_obj_create(panel_cont))
   , zreset_btn(panel_cont, &refresh_img, "Reset Z", &FineTunePanel::_handle_zoffset, this)
-  , zup_btn(panel_cont, &z_closer, "Z+", &FineTunePanel::_handle_zoffset, this)
-  , zdown_btn(panel_cont, &z_farther, "Z-", &FineTunePanel::_handle_zoffset, this)
+  , zup_btn(panel_cont, &z_farther, "Z+", &FineTunePanel::_handle_zoffset, this)
+  , zdown_btn(panel_cont, &z_closer, "Z-", &FineTunePanel::_handle_zoffset, this)
   , pareset_btn(panel_cont, &refresh_img, "Reset PA", &FineTunePanel::_handle_pa, this)
   , paup_btn(panel_cont, &pa_plus_img, "PA+", &FineTunePanel::_handle_pa, this)
   , padown_btn(panel_cont, &pa_minus_img, "PA-", &FineTunePanel::_handle_pa, this)
@@ -36,9 +36,9 @@ FineTunePanel::FineTunePanel(KWebSocketClient &websocket_client, std::mutex &l)
   , flow_up_btn(panel_cont, &flow_up_img, "Flow+", &FineTunePanel::_handle_flow, this)
   , flow_down_btn(panel_cont, &flow_down_img, "Flow-", &FineTunePanel::_handle_flow, this)
   , back_btn(panel_cont, &back, "Back", &FineTunePanel::_handle_callback, this)
-  , zoffset_selector(panel_cont, "Z (mm) - PA (mm/s)",
+  , zoffset_selector(panel_cont, "Z step (mm)",
     {"0.01", "0.05", "0.10", ""}, 0, 30, 15, &FineTunePanel::_handle_callback, this)
-  , multipler_selector(panel_cont, "Multipler Step (%)",
+  , multipler_selector(panel_cont, "Speed / Flow step (%)",
     {"1", "5", "10", "25", ""}, 0, 40, 15, &FineTunePanel::_handle_callback, this)
   , z_offset(values_cont, &home_z, 100, 100, 15, "0.0 mm")
   , pa(values_cont, &pa_plus_img, 100, 100, 15, "0.0 mm/s")
@@ -48,6 +48,76 @@ FineTunePanel::FineTunePanel(KWebSocketClient &websocket_client, std::mutex &l)
   lv_obj_move_background(panel_cont);
 
   lv_obj_set_size(panel_cont, LV_PCT(100), LV_PCT(100));
+  if (KUtils::is_portrait()) {
+    /* Vertical: 3 bloques (Z, Speed, Flow). Arriba el valor actual, que a la vez es
+     * el boton de Reset (pulsar = reset); debajo + y -. PA queda oculto: se calibra
+     * una vez por filamento y no hace falta a mano. */
+    lv_obj_clear_flag(panel_cont, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_style_pad_all(panel_cont, 6, 0);
+    lv_obj_set_style_pad_row(panel_cont, 6, 0);
+    lv_obj_set_style_pad_column(panel_cont, 6, 0);
+    static lv_coord_t p_row[] = {56, LV_GRID_FR(1), LV_GRID_FR(1), 58, 58, 40, LV_GRID_TEMPLATE_LAST};
+    static lv_coord_t p_col[] = {LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
+    lv_obj_set_grid_dsc_array(panel_cont, p_col, p_row);
+    ButtonContainer *hid[] = {&zreset_btn, &pareset_btn, &paup_btn, &padown_btn, &speed_reset_btn, &flow_reset_btn};
+    for (auto *h : hid) lv_obj_add_flag(h->get_container(), LV_OBJ_FLAG_HIDDEN);
+    lv_obj_add_flag(pa.get_container(), LV_OBJ_FLAG_HIDDEN);
+    lv_obj_add_flag(values_cont, LV_OBJ_FLAG_HIDDEN);
+    ButtonContainer *plus[3] = {&zup_btn, &speed_up_btn, &flow_up_btn};
+    ButtonContainer *minus[3] = {&zdown_btn, &speed_down_btn, &flow_down_btn};
+    ButtonContainer *rst[3] = {&zreset_btn, &speed_reset_btn, &flow_reset_btn};
+    ImageLabel *vals[3] = {&z_offset, &speed_factor, &flow_factor};
+    const uint32_t accent[3] = {TC_ACCENT, TC_TEAL, TC_WARN};
+    for (int c = 0; c < 3; c++) {
+      lv_obj_set_grid_cell(plus[c]->get_container(), LV_GRID_ALIGN_STRETCH, c, 1, LV_GRID_ALIGN_STRETCH, 1, 1);
+      lv_obj_set_grid_cell(minus[c]->get_container(), LV_GRID_ALIGN_STRETCH, c, 1, LV_GRID_ALIGN_STRETCH, 2, 1);
+      plus[c]->set_accent(lv_color_hex(accent[c]));
+      minus[c]->set_accent(lv_color_hex(accent[c]));
+      plus[c]->make_flat(70);
+      minus[c]->make_flat(70);
+      /* chip de valor = boton Reset */
+      lv_obj_t *vc = vals[c]->get_container();
+      lv_obj_set_parent(vc, panel_cont);
+      lv_obj_set_grid_cell(vc, LV_GRID_ALIGN_STRETCH, c, 1, LV_GRID_ALIGN_STRETCH, 0, 1);
+      lv_obj_set_style_pad_all(vc, 0, 0);
+      lv_obj_set_style_radius(vc, 14, 0);
+      lv_color_t ac = lv_color_hex(accent[c]), base = lv_color_hex(TC_CARD);
+      (void)base;
+      /* 5b: sin tarjeta de columna; los botones van directos sobre el fondo */
+      lv_obj_set_style_bg_opa(vc, LV_OPA_TRANSP, 0);
+      lv_obj_set_style_bg_opa(vc, LV_OPA_30, LV_STATE_PRESSED);
+      lv_obj_set_style_bg_color(vc, lv_color_hex(TC_CARD_PRESSED), LV_STATE_PRESSED);
+      lv_obj_set_style_border_width(vc, 0, 0);
+      lv_obj_add_flag(lv_obj_get_child(vc, 0), LV_OBJ_FLAG_HIDDEN);
+      lv_obj_t *lb = lv_obj_get_child(vc, 1);
+      lv_obj_set_style_text_color(lb, lv_color_hex(TC_WHITE), 0);
+      lv_obj_set_style_text_font(lb, &lv_font_montserrat_12, 0);
+      lv_obj_set_width(vc, 80);
+      lv_obj_set_style_clip_corner(vc, true, 0);
+      lv_obj_align(lb, LV_ALIGN_CENTER, 0, -8);
+      lv_obj_t *hint = lv_label_create(vc);
+      lv_label_set_text(hint, LV_SYMBOL_REFRESH " reset");
+      lv_obj_set_style_text_font(hint, &lv_font_montserrat_10, 0);
+      lv_obj_set_style_text_color(hint, lv_color_hex(TC_TEXT2), 0);
+      lv_obj_align(hint, LV_ALIGN_CENTER, 0, 12);
+      lv_obj_add_flag(vc, LV_OBJ_FLAG_CLICKABLE);
+      lv_obj_add_event_cb(vc, [](lv_event_t *ev) {
+        lv_event_send((lv_obj_t *)lv_event_get_user_data(ev), LV_EVENT_CLICKED, NULL);
+      }, LV_EVENT_CLICKED, rst[c]->get_container());
+    }
+    lv_obj_set_grid_cell(zoffset_selector.get_container(), LV_GRID_ALIGN_STRETCH, 0, 3, LV_GRID_ALIGN_STRETCH, 3, 1);
+    lv_obj_set_grid_cell(multipler_selector.get_container(), LV_GRID_ALIGN_STRETCH, 0, 3, LV_GRID_ALIGN_STRETCH, 4, 1);
+    lv_obj_set_width(zoffset_selector.get_container(), LV_PCT(100));
+    lv_obj_set_width(multipler_selector.get_container(), LV_PCT(100));
+    for (lv_obj_t *sc : {zoffset_selector.get_container(), multipler_selector.get_container()}) {
+      lv_obj_set_style_bg_opa(sc, LV_OPA_TRANSP, 0);
+      lv_obj_set_style_pad_hor(sc, 0, 0);
+    }
+    lv_obj_set_grid_cell(back_btn.get_container(), LV_GRID_ALIGN_STRETCH, 0, 3, LV_GRID_ALIGN_STRETCH, 5, 1);
+    back_btn.make_wide(NULL, 0);
+    ws.register_notify_update(this);
+    return;
+  }
   lv_obj_clear_flag(panel_cont, LV_OBJ_FLAG_SCROLLABLE);
 
   lv_obj_set_size(values_cont, LV_PCT(20), LV_PCT(80));
@@ -198,16 +268,15 @@ void FineTunePanel::handle_zoffset(lv_event_t *e) {
         const char *step = lv_btnmatrix_get_btn_text(zoffset_selector.get_selector(),
           zoffset_selector.get_selected_idx());
 
-        bool invert_z = false;
-        auto invert_z_json = Config::get_instance()->get_json("/invert_z_direction");
-        if (invert_z_json.is_boolean()) {
-          invert_z = invert_z_json.get<bool>();
-        }
-
+        // SET_GCODE_OFFSET operates in Klipper's normalized gcode frame, where
+        // negative Z_ADJUST always means closer to the bed - independent of the
+        // printer's physical stepper wiring. invert_z_direction only corrects
+        // the on-screen jog arrows for manual G0 moves and must not be applied
+        // here (see homing_panel.cpp).
         bool is_up_button = (btn == zup_btn.get_container());
-        const char *sign = (is_up_button != invert_z) ? "+" : "-";
+        const char *sign = is_up_button ? "+" : "-";
 
-        spdlog::trace("clicked z-offset {}{}{}", sign, step, invert_z ? " (inverted)" : "");
+        spdlog::trace("clicked z-offset {}{}", sign, step);
         ws.gcode_script(fmt::format("SET_GCODE_OFFSET Z_ADJUST={}{} MOVE=1", sign, step));
 
       } catch (const std::exception &ex) {

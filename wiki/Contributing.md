@@ -28,8 +28,30 @@ This project builds on the work of:
 - [probielodan/guppyscreen](https://github.com/probielodan/guppyscreen) — KE-focused UI rework
 - [pellcorp/grumpyscreen](https://github.com/pellcorp/grumpyscreen) — bug fixes and improvements
 - [prestonbrown/guppyscreen](https://github.com/prestonbrown/guppyscreen) — 3D bed mesh feature
-- [Moonraker](https://github.com/Arksine/moonraker), [KlipperScreen](https://github.com/KlipperScreen/KlipperScreen),
-  [Fluidd](https://github.com/fluidd-core/fluidd), [Klippain-shaketune](https://github.com/Frix-x/klippain-shaketune)
+- [Moonraker](https://github.com/Arksine/moonraker), [Mainsail](https://github.com/mainsail-crew/mainsail),
+  [Klippain-shaketune](https://github.com/Frix-x/klippain-shaketune)
+- [nginx](https://nginx.org/) — vendored MIPS binary (1.29.3), serves the optional Mainsail web UI.
+  Cross-compiled from real nginx source by `scripts/build-nginx-mipsel.sh`, not a copied prebuilt
+  binary — see [`docs/VENDORING.md`](../docs/VENDORING.md) for how to rebuild it against a newer
+  version.
+- [Guilouz/Creality-Helper-Script](https://github.com/Guilouz/Creality-Helper-Script) — the
+  `useful-macros.cfg`/`M600-support.cfg`/`save-zoffset.cfg` templates are modeled on theirs. Moonraker
+  and Nginx were originally fetched from their repo at install time too, but are now vendored directly
+  by OpenKE instead (a real clone of the official upstream Moonraker, and a from-source rebuild of
+  nginx — no longer install-time-dependent on that repo staying online). As of this vendoring, the
+  installer has no remaining runtime dependency on Guilouz's repo for anything.
+- [kyleisah/Klipper-Adaptive-Meshing-Purging](https://github.com/kyleisah/Klipper-Adaptive-Meshing-Purging) —
+  `Smart_Park.cfg`/`Line_Purge.cfg` are still adapted from KAMP (GPL-3.0); the adaptive-mesh macro itself
+  is now original OpenKE code delegating to Klipper's own native adaptive meshing, no longer vendored KAMP
+- [Klipper3d/klipper](https://github.com/Klipper3d/klipper) — Axis Twist Compensation and Screws Tilt
+  Adjust modules, vendored verbatim from `klippy/extras/` (the KE's stock Klipper build predates/strips
+  both; Skew Correction uses Klipper's native `[skew_correction]` directly, no vendored file needed)
+- [evgarthub/klipper_tmc_autotune_k1](https://github.com/evgarthub/klipper_tmc_autotune_k1) (a K1/KE fork
+  of [andrewmcgr/klipper_tmc_autotune](https://github.com/andrewmcgr/klipper_tmc_autotune)) — vendored
+  TMC Autotune
 - Icons: [Material Design Icons](https://pictogrammers.com/library/mdi/), [Z-Bolt](https://github.com/Z-Bolt/OctoScreen)
+
+See [`docs/VENDORING.md`](../docs/VENDORING.md) for pinned commits/tags and file-level provenance of
+each vendored mod.
 
 Upstream documentation: <https://ballaswag.github.io/docs/guppyscreen/configuration/>

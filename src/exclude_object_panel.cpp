@@ -1,4 +1,5 @@
 #include "exclude_object_panel.h"
+#include "theme_colors.h"
 #include "state.h"
 #include "utils.h"
 #include "spdlog/spdlog.h"
@@ -405,7 +406,7 @@ void ExcludeObjectPanel::confirm_exclude(const std::string &name) {
     lv_obj_add_event_cb(btnm, [](lv_event_t *e) {
       lv_obj_draw_part_dsc_t *dsc = lv_event_get_draw_part_dsc(e);
       if (dsc->part == LV_PART_ITEMS && dsc->id == 0) {
-        dsc->rect_dsc->bg_color = lv_color_hex(0xC62828);
+        dsc->rect_dsc->bg_color = lv_color_hex(TC_DANGER_DARK);
         dsc->rect_dsc->bg_opa   = LV_OPA_COVER;
         dsc->label_dsc->color   = lv_color_white();
       }

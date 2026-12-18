@@ -1,3 +1,5 @@
+#include "utils.h"
+#include "theme_colors.h"
 #include "sensor_container.h"
 #include "spdlog/spdlog.h"
 
@@ -34,8 +36,11 @@ SensorContainer::SensorContainer(KWebSocketClient &c,
 {
   lv_obj_clear_flag(sensor_cont, LV_OBJ_FLAG_SCROLLABLE);
   lv_obj_set_style_border_color(sensor_cont, color, LV_PART_MAIN);
-  lv_obj_set_style_border_side(sensor_cont, LV_BORDER_SIDE_LEFT, LV_PART_MAIN);
-  lv_obj_set_style_border_width(sensor_cont, 5, LV_PART_MAIN);
+  lv_obj_set_style_border_width(sensor_cont, 0, LV_PART_MAIN);
+  lv_obj_set_style_radius(sensor_cont, 14, LV_PART_MAIN);
+  lv_obj_set_style_bg_color(sensor_cont, lv_color_hex(TC_CARD), LV_PART_MAIN);
+  lv_obj_set_style_bg_opa(sensor_cont, LV_OPA_COVER, LV_PART_MAIN);
+  bar_color = color;
 
   // auto cont_width = (double)lv_disp_get_physical_hor_res(NULL) * 0.4125;
   // cont_width = cont_width > 330 ? 330 : cont_width;
@@ -50,9 +55,28 @@ SensorContainer::SensorContainer(KWebSocketClient &c,
 
   /* Smaller, screen-aware font - on 480x272 the previous theme-default m12 felt oversized. */
   const lv_font_t *row_font = (width_scale < 0.8) ? &lv_font_montserrat_10 : &lv_font_montserrat_14;
+  if (KUtils::is_portrait()) {
+    lv_obj_set_size(sensor_cont, LV_PCT(100), 40);
+    row_font = &lv_font_montserrat_14;
+  }
 
   lv_img_set_src(sensor_img, img);
-  lv_obj_align(sensor_img, LV_ALIGN_LEFT_MID, 0, 0);
+  lv_obj_align(sensor_img, LV_ALIGN_LEFT_MID, 6, 0);
+  /* Barra fina de color en la parte baja de la tarjeta: valor actual */
+  bar = lv_bar_create(sensor_cont);
+  lv_obj_add_flag(bar, LV_OBJ_FLAG_FLOATING);
+  lv_obj_clear_flag(bar, LV_OBJ_FLAG_CLICKABLE);
+  lv_obj_set_size(bar, LV_PCT(88), 5);
+  lv_obj_align(bar, LV_ALIGN_BOTTOM_MID, 0, -3);
+  lv_obj_set_style_bg_color(bar, lv_color_hex(TC_BORDER), LV_PART_MAIN);
+  lv_obj_set_style_bg_opa(bar, LV_OPA_COVER, LV_PART_MAIN);
+  lv_obj_set_style_bg_opa(bar, LV_OPA_COVER, LV_PART_INDICATOR);
+  lv_obj_set_style_bg_color(bar, color, LV_PART_INDICATOR);
+  lv_obj_set_style_bg_grad_color(bar, lv_color_lighten(color, 80), LV_PART_INDICATOR);
+  lv_obj_set_style_bg_grad_dir(bar, LV_GRAD_DIR_HOR, LV_PART_INDICATOR);
+  lv_obj_set_style_radius(bar, LV_RADIUS_CIRCLE, LV_PART_MAIN);
+  lv_obj_set_style_radius(bar, LV_RADIUS_CIRCLE, LV_PART_INDICATOR);
+  lv_bar_set_range(bar, 0, id == "extruder" ? 300 : (id == "heater_bed" ? 110 : 100));
 
   lv_label_set_text(sensor_label, text);
   lv_obj_align_to(sensor_label, sensor_img, LV_ALIGN_OUT_RIGHT_MID, -7 * width_scale, 0);
@@ -69,7 +93,7 @@ SensorContainer::SensorContainer(KWebSocketClient &c,
   lv_obj_align(value_label, LV_ALIGN_RIGHT_MID, -90 * width_scale, 0);
   lv_label_set_long_mode(value_label, LV_LABEL_LONG_CLIP);
   lv_obj_set_style_pad_all(value_label, 2 * width_scale, 0);
-  lv_obj_set_style_text_font(value_label, row_font, 0);
+  lv_obj_set_style_text_font(value_label, &lv_font_montserrat_18, 0);
 
   lv_label_set_text(divider_label, "/");
   lv_obj_set_width(divider_label, 12 * width_scale);
@@ -77,9 +101,15 @@ SensorContainer::SensorContainer(KWebSocketClient &c,
   lv_obj_set_style_pad_all(divider_label, 0, 0);
   lv_obj_set_style_text_font(divider_label, row_font, 0);
 
+  if (KUtils::is_portrait()) {
+    lv_obj_set_width(sensor_label, 100);
+    lv_obj_set_width(value_label, 44);
+    lv_obj_align(value_label, LV_ALIGN_RIGHT_MID, -78, 0);
+    lv_obj_align(divider_label, LV_ALIGN_RIGHT_MID, -64, 0);
+  }
   if (show_target || can_edit) {
     lv_label_set_text(target_label, "0");
-    lv_obj_set_width(target_label, 60 * width_scale);
+    lv_obj_set_width(target_label, KUtils::is_portrait() ? 58 : 60 * width_scale);
     lv_obj_align(target_label, LV_ALIGN_RIGHT_MID, -5 * width_scale, 0);
     lv_obj_set_style_pad_all(target_label, 2 * width_scale, 0);
     lv_obj_set_style_text_font(target_label, row_font, 0);
@@ -163,6 +193,7 @@ void SensorContainer::update_value(int new_value) {
   if (value != new_value) {
     value = new_value;
     lv_label_set_text(value_label, fmt::format("{}", new_value).c_str());
+    if (bar) lv_bar_set_value(bar, new_value, LV_ANIM_OFF);
   }
 }
 

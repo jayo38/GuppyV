@@ -1,122 +1,75 @@
-# OpenKE — perfect prints on the Ender-3 V3 KE
+# GuppyV
 
-**OpenKE turns a stock Creality Ender-3 V3 KE into a properly dialed-in Klipper printer** — a fast
-touchscreen UI, the print-quality mods that actually matter, and plain-English guides, all set up by one
-installer.
+**GuppyV** = GuppyScreen para la Kobra 3 en vertical.
 
-<p align="center">
-  <a href="https://github.com/coreflake1/guppyscreen/releases"><img alt="Release" src="https://img.shields.io/github/v/release/coreflake1/guppyscreen?style=flat-square&include_prereleases"></a>
-  <a href="https://github.com/coreflake1/guppyscreen/actions"><img alt="Build" src="https://img.shields.io/github/actions/workflow/status/coreflake1/guppyscreen/build.yml?style=flat-square"></a>
-  <a href="./LICENSE"><img alt="License" src="https://img.shields.io/github/license/coreflake1/guppyscreen?style=flat-square"></a>
-  <a href="https://discord.gg/wSmZcMtMdm"><img alt="Discord" src="https://img.shields.io/badge/Discord-Join-5865F2?style=flat-square&logo=discord&logoColor=white"></a>
-</p>
+Mi propia versión de [GuppyScreen](https://github.com/coreflake1/guppyscreen) (fork de coreflake1, a su vez de ballaswag) adaptada para usar la **pantalla táctil de la Anycubic Kobra 3** (480x272, 4,3", táctil resistivo) **montada en vertical** (272x480), con Klipper/Kalico + Moonraker.
 
-It bundles three things people usually hunt down separately:
+> *My own portrait-mode version of GuppyScreen for the Anycubic Kobra 3 screen (480x272, rotated to 272x480).*
 
-- 🖥️ **A fast touch UI** — replaces the stock screen with full print control, an interactive 3D bed
-  mesh, and an on-screen calibration suite. Runs right on the printer's display (no X11, Wayland, or
-  display server) on top of [Klipper](https://www.klipper3d.org/) and
-  [Moonraker](https://github.com/Arksine/moonraker). The UI is a KE-focused fork of
-  [GuppyScreen](https://github.com/ballaswag/guppyscreen).
-- 🔧 **The Klipper mods that actually improve prints** — adaptive meshing + purge (KAMP), Axis Twist
-  Compensation, TMC Autotune, skew correction, and more — vendored in and set up by the installer, not
-  scattered across a dozen repos.
-- 📚 **Plain-English guides** — how to *dial the printer in*, not just which button does what.
+## Qué cambia respecto al original
 
-## Features
+El original está pensado para pantallas horizontales (Creality K1/KE). Aquí:
 
-- 🖨️ **Print control & status** — temps, fans, LED, movement/homing, file browser (incl. USB sticks), Spoolman
-- 🟦 **Interactive 3D bed mesh** — rotate / zoom / pan colour height map (plus a table view)
-- 🎯 **On-screen calibration suite** — Axis Twist wizard, Skew Correction, TMC Autotune, live Z-offset baby-stepping, input-shaper & belt graphs
-- 🎚️ **Fine-tune mid-print** — speed, flow, Z-offset, pressure advance (firmware retraction is its own panel)
-- 📷 **Camera** — persistent image tuning (contrast/saturation) on the stock camera
-- 🔔 **Buzzer beeps & songs** — real-pitch `M300`, `PLAY_TUNE` jingles (editable `songs.conf`), soft touchscreen click
-- 🔌 **Power-loss recovery**, **WiFi low-latency** toggle, on-screen notifications
-- 🔒 **Print-state safety locks** — anything that could ruin a running job is blocked or asks first
-- 📐 Tuned **480×272** layout, with the screen mounted the right way up
+- Interfaz rediseñada para **vertical**: barra de pestañas abajo, inicio con tarjetas de colores y botones 2x3 (incluye *Cooldown*), selectores, numpad, Mover, Extruir, Ajustes, Tune, Fine Tune, Z-Offset, Fans/LED, Consola, Print Status y File Manager adaptados.
+- Todo el código nuevo va dentro de `KUtils::is_portrait()`: en horizontal se comporta como el original.
+- Rotación por software (`display_rotate: 3`) y táctil configurado para el controlador Xptek xpt7603.
+- Ficheros de arranque para Debian en pendrive (`kobra3/`).
+- Simulador de escritorio en vertical (`sim.sh`, `shot.sh`) para diseñar sin tocar la impresora.
 
-> Full screen tour: **[Using OpenKE](wiki/Using-GuppyKE.md)** · complete change history: **[Releases](https://github.com/coreflake1/guppyscreen/releases)**
+**Estado:** en uso diario en la impresora. Temas Dark/Medium/Light y color de acento en Ajustes, pitido al tocar (zumbador PWM), actualización desde GitHub.
 
-## Install
+## Hardware probado
 
-> ⚠️ **Back up your printer config first.** The installer changes init scripts, `printer.cfg`, and some
-> Klipper extras. It keeps backups in `/usr/data/guppyify-backup/`, but keep your own too.
+- Anycubic Kobra 3 (Rockchip) con Debian y Kalico/Klipper + Moonraker arrancando desde pendrive.
+- Pantalla 480x272, `/dev/fb0` 32 bpp, táctil `/dev/input/event0`.
 
-SSH into your printer and run:
+## Compilar
+
+Cross-compilación a ARM de 32 bits (hf), binario estático:
 
 ```sh
-sh -c "$(wget --no-check-certificate -qO - https://raw.githubusercontent.com/coreflake1/guppyscreen/main/scripts/installer.sh)"
+sudo apt-get install gcc-arm-linux-gnueabihf g++-arm-linux-gnueabihf cmake git
+git clone --recurse-submodules https://github.com/jayo38/GuppyV.git
+cd GuppyV
+(cd spdlog && git apply ../patches/0002-spdlog_fmt_initializer_list.patch)
+(cd lvgl && git apply ../patches/0003-lvgl-dpi-text-scale.patch && git apply ../patches/0004-lvgl-kobra3-vertical.patch)
+
+export CROSS_COMPILE=arm-linux-gnueabihf- CC=arm-linux-gnueabihf-gcc CXX=arm-linux-gnueabihf-g++
+export GUPPY_SMALL_SCREEN=1 EVDEV_CALIBRATE=1 GUPPYSCREEN_VERSION=GuppyV-vN
+make wpaclient && make libhv.a && make libspdlog.a && make -j2
+arm-linux-gnueabihf-strip -o guppyscreen build/bin/guppyscreen
 ```
 
-> Use `installer.sh` — **not** `installer-deb.sh` (that one is for aarch64/Debian and refuses to run on the KE).
+> Los submódulos deben estar en las versiones del commit base (`062bf5c`). Si algún parche de LVGL falla, revisa que el submódulo no tenga ya cambios.
 
-**It also offers the print-quality extras** (install all / skip all / choose each): KAMP, Axis Twist
-Compensation, TMC Autotune, Skew Correction, Firmware Retraction, Screws Tilt Adjust, the Creality
-Nebula camera (image tuning), the Pause/Resume layer-shift fix, and the Creality macros (M600, Save
-Z-Offset, useful macros, Exclude Object). Already set some up by hand or via the **Creality Helper
-Script**? It detects and **skips** those — safe to run on an existing setup, and re-running it **merges
-into your existing settings rather than overwriting them**, so nothing you've already configured (on
-the screen or in Klipper) gets reset.
+## Instalar en la Kobra 3
 
-**Updating:** from the screen, **Settings → Update Guppy**. Coming from an older version (or "GuppyKE")?
-See **[Upgrading](https://github.com/coreflake1/guppyscreen/wiki/Upgrading)**.
+1. Descarga `guppyscreen` de [Releases](https://github.com/jayo38/GuppyV/releases/latest) y copia `kobra3/guppyconfig_base.json` (renómbralo a `guppyconfig.json`) a `/root/guppyscreen/`.
+2. Copia `kobra3/guppy.sh` y `kobra3/S90guppyscreen` (init script con vigilante que relanza Guppy si se cae).
+3. Pantalla en vertical: `"display_rotate": 3`. Al cambiarlo hay que recalibrar el táctil (3 cruces).
+4. Edita `guppyconfig.json` solo con Guppy parado.
 
-**Uninstall:** re-run the command above with `uninstall` appended. Details: **[Installation](https://github.com/coreflake1/guppyscreen/wiki/Installation)**.
+## Actualizar desde la pantalla
 
-## Compatibility
+En **Ajustes → Update GuppyV** la pantalla ejecuta `/root/guppyscreen/update.sh`, que:
 
-| | |
-|---|---|
-| **Printer** | Creality Ender-3 V3 KE |
-| **SoC / arch** | Ingenic XBurst2 X2000 — **MIPS (mipsel)**, *not* aarch64 |
-| **Display** | 480×272 |
+1. Descarga el último `guppyscreen` de las [Releases](https://github.com/jayo38/GuppyV/releases/latest) de este repo (y la última versión del propio `update.sh`).
+2. Si es igual al instalado, no hace nada.
+3. Si es nuevo, guarda el actual como `guppyscreen.anterior`, lo sustituye y reinicia Guppy.
 
-Built and verified for the **Ender-3 V3 KE**. Other boards/screens can be built from source but aren't the focus.
+El registro queda en `/tmp/guppyv_update.log`. También se puede lanzar a mano: `sh /root/guppyscreen/update.sh`.
 
-**Mounting the screen:** the 3D-printable bracket I use to attach the display to the printer is on
-Thingiverse — **[Ender-3 V3 KE screen mount](https://www.thingiverse.com/thing:6617266)**.
+Para la primera instalación, copia también `kobra3/update.sh` a `/root/guppyscreen/`.
 
-## Screenshots
+Para publicar una versión nueva: compila, y sube el binario a una Release con el nombre exacto `guppyscreen` (y `kobra3/update.sh` como `update.sh`).
 
-> Captured live from a real Ender-3 V3 KE at its native 480×272 — not the simulator. Many more, covering
-> every screen in the app, are in the [screen reference](https://github.com/coreflake1/guppyscreen/wiki/Using-GuppyKE).
+## Simulador (WSL / Linux)
 
-| | |
-|:---:|:---:|
-| **Home** | **Tune menu** |
-| ![Home screen](docs/screenshots/home.png) | ![Tune menu](docs/screenshots/tune-menu.png) |
-| **Interactive 3D bed mesh** | **Print status** |
-| ![3D bed mesh](docs/screenshots/bed-mesh-3d.png) | ![Print status](docs/screenshots/print-status.png) |
-| **Skew Correction** | **Spoolman** |
-| ![Skew Correction](docs/screenshots/skew-correction.png) | ![Spoolman](docs/screenshots/spoolman.png) |
-
-## Documentation
-
-Full documentation lives on the **[GitHub Wiki](https://github.com/coreflake1/guppyscreen/wiki)**. Highlights:
-
-- [Calibration walkthrough (start here)](https://github.com/coreflake1/guppyscreen/wiki/Calibration-Explained)
-- [Installation](https://github.com/coreflake1/guppyscreen/wiki/Installation) · [Upgrading from an older version](https://github.com/coreflake1/guppyscreen/wiki/Upgrading)
-- [Axis Twist Compensation](https://github.com/coreflake1/guppyscreen/wiki/Axis-Twist-Compensation) · [Adaptive meshing (KAMP)](https://github.com/coreflake1/guppyscreen/wiki/Adaptive-Meshing-KAMP) · [Skew Correction](https://github.com/coreflake1/guppyscreen/wiki/Skew-Correction) · [TMC Autotune](https://github.com/coreflake1/guppyscreen/wiki/TMC-Autotune)
-- [Camera image tuning](https://github.com/coreflake1/guppyscreen/wiki/Camera-Image-Tuning)
-- [Troubleshooting](https://github.com/coreflake1/guppyscreen/wiki/Troubleshooting) · [Resetting & uninstalling](https://github.com/coreflake1/guppyscreen/wiki/Resetting-and-Uninstalling) · developer docs: [Building from Source](https://github.com/coreflake1/guppyscreen/wiki/Building-from-Source), [Architecture](https://github.com/coreflake1/guppyscreen/wiki/Architecture)
-
-> The wiki pages are also maintained as Markdown in [`wiki/`](wiki/) in this repo and auto-published to the Wiki tab.
-
-## Build from source
-
-```bash
-git clone --recurse-submodules https://github.com/coreflake1/guppyscreen.git
+```sh
+./sim.sh          # compila y lanza la ventana vertical
+./shot.sh out.png # captura automática (para revisar diseño)
 ```
 
-The desktop simulator (try the UI with no printer) and the MIPS cross-build for the KE are both covered in
-**[Building from Source](https://github.com/coreflake1/guppyscreen/wiki/Building-from-Source)**. The cross-build runs in this repo's toolchain
-container (`docker/Dockerfile`, published as `ghcr.io/coreflake1/guppydev`).
+## Licencia y créditos
 
-## License & credits
-
-**GPL-3.0** — see [LICENSE](./LICENSE). The touch UI builds on
-[ballaswag/guppyscreen](https://github.com/ballaswag/guppyscreen),
-[probielodan/guppyscreen](https://github.com/probielodan/guppyscreen), and
-[pellcorp/grumpyscreen](https://github.com/pellcorp/grumpyscreen), with the 3D bed mesh from
-[prestonbrown/guppyscreen](https://github.com/prestonbrown/guppyscreen). Vendored Klipper mods keep their
-own upstream licenses and credits — see [Contributing](https://github.com/coreflake1/guppyscreen/wiki/Contributing). *(Formerly "GuppyKE".)*
+GPL-3.0, igual que el proyecto original (ver [LICENSE](LICENSE)). Todo el mérito del programa base es de [ballaswag](https://github.com/ballaswag/guppyscreen) y [coreflake1](https://github.com/coreflake1/guppyscreen) y de LVGL. Este fork solo añade la adaptación vertical para la Kobra 3. README original: [README.upstream.md](README.upstream.md).

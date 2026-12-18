@@ -1,5 +1,7 @@
 #include "slider_container.h"
+#include "theme_colors.h"
 #include "spdlog/spdlog.h"
+#include "utils.h"
 
 SliderContainer::SliderContainer(lv_obj_t *parent,
   const char *label_text,
@@ -113,6 +115,60 @@ SliderContainer::SliderContainer(lv_obj_t *parent,
 
   lv_obj_add_event_cb(slider, &SliderContainer::_handle_value_update,
     LV_EVENT_VALUE_CHANGED, this);
+
+  if (KUtils::is_portrait()) {
+    // card: header (name left, value right), full-width slider, wide Off / Max pills
+    portrait = true;
+    lv_obj_set_style_bg_color(cont, lv_color_hex(TC_CARD), 0);
+    lv_obj_set_style_bg_opa(cont, LV_OPA_COVER, 0);
+    lv_obj_set_style_radius(cont, 14, 0);
+    lv_obj_set_style_border_side(cont, LV_BORDER_SIDE_FULL, 0);
+    lv_obj_set_style_border_width(cont, 0, 0);
+    lv_obj_set_style_pad_all(cont, 10, 0);
+    lv_obj_set_style_pad_row(cont, 8, 0);
+
+    lv_obj_t *header = lv_obj_create(cont);
+    lv_obj_set_size(header, LV_PCT(100), LV_SIZE_CONTENT);
+    lv_obj_clear_flag(header, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_style_bg_opa(header, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_border_width(header, 0, 0);
+    lv_obj_set_style_pad_all(header, 0, 0);
+    lv_obj_set_flex_flow(header, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(header, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_parent(label, header);
+    lv_obj_set_width(label, LV_SIZE_CONTENT);
+    lv_obj_set_style_text_font(label, &lv_font_montserrat_14, 0);
+    lv_obj_set_style_text_color(label, lv_color_hex(TC_TITLE), 0);
+    lv_obj_set_parent(slider_value, header);
+    lv_obj_set_style_text_font(slider_value, &lv_font_montserrat_20, 0);
+    lv_obj_set_style_text_color(slider_value, lv_color_hex(TC_ACCENT), 0);
+    lv_obj_move_to_index(header, 0);
+
+    lv_obj_set_style_pad_bottom(control_cont, 0, 0);
+    lv_obj_set_style_pad_row(control_cont, 10, 0);
+    lv_obj_set_flex_flow(control_cont, LV_FLEX_FLOW_ROW_WRAP);
+    lv_obj_set_flex_align(control_cont, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_width(slider_cont, LV_PCT(100));
+    lv_obj_set_height(slider_cont, 28);
+    lv_obj_set_height(slider, 14);
+    lv_obj_set_style_pad_hor(slider_cont, 8, 0);
+    lv_obj_set_flex_grow(slider_cont, 0);
+    lv_obj_align(slider, LV_ALIGN_CENTER, 0, 0);
+    lv_obj_move_to_index(slider_cont, 0);
+
+    lv_obj_set_style_bg_opa(control_cont, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_border_width(control_cont, 0, 0);
+    lv_obj_set_style_bg_opa(slider_cont, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_border_width(slider_cont, 0, 0);
+    if (max_text == NULL) lv_obj_add_flag(max_btn.get_container(), LV_OBJ_FLAG_HIDDEN);
+    off_btn.make_wide(NULL, 0);
+    off_btn.set_accent(lv_color_hex(TC_MUTED));
+    lv_obj_set_size(off_btn.get_container(), LV_PCT(48), 40);
+    if (max_text != NULL) {
+      max_btn.make_wide(NULL, 0);
+      lv_obj_set_size(max_btn.get_container(), LV_PCT(48), 40);
+    }
+  }
 }
 
 SliderContainer::~SliderContainer() {
@@ -150,7 +206,9 @@ void SliderContainer::hide_slider() {
 void SliderContainer::update_value(int value) {
   lv_label_set_text(slider_value, fmt::format("{}{}", value, unit).c_str());
   lv_slider_set_value(slider, value, LV_ANIM_ON);
-  lv_obj_align_to(slider_value, slider, LV_ALIGN_OUT_BOTTOM_MID, 0, 10);
+  if (!portrait) {
+    lv_obj_align_to(slider_value, slider, LV_ALIGN_OUT_BOTTOM_MID, 0, 10);
+  }
 }
 
 void SliderContainer::handle_value_update(lv_event_t *event) {

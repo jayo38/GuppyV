@@ -1,4 +1,5 @@
 #include "selector.h"
+#include "theme_colors.h"
 #include "spdlog/spdlog.h"
 
 #include <limits>
@@ -21,8 +22,12 @@ Selector::Selector(lv_obj_t *parent,
   lv_obj_set_flex_flow(cont, LV_FLEX_FLOW_COLUMN);
   lv_obj_set_flex_align(cont, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
   lv_obj_clear_flag(cont, LV_OBJ_FLAG_SCROLLABLE);
-  lv_obj_set_style_pad_all(cont, 0, 0);
-  lv_obj_set_style_pad_row(cont, 0, 0);
+  lv_obj_set_style_pad_all(cont, 5, 0);
+  lv_obj_set_style_pad_row(cont, 3, 0);
+  lv_obj_set_style_radius(cont, 14, 0);
+  lv_obj_set_style_bg_color(cont, lv_color_hex(TC_CARD), 0);
+  lv_obj_set_style_bg_opa(cont, LV_OPA_COVER, 0);
+  lv_obj_set_style_border_width(cont, 0, 0);
 
   auto ver_res = lv_disp_get_physical_ver_res(NULL);
   bool small_screen = ver_res <= 320;
@@ -31,10 +36,13 @@ Selector::Selector(lv_obj_t *parent,
    * alongside the button matrix in tight grid rows (e.g. 480x272). */
   double min_height = small_screen ? 28.0 : 50.0;
   if (height < min_height) height = min_height;
+  if (lv_disp_get_ver_res(NULL) > lv_disp_get_hor_res(NULL) && height > 30) height = 30;
   lv_obj_set_size(btnm, LV_PCT(100), height);
   lv_label_set_text(label, label_text);
   lv_obj_set_width(label, LV_PCT(100));
-  lv_obj_set_style_text_align(label, LV_TEXT_ALIGN_CENTER, 0);
+  lv_obj_set_style_text_align(label, LV_TEXT_ALIGN_LEFT, 0);
+  lv_obj_set_style_pad_left(label, 4, 0);
+  lv_obj_set_style_text_color(label, lv_color_hex(TC_TITLE), 0);
 
   /* Theme default is m10 on small screens now - no need to override per-widget here. */
 
@@ -42,6 +50,19 @@ Selector::Selector(lv_obj_t *parent,
   lv_obj_set_style_pad_all(btnm, small_screen ? 2 : 4, LV_PART_MAIN);
 
   lv_obj_set_style_outline_width(btnm, 0, LV_PART_ITEMS | LV_STATE_FOCUS_KEY);
+  lv_obj_set_style_bg_color(btnm, lv_color_hex(TC_DEEP), LV_PART_MAIN);
+  lv_obj_set_style_bg_opa(btnm, LV_OPA_COVER, LV_PART_MAIN);
+  lv_obj_set_style_radius(btnm, 12, LV_PART_MAIN);
+  lv_obj_set_style_border_width(btnm, 0, LV_PART_MAIN);
+  lv_obj_set_style_border_color(btnm, lv_color_hex(TC_BORDER), LV_PART_MAIN);
+  lv_obj_set_style_bg_opa(btnm, LV_OPA_TRANSP, LV_PART_ITEMS);
+  lv_obj_set_style_border_width(btnm, 0, LV_PART_ITEMS);
+  lv_obj_set_style_radius(btnm, 10, LV_PART_ITEMS);
+  lv_obj_set_style_shadow_width(btnm, 0, LV_PART_ITEMS);
+  lv_obj_set_style_text_color(btnm, lv_color_hex(TC_SEL_TEXT), LV_PART_ITEMS);
+  lv_obj_set_style_bg_opa(btnm, LV_OPA_COVER, LV_PART_ITEMS | LV_STATE_CHECKED);
+  lv_obj_set_style_bg_color(btnm, lv_color_hex(TC_BTN_PRIMARY), LV_PART_ITEMS | LV_STATE_CHECKED);
+  lv_obj_set_style_text_color(btnm, lv_color_white(), LV_PART_ITEMS | LV_STATE_CHECKED);
     
   lv_obj_add_event_cb(btnm, cb, LV_EVENT_VALUE_CHANGED, cb_data);
   
@@ -92,4 +113,9 @@ void Selector::set_selected_idx(uint32_t idx) {
     lv_btnmatrix_clear_btn_ctrl_all(btnm, LV_BTNMATRIX_CTRL_CHECKED);
     lv_btnmatrix_set_btn_ctrl(btnm, idx, LV_BTNMATRIX_CTRL_CHECKED);
   }
+}
+
+void Selector::set_accent(lv_color_t c) {
+  /* Tarjeta neutra: el color solo marca el paso elegido. */
+  lv_obj_set_style_bg_color(btnm, c, LV_PART_ITEMS | LV_STATE_CHECKED);
 }

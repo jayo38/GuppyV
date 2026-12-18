@@ -1,10 +1,13 @@
 #include "sysinfo_panel.h"
+#include "theme_colors.h"
 #include "utils.h"
 #include "config.h"
 #include "theme.h"
 #include "touch_beep.h"
 #include "spdlog/spdlog.h"
 #include "guppyscreen.h"
+#include "portrait_ui.h"
+#include "left_scrollbar.h"
 
 #include <algorithm>
 #include <iterator>
@@ -35,8 +38,14 @@ std::vector<std::string> SysInfoPanel::themes = {
   "red",
   "green",
   "purple",
-  "pink",
-  "yellow"
+  "pink"
+};
+
+// fondo de la interfaz: claves guardadas en /ui_theme (ver theme_colors.cpp)
+std::vector<std::string> SysInfoPanel::ui_themes = {
+  "oscuro",
+  "medio",
+  "claro"
 };
 
 struct SleepOption {
@@ -101,6 +110,9 @@ SysInfoPanel::SysInfoPanel()
   , y_icon_toggle(lv_switch_create(y_icon_toggle_cont))
 
   // theme + default temp live in the right column to balance the panel
+  , ui_theme_cont(lv_obj_create(right_cont))
+  , ui_theme_dd(lv_dropdown_create(ui_theme_cont))
+  , ui_theme(1)
   , theme_cont(lv_obj_create(right_cont))
   , theme_dd(lv_dropdown_create(theme_cont))
   , theme(0)
@@ -299,11 +311,30 @@ SysInfoPanel::SysInfoPanel()
   lv_obj_add_event_cb(y_icon_toggle, &SysInfoPanel::_handle_callback,
     LV_EVENT_VALUE_CHANGED, this);
 
+  // ui theme (background) dropdown
+  lv_obj_set_size(ui_theme_cont, LV_PCT(100), LV_SIZE_CONTENT);
+  lv_obj_set_style_pad_all(ui_theme_cont, 0, 0);
+  l = lv_label_create(ui_theme_cont);
+  lv_label_set_text(l, "Theme");
+  lv_obj_align(l, LV_ALIGN_LEFT_MID, 0, 0);
+  lv_obj_align(ui_theme_dd, LV_ALIGN_RIGHT_MID, 0, 0);
+  lv_dropdown_set_options(ui_theme_dd, "Dark\nMedium\nLight");
+  v = conf->get_json("/ui_theme");
+  if (!v.is_null()) {
+    auto it = std::find(ui_themes.begin(), ui_themes.end(), v.template get<std::string>());
+    if (it != std::end(ui_themes)) {
+      ui_theme = std::distance(ui_themes.begin(), it);
+    }
+  }
+  lv_dropdown_set_selected(ui_theme_dd, ui_theme);
+  lv_obj_add_event_cb(ui_theme_dd, &SysInfoPanel::_handle_callback,
+    LV_EVENT_VALUE_CHANGED, this);
+
   // theme dropdown
   lv_obj_set_size(theme_cont, LV_PCT(100), LV_SIZE_CONTENT);
   lv_obj_set_style_pad_all(theme_cont, 0, 0);
   l = lv_label_create(theme_cont);
-  lv_label_set_text(l, "Theme Color");
+  lv_label_set_text(l, "Accent Color");
   lv_obj_align(l, LV_ALIGN_LEFT_MID, 0, 0);
   lv_obj_align(theme_dd, LV_ALIGN_RIGHT_MID, 0, 0);
 
@@ -359,6 +390,58 @@ SysInfoPanel::SysInfoPanel()
   lv_obj_add_event_cb(touch_beep_toggle, &SysInfoPanel::_handle_callback,
     LV_EVENT_VALUE_CHANGED, this);
 
+  if (KUtils::is_portrait()) {
+    lv_obj_set_flex_flow(cont, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_style_pad_all(cont, 8, 0);
+    lv_obj_set_style_pad_row(cont, 8, 0);
+    lv_obj_set_style_border_width(cont, 0, 0);
+    lv_obj_t *t = pui_title(cont, LV_SYMBOL_SETTINGS "  System Settings");
+    lv_obj_move_to_index(t, 0);
+
+    lv_obj_t *list = pui_list(cont);
+    lv_obj_set_style_text_font(list, &lv_font_montserrat_12, 0);
+    lv_obj_move_to_index(list, 1);
+    lv_obj_t *card = pui_card(list);
+    lv_obj_set_style_pad_all(card, 4, 0);
+    lv_obj_set_style_pad_row(card, 0, 0);
+    lv_obj_t *rows[] = {disp_sleep_cont, brightness_cont, ll_cont, estop_toggle_cont,
+                        z_icon_toggle_cont, y_icon_toggle_cont, ui_theme_cont, theme_cont, def_temp_cont,
+                        touch_beep_cont};
+    for (lv_obj_t *r : rows) {
+      lv_obj_set_parent(r, card);
+      lv_obj_set_width(r, LV_PCT(100));
+      lv_obj_set_style_pad_ver(r, 6, 0);
+      lv_obj_set_style_pad_hor(r, 6, 0);
+      lv_obj_set_style_bg_opa(r, LV_OPA_TRANSP, 0);
+      lv_obj_set_style_border_width(r, 1, 0);
+      lv_obj_set_style_border_side(r, LV_BORDER_SIDE_BOTTOM, 0);
+      lv_obj_set_style_border_color(r, lv_color_hex(TC_LINE), 0);
+      lv_obj_clear_flag(r, LV_OBJ_FLAG_SCROLLABLE);
+    }
+    for (lv_obj_t *dd : {display_sleep_dd, brightness_dd, loglevel_dd, ui_theme_dd, theme_dd, def_temp_dd}) {
+      lv_obj_set_width(dd, 118);
+      lv_obj_set_style_text_font(dd, &lv_font_montserrat_12, 0);
+    }
+    // info de red/version en su propia tarjeta
+    lv_obj_t *info = pui_card(list);
+    lv_obj_set_parent(network_label, info);
+    lv_obj_set_width(network_label, LV_PCT(100));
+    lv_label_set_long_mode(network_label, LV_LABEL_LONG_WRAP);
+    lv_obj_set_style_text_color(network_label, lv_color_hex(TC_TEXT2), 0);
+    lv_obj_add_flag(list, LV_OBJ_FLAG_SCROLLABLE);
+    add_left_scrollbar(list);
+
+    lv_obj_add_flag(left_cont, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_add_flag(right_cont, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_clear_flag(reset_options_btn.get_container(), LV_OBJ_FLAG_FLOATING);
+    reset_options_btn.make_wide(NULL, 0);
+    reset_options_btn.set_accent(lv_color_hex(TC_WARN));
+    lv_obj_set_size(reset_options_btn.get_container(), LV_PCT(100), 40);
+    lv_label_set_text(reset_options_btn.get_label(), "Reset Options");
+    pui_back(back_btn);
+    return;
+  }
+
   // Reset Options lives alone in the top-right corner, away from other controls.
   lv_obj_add_flag(reset_options_btn.get_container(), LV_OBJ_FLAG_FLOATING);
   lv_obj_align(reset_options_btn.get_container(), LV_ALIGN_TOP_RIGHT, 0, 0);
@@ -385,6 +468,7 @@ SysInfoPanel::SysInfoPanel()
       lv_obj_get_width(reset_options_btn.get_container()),
       lv_obj_get_width(back_btn.get_container()));
   lv_coord_t right_row_w = lv_obj_get_width(right_cont) - corner_btn_w - 12;
+  lv_obj_set_width(ui_theme_cont, right_row_w);
   lv_obj_set_width(theme_cont, right_row_w);
   lv_obj_set_width(def_temp_cont, right_row_w);
   lv_obj_set_width(touch_beep_cont, right_row_w);
@@ -477,9 +561,19 @@ void SysInfoPanel::handle_callback(lv_event_t *e)
         auto selected_theme = themes[theme];
         conf->set<std::string>("/theme", selected_theme);
         conf->save();
-        auto theme_config = fs::canonical(conf->get_path()).parent_path() / "themes" / (selected_theme + ".json");
-        ThemeConfig::get_instance()->init(theme_config);
-        GuppyScreen::refresh_theme();
+        // los colores se fijan al crear cada pantalla: reiniciar Guppy
+        // (el bucle de S90guppyscreen lo vuelve a lanzar en ~3 s)
+        spdlog::info("accent color -> {}, restarting", selected_theme);
+        _exit(0);
+      }
+    } else if (obj == ui_theme_dd) {
+      auto idx = lv_dropdown_get_selected(ui_theme_dd);
+      if (idx != ui_theme) {
+        ui_theme = idx;
+        conf->set<std::string>("/ui_theme", ui_themes[ui_theme]);
+        conf->save();
+        spdlog::info("ui theme -> {}, restarting", ui_themes[ui_theme]);
+        _exit(0);
       }
     } else if (obj == def_temp_dd) {
       char buf[64];
@@ -646,7 +740,7 @@ void SysInfoPanel::show_reset_confirm(const char *title, const char *detail,
   lv_obj_add_event_cb(btnm, [](lv_event_t *e) {
     lv_obj_draw_part_dsc_t *dsc = lv_event_get_draw_part_dsc(e);
     if (dsc->part == LV_PART_ITEMS && dsc->id == 1) {
-      dsc->rect_dsc->bg_color = lv_color_hex(0xC62828);
+      dsc->rect_dsc->bg_color = lv_color_hex(TC_DANGER_DARK);
       dsc->rect_dsc->bg_opa   = LV_OPA_COVER;
       dsc->label_dsc->color   = lv_color_white();
     }

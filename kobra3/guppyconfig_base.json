@@ -1,0 +1,29 @@
+{
+  "default_printer": "kobra3",
+  "display_rotate": 0,
+  "log_path": "/root/printer_data/logs/guppyscreen.log",
+  "thumbnail_path": "/root/guppyscreen/thumbnails",
+  "wpa_supplicant": "/run/wpa_supplicant",
+  "guppy_init_script": "/root/guppyscreen/guppy.sh",
+  "printers": {
+    "kobra3": {
+      "moonraker_api_key": false,
+      "moonraker_host": "127.0.0.1",
+      "moonraker_port": 7125,
+      "display_sleep_sec": 600,
+      "log_level": "info",
+      "default_macros": {
+        "cooldown": "SET_HEATER_TEMPERATURE HEATER=extruder TARGET=0\nSET_HEATER_TEMPERATURE HEATER=heater_bed TARGET=0",
+        "load_filament": "M83\nG1 E60 F300",
+        "unload_filament": "M83\nG1 E-60 F1200"
+      },
+      "fans": [
+        { "id": "fan", "display_name": "Capa" }
+      ],
+      "monitored_sensors": [
+        { "id": "extruder", "display_name": "Hotend", "controllable": true, "color": "red" },
+        { "id": "heater_bed", "display_name": "Cama", "controllable": true, "color": "purple" }
+      ]
+    }
+  }
+}

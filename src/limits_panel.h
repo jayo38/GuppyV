@@ -34,6 +34,7 @@ class LimitsPanel : public NotifyConsumer {
   SliderContainer square_corner;
   SliderContainer accel_to_decel;
   ButtonContainer back_btn;
+  ButtonContainer reset_all_btn;
   int max_velocity_default;
   int max_accel_default;
   int max_accel_to_decel_default;

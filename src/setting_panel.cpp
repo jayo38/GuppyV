@@ -1,9 +1,12 @@
+#include "utils.h"
+#include "theme_colors.h"
 #include "setting_panel.h"
 #include "config.h"
 #include "spdlog/spdlog.h"
 #include "subprocess.hpp"
 
 #include <experimental/filesystem>
+#include <cstdlib>
 
 namespace fs = std::experimental::filesystem;
 namespace sp = subprocess;
@@ -30,22 +33,26 @@ SettingPanel::SettingPanel(KWebSocketClient &c, std::mutex &l, lv_obj_t *parent,
   , sysinfo_panel()
   , spoolman_panel(sm)
   , wifi_btn(cont, &network_img, "WIFI", &SettingPanel::_handle_callback, this)
-  , restart_klipper_btn(cont, &refresh_img, "Restart\nKlipper", &SettingPanel::_handle_callback, this)
-  , restart_firmware_btn(cont, &refresh_img, "Restart\nFirmware", &SettingPanel::_handle_callback, this)
+  , restart_klipper_btn(cont, &refresh_img, "Restart Klipper", &SettingPanel::_handle_callback, this)
+  , restart_firmware_btn(cont, &refresh_img, "Restart Firmware", &SettingPanel::_handle_callback, this)
 #ifdef ZBOLT
   , sysinfo_btn(cont, &info_img, "System", &SettingPanel::_handle_callback, this)
 #else
   , sysinfo_btn(cont, &sysinfo_img, "System", &SettingPanel::_handle_callback, this)
 #endif
   , spoolman_btn(cont, &spoolman_img, "Spoolman", &SettingPanel::_handle_callback, this)
-  , guppy_restart_btn(cont, &refresh_img, "Restart\nGuppy", &SettingPanel::_handle_callback, this)
-  , guppy_update_btn(cont, &update_img, "Update\nGuppy", &SettingPanel::_handle_callback, this)
+  , guppy_restart_btn(cont, &refresh_img, "Restart GuppyV", &SettingPanel::_handle_callback, this)
+  , guppy_update_btn(cont, &update_img, "Update GuppyV", &SettingPanel::_handle_callback, this)
   , printer_select_btn(cont, &print, "Printers", &SettingPanel::_handle_callback, this)
 {
+  lv_obj_set_style_bg_color(cont, lv_color_hex(TC_BG), 0); lv_obj_set_style_bg_opa(cont, LV_OPA_COVER, 0);
   lv_obj_clear_flag(cont, LV_OBJ_FLAG_SCROLLABLE);
   lv_obj_set_size(cont, LV_PCT(100), LV_PCT(100));
 
   spoolman_btn.disable();
+#ifdef SIMULATOR
+  spoolman_btn.enable();
+#endif
 #ifdef OS_ANDROID
   wifi_btn.disable();
 #endif
@@ -57,6 +64,43 @@ SettingPanel::SettingPanel(KWebSocketClient &c, std::mutex &l, lv_obj_t *parent,
 
   lv_obj_set_grid_dsc_array(cont, grid_main_col_dsc, grid_main_row_dsc);
 
+  if (KUtils::is_portrait()) {
+    static lv_coord_t p_row[] = {22, LV_GRID_FR(1), LV_GRID_FR(1), 26, 44, 44, LV_GRID_TEMPLATE_LAST};
+    static lv_coord_t p_col[] = {LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
+    lv_obj_set_grid_dsc_array(cont, p_col, p_row);
+    lv_obj_set_style_pad_row(cont, 8, 0);
+    lv_obj_set_style_pad_column(cont, 8, 0);
+    lv_obj_set_style_pad_all(cont, 8, 0);
+    auto sect = [&](const char *t, int row) {
+      lv_obj_t *l = lv_label_create(cont);
+      lv_label_set_text(l, t);
+      lv_obj_set_style_text_color(l, lv_color_hex(TC_MUTED), 0);
+      lv_obj_set_style_text_letter_space(l, 1, 0);
+      lv_obj_set_grid_cell(l, LV_GRID_ALIGN_START, 0, 2, LV_GRID_ALIGN_END, row, 1);
+    };
+    sect("CONFIGURATION", 0);
+    sect("RESTART & UPDATES", 3);
+    struct T { ButtonContainer *bc; int col, row; uint32_t color; };
+    T tiles[] = {
+      {&wifi_btn, 0, 1, TC_ACCENT}, {&printer_select_btn, 1, 1, TC_INDIGO},
+      {&spoolman_btn, 0, 2, TC_PURPLE}, {&sysinfo_btn, 1, 2, TC_TEAL},
+      {&restart_klipper_btn, 0, 4, TC_WARN}, {&restart_firmware_btn, 1, 4, TC_WARN},
+      {&guppy_restart_btn, 0, 5, TC_WARN}, {&guppy_update_btn, 1, 5, TC_ACCENT},
+    };
+    for (auto &t : tiles) {
+      lv_obj_set_grid_cell(t.bc->get_container(), LV_GRID_ALIGN_STRETCH, t.col, 1, LV_GRID_ALIGN_STRETCH, t.row, 1);
+      t.bc->set_accent(lv_color_hex(t.color));
+    }
+    wifi_btn.make_wide("Network", 44);
+    printer_select_btn.make_wide("Select", 44);
+    spoolman_btn.make_wide("Spools", 44);
+    sysinfo_btn.make_wide("Info", 44);
+    restart_klipper_btn.make_wide(NULL, 0);
+    restart_firmware_btn.make_wide(NULL, 0);
+    guppy_restart_btn.make_wide(NULL, 0);
+    guppy_update_btn.make_wide(NULL, 0);
+    return;
+  }
   // row 1
   lv_obj_set_grid_cell(restart_klipper_btn.get_container(), LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, 1, 1);
   lv_obj_set_grid_cell(restart_firmware_btn.get_container(), LV_GRID_ALIGN_STRETCH, 1, 1, LV_GRID_ALIGN_STRETCH, 1, 1);
@@ -115,13 +159,21 @@ void SettingPanel::handle_callback(lv_event_t *event) {
       }
     } else if (btn == guppy_update_btn.get_container()) {
       spdlog::trace("update guppy pressed");
-      // TODO: throw this inside the global threadpool to make it async
+      // GuppyV: update.sh baja la ultima release de GitHub y reinicia; va desacoplado
+      // (setsid) para que no muera cuando el reinicio mate a este proceso.
       auto update_script = fs::canonical("/proc/self/exe").parent_path() / "update.sh";
-      const fs::path script(update_script);
-      if (fs::exists(script)) {
-        sp::call(script);
+      if (fs::exists(update_script)) {
+        std::string cmd = "setsid sh  + update_script.string() +  > /tmp/guppyv_update.log 2>&1 < /dev/null &";
+        if (std::system(cmd.c_str()) != 0) {
+          spdlog::warn("Failed to launch GuppyV update script");
+        }
+        lv_obj_t *mb = lv_msgbox_create(NULL, "Update GuppyV",
+            "Checking GitHub for a new version...\n\nIf there is one, GuppyV will restart by itself in a few seconds.",
+            NULL, true);
+        lv_obj_set_width(mb, LV_PCT(90));
+        lv_obj_center(mb);
       } else {
-        spdlog::warn("Failed to update Guppy Screen. Did not find update script.");
+        spdlog::warn("Failed to update GuppyV. Did not find update script.");
       }
     } else if (btn == printer_select_btn.get_container()) {
       spdlog::trace("setting printers pressed");

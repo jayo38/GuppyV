@@ -39,6 +39,7 @@ class BedMeshPanel : public NotifyConsumer {
   // Table view is the default; the 3D view is a fullscreen mode (canvas + Back only).
   void show_table_view();
   void show_3d_fullscreen();
+  void apply_portrait_table_layout();
   void handle_canvas_scroll(lv_event_t *event);
   void handle_canvas_gesture(lv_event_t *event);
   void scroll_check_timer_callback();
@@ -271,6 +272,7 @@ class BedMeshPanel : public NotifyConsumer {
   lv_obj_t *profile_table;
   lv_obj_t *profile_info;
   lv_obj_t *controls_cont;
+  lv_obj_t *portrait_title = nullptr;
   ButtonContainer save_btn;
   ButtonContainer clear_btn;
   ButtonContainer calibrate_btn;

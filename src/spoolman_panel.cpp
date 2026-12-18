@@ -1,5 +1,8 @@
 #include "spoolman_panel.h"
+#include "theme_colors.h"
 #include "utils.h"
+#include "portrait_ui.h"
+#include "left_scrollbar.h"
 #include "spdlog/spdlog.h"
 
 LV_IMG_DECLARE(back);
@@ -16,6 +19,7 @@ SpoolmanPanel::SpoolmanPanel(KWebSocketClient &c, std::mutex &l)
   , lv_lock(l)
   , cont(lv_obj_create(lv_scr_act()))
   , spool_table(lv_table_create(cont))
+  , list_cont(lv_obj_create(cont))
   , controls(lv_obj_create(cont))
   , switch_cont(lv_obj_create(controls))
   , show_archived(lv_switch_create(switch_cont))
@@ -24,6 +28,7 @@ SpoolmanPanel::SpoolmanPanel(KWebSocketClient &c, std::mutex &l)
   , active_id(-1)
   , sorted_by(SORTED_BY_ID)
 {
+  lv_obj_add_flag(list_cont, LV_OBJ_FLAG_HIDDEN | LV_OBJ_FLAG_FLOATING);
   lv_obj_add_flag(cont, LV_OBJ_FLAG_HIDDEN);
   lv_obj_move_background(cont);
 
@@ -70,6 +75,85 @@ SpoolmanPanel::SpoolmanPanel(KWebSocketClient &c, std::mutex &l)
 
   lv_obj_add_event_cb(spool_table, &SpoolmanPanel::_handle_spoolman_action, LV_EVENT_VALUE_CHANGED, this);
   lv_obj_add_event_cb(spool_table, &SpoolmanPanel::_handle_spoolman_action, LV_EVENT_DRAW_PART_BEGIN, this);
+
+  if (KUtils::is_portrait()) {
+    lv_obj_set_style_pad_all(cont, 8, 0);
+    lv_obj_set_style_pad_row(cont, 8, 0);
+    lv_obj_set_style_border_width(cont, 0, 0);
+    lv_obj_t *t = pui_title(cont, LV_SYMBOL_LIST "  Spoolman");
+    lv_obj_move_to_index(t, 0);
+
+    // lista de tarjetas en vez de tabla (la tabla queda oculta para la logica heredada)
+    lv_obj_add_flag(spool_table, LV_OBJ_FLAG_HIDDEN | LV_OBJ_FLAG_FLOATING);
+    lv_obj_clear_flag(list_cont, LV_OBJ_FLAG_HIDDEN | LV_OBJ_FLAG_FLOATING);
+    lv_obj_set_style_bg_color(cont, lv_color_hex(TC_BG), 0);
+    lv_obj_set_style_bg_opa(cont, LV_OPA_COVER, 0);
+    lv_obj_set_size(list_cont, LV_PCT(100), LV_SIZE_CONTENT);
+    lv_obj_set_flex_grow(list_cont, 1);
+    lv_obj_set_style_bg_opa(list_cont, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_border_width(list_cont, 0, 0);
+    lv_obj_set_style_pad_all(list_cont, 0, 0);
+    lv_obj_set_style_pad_row(list_cont, 6, 0);
+    lv_obj_set_flex_flow(list_cont, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_scroll_dir(list_cont, LV_DIR_VER);
+    lv_obj_set_scrollbar_mode(list_cont, LV_SCROLLBAR_MODE_OFF);
+    lv_obj_add_flag(list_cont, LV_OBJ_FLAG_SCROLLABLE);
+
+    // (tabla heredada, ya sin uso en vertical)
+    lv_obj_set_width(spool_table, LV_PCT(100));
+    lv_obj_set_height(spool_table, LV_SIZE_CONTENT);
+    lv_obj_set_flex_grow(spool_table, 1);
+    lv_obj_align(spool_table, LV_ALIGN_TOP_LEFT, 0, 0);
+    lv_obj_set_style_bg_color(spool_table, lv_color_hex(TC_CARD), 0);
+    lv_obj_set_style_bg_opa(spool_table, LV_OPA_COVER, 0);
+    lv_obj_set_style_radius(spool_table, 14, 0);
+    lv_obj_set_style_border_width(spool_table, 1, 0);
+    lv_obj_set_style_border_color(spool_table, lv_color_hex(TC_BORDER), 0);
+    lv_obj_set_style_pad_all(spool_table, 0, 0);
+    lv_obj_set_style_text_font(spool_table, &lv_font_montserrat_10, LV_PART_ITEMS);
+    lv_obj_set_style_pad_all(spool_table, 4, LV_PART_ITEMS);
+    lv_obj_set_style_bg_opa(spool_table, LV_OPA_TRANSP, LV_PART_ITEMS);
+    lv_obj_set_style_border_width(spool_table, 0, LV_PART_ITEMS);
+    int w = 272 - 16 - 2;
+    lv_obj_set_style_bg_color(spool_table, lv_color_hex(TC_CARD), LV_PART_ITEMS);
+    lv_obj_set_style_text_color(spool_table, lv_color_hex(TC_TEXT_TABLE), LV_PART_ITEMS);
+    lv_obj_set_style_pad_all(spool_table, 3, LV_PART_ITEMS);
+    lv_table_set_col_width(spool_table, 0, 18);
+    lv_table_set_col_width(spool_table, 3, 10);
+    lv_table_set_col_width(spool_table, 4, 40);
+    lv_table_set_col_width(spool_table, 5, 38);
+    lv_table_set_col_width(spool_table, 6, 26);
+    lv_table_set_col_width(spool_table, 7, 26);
+    lv_table_set_col_width(spool_table, 2, 38);
+    lv_table_set_col_width(spool_table, 1, w - 18 - 10 - 40 - 38 - 26 - 26 - 38 - 4);
+
+    lv_obj_set_style_bg_opa(controls, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_border_width(controls, 0, 0);
+    lv_obj_set_style_pad_all(controls, 0, 0);
+    lv_obj_set_style_pad_row(controls, 8, 0);
+    lv_obj_set_style_pad_column(controls, 8, 0);
+    lv_obj_set_height(controls, LV_SIZE_CONTENT);
+    lv_obj_set_flex_flow(controls, LV_FLEX_FLOW_ROW_WRAP);
+    lv_obj_set_flex_align(controls, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_clear_flag(controls, LV_OBJ_FLAG_SCROLLABLE);
+
+    reload_btn.make_wide(NULL, 0);
+    lv_obj_set_size(reload_btn.get_container(), 100, 40);
+    reload_btn.set_accent(lv_color_hex(TC_ACCENT));
+
+    pui_card_style(switch_cont);
+    lv_obj_set_height(switch_cont, 40);
+    lv_obj_set_flex_grow(switch_cont, 1);
+    lv_obj_set_style_pad_all(switch_cont, 0, 0);
+    lv_obj_t *sl = lv_obj_get_child(switch_cont, 1);
+    lv_obj_set_style_text_font(sl, &lv_font_montserrat_12, 0);
+    lv_label_set_text(sl, "Archived");
+    lv_obj_align(sl, LV_ALIGN_LEFT_MID, 10, 0);
+    lv_obj_align(show_archived, LV_ALIGN_RIGHT_MID, -8, 0);
+    lv_obj_move_to_index(reload_btn.get_container(), 0);
+
+    pui_back(back_btn);
+  }
 
   ws.register_method_callback("notify_active_spool_set",
 			      "SpoolmanPanel",
@@ -167,13 +251,158 @@ void SpoolmanPanel::request_select_for_print(std::function<void()> cb) {
   select_for_print_cb = std::move(cb);
 }
 
+void SpoolmanPanel::select_spool(int id) {
+  json param = {
+    {"spool_id", id}
+  };
+  ws.send_jsonrpc("server.spoolman.post_spool_id", param);
+  // si un print espera la eleccion de filamento, devolver el control a PrintPanel
+  if (select_for_print_cb) {
+    active_id = id;
+    auto cb = select_for_print_cb;
+    select_for_print_cb = nullptr;
+    lv_obj_move_background(cont);
+    cb();
+  }
+}
+
+void SpoolmanPanel::set_archived(uint32_t id, bool archived) {
+  json param = {
+    { "request_method", "PATCH" },
+    { "path", fmt::format("/v1/spool/{}", id) },
+    { "body", { { "archived", archived } } }
+  };
+  ws.send_jsonrpc("server.spoolman.proxy", param, [this](json &d) {
+    this->init();
+  });
+}
+
+void SpoolmanPanel::handle_card_click(lv_event_t *e) {
+  lv_obj_t *t = lv_event_get_current_target(e);
+  auto it = card_ids.find(t);
+  if (it == card_ids.end()) return;
+  uint32_t id = it->second;
+  auto sp = spools.find(id);
+  if (sp == spools.end()) return;
+  bool archived = sp->second["archived"].template get<bool>();
+  // los botones de archivo guardan su id con el bit 31 puesto
+  if (id & 0x80000000u) {
+    uint32_t real = id & 0x7fffffffu;
+    auto s2 = spools.find(real);
+    if (s2 == spools.end()) return;
+    set_archived(real, !s2->second["archived"].template get<bool>());
+    return;
+  }
+  if (!archived && (int32_t)id != active_id) select_spool((int)id);
+}
+
+void SpoolmanPanel::populate_cards(std::vector<json> &sorted_spools) {
+  card_ids.clear();
+  lv_obj_clean(list_cont);
+  bool skip_archive = !lv_obj_has_state(show_archived, LV_STATE_CHECKED);
+
+  for (auto &el : sorted_spools) {
+    bool is_archived = el["archived"].template get<bool>();
+    if (skip_archive && is_archived) continue;
+    uint32_t id = el["/id"_json_pointer].template get<uint32_t>();
+    bool is_active = (int32_t)id == active_id;
+
+    auto s = [&](const char *p) { auto &v = el[json::json_pointer(p)]; return v.is_string() ? v.template get<std::string>() : std::string(); };
+    std::string vendor = s("/filament/vendor/name"), name = s("/filament/name"), mat = s("/filament/material");
+    auto &rw = el["/remaining_weight"_json_pointer];
+    auto &rl = el["/remaining_length"_json_pointer];
+    double weight = rw.is_number() ? rw.template get<double>() : 0.0;
+    double len = rl.is_number() ? rl.template get<double>() / 1000.0 : 0.0;
+
+    lv_obj_t *card = lv_obj_create(list_cont);
+    lv_obj_set_size(card, LV_PCT(100), 62);
+    lv_obj_clear_flag(card, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_add_flag(card, LV_OBJ_FLAG_SCROLL_CHAIN);
+    lv_obj_set_style_bg_color(card, lv_color_hex(TC_CARD), 0);
+    lv_obj_set_style_bg_color(card, lv_color_hex(TC_CARD_PRESSED), LV_STATE_PRESSED);
+    lv_obj_set_style_bg_opa(card, LV_OPA_COVER, 0);
+    lv_obj_set_style_radius(card, 14, 0);
+    lv_obj_set_style_border_width(card, 0, 0);
+    lv_obj_set_style_pad_all(card, 8, 0);
+    lv_obj_set_style_pad_column(card, 10, 0);
+    lv_obj_set_flex_flow(card, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(card, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    card_ids[card] = id;
+    lv_obj_add_event_cb(card, &SpoolmanPanel::_handle_card_click, LV_EVENT_CLICKED, this);
+
+    lv_obj_t *dot = lv_obj_create(card);
+    lv_obj_clear_flag(dot, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_size(dot, 30, 30);
+    lv_obj_set_style_radius(dot, LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_border_width(dot, 0, 0);
+    lv_obj_set_style_bg_opa(dot, LV_OPA_COVER, 0);
+    uint32_t rgb = TC_BTN_NEUTRAL;
+    auto &ch = el["/filament/color_hex"_json_pointer];
+    if (ch.is_string()) { try { rgb = std::stoul(ch.template get<std::string>(), nullptr, 16); } catch (...) {} }
+    lv_obj_set_style_bg_color(dot, lv_color_hex(rgb), 0);
+
+    lv_obj_t *col = lv_obj_create(card);
+    lv_obj_clear_flag(col, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_height(col, LV_SIZE_CONTENT);
+    lv_obj_set_flex_grow(col, 1);
+    lv_obj_set_style_bg_opa(col, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_border_width(col, 0, 0);
+    lv_obj_set_style_pad_all(col, 0, 0);
+    lv_obj_set_style_pad_row(col, 1, 0);
+    lv_obj_set_flex_flow(col, LV_FLEX_FLOW_COLUMN);
+
+    lv_obj_t *nm = lv_label_create(col);
+    lv_label_set_long_mode(nm, LV_LABEL_LONG_DOT);
+    lv_obj_set_width(nm, LV_PCT(100));
+    lv_obj_set_height(nm, 18);
+    lv_label_set_text(nm, name.c_str());
+    lv_obj_set_style_text_font(nm, &lv_font_montserrat_14, 0);
+    lv_obj_set_style_text_color(nm, lv_color_hex(is_archived ? TC_MUTED : TC_TITLE), 0);
+
+    lv_obj_t *sub = lv_label_create(col);
+    lv_label_set_long_mode(sub, LV_LABEL_LONG_DOT);
+    lv_obj_set_width(sub, LV_PCT(100));
+    lv_label_set_text(sub, (vendor.empty() ? mat : (mat.empty() ? vendor : vendor + "  |  " + mat)).c_str());
+    lv_obj_set_style_text_font(sub, &lv_font_montserrat_10, 0);
+    lv_obj_set_style_text_color(sub, lv_color_hex(TC_TEXT2), 0);
+
+    lv_obj_t *st = lv_label_create(col);
+    lv_label_set_text(st, fmt::format("{:.0f} g   {:.0f} m", weight, len).c_str());
+    lv_obj_set_style_text_font(st, &lv_font_montserrat_12, 0);
+    lv_obj_set_style_text_color(st, lv_color_hex(TC_TEXT2), 0);
+
+    if (is_active) {
+      lv_obj_t *ok = lv_label_create(card);
+      lv_label_set_text(ok, LV_SYMBOL_OK);
+      lv_obj_set_style_text_font(ok, &lv_font_montserrat_20, 0);
+      lv_obj_set_style_text_color(ok, lv_color_hex(TC_ACCENT), 0);
+    } else {
+      lv_obj_t *ab = lv_btn_create(card);
+      lv_obj_set_size(ab, 36, 36);
+      lv_obj_set_style_radius(ab, 12, 0);
+      lv_obj_set_style_shadow_width(ab, 0, 0);
+      lv_obj_set_style_bg_color(ab, lv_color_hex(TC_BTN_NEUTRAL), 0);
+      lv_obj_t *al = lv_label_create(ab);
+      lv_label_set_text(al, is_archived ? LV_SYMBOL_UPLOAD : LV_SYMBOL_DRIVE);
+      lv_obj_center(al);
+      card_ids[ab] = id | 0x80000000u;
+      lv_obj_add_event_cb(ab, &SpoolmanPanel::_handle_card_click, LV_EVENT_CLICKED, this);
+    }
+  }
+}
+
 void SpoolmanPanel::populate_spools(std::vector<json> &sorted_spools) {
+  if (KUtils::is_portrait()) {
+    if (!spools.empty()) populate_cards(sorted_spools);
+    return;
+  }
   if (!spools.empty()) {
-    lv_table_set_cell_value(spool_table, 0, 0, "ID");
+    const bool portrait = KUtils::is_portrait();
+    lv_table_set_cell_value(spool_table, 0, 0, portrait ? "#" : "ID");
     lv_table_set_cell_value(spool_table, 0, 1, "Name");
-    lv_table_set_cell_value(spool_table, 0, 2, "MAT");
-    lv_table_set_cell_value(spool_table, 0, 4, "Remain\nWeight");
-    lv_table_set_cell_value(spool_table, 0, 5, "Remain\nLength");
+    lv_table_set_cell_value(spool_table, 0, 2, portrait ? "Mat" : "MAT");
+    lv_table_set_cell_value(spool_table, 0, 4, portrait ? "Wt" : "Remain\nWeight");
+    lv_table_set_cell_value(spool_table, 0, 5, portrait ? "Len" : "Remain\nLength");
 
     bool skip_archive = !lv_obj_has_state(show_archived, LV_STATE_CHECKED);
 
@@ -207,12 +436,15 @@ void SpoolmanPanel::populate_spools(std::vector<json> &sorted_spools) {
 
       lv_table_set_cell_value(spool_table, row_idx, 0, std::to_string(id).c_str());
       lv_table_set_cell_value(spool_table, row_idx, 1,
-			      fmt::format("{} - {}", vendor, filament_name).c_str());
+			      portrait ? filament_name.c_str()
+			               : fmt::format("{} - {}", vendor, filament_name).c_str());
       lv_table_set_cell_value(spool_table, row_idx, 2, material.c_str());
       lv_table_set_cell_value(spool_table, row_idx, 3, "");
 
-      lv_table_set_cell_value(spool_table, row_idx, 4, fmt::format("{:.1f} g", remaining_weight).c_str());
-      lv_table_set_cell_value(spool_table, row_idx, 5, fmt::format("{:.1f} m", remaining_len).c_str());
+      lv_table_set_cell_value(spool_table, row_idx, 4,
+			      fmt::format(portrait ? "{:.0f} g" : "{:.1f} g", remaining_weight).c_str());
+      lv_table_set_cell_value(spool_table, row_idx, 5,
+			      fmt::format(portrait ? "{:.0f} m" : "{:.1f} m", remaining_len).c_str());
 
       lv_table_clear_cell_ctrl(spool_table, row_idx, 6, LV_TABLE_CELL_CTRL_MERGE_RIGHT);
 
@@ -227,7 +459,7 @@ void SpoolmanPanel::populate_spools(std::vector<json> &sorted_spools) {
 
       if (is_active) {
 	lv_table_add_cell_ctrl(spool_table, row_idx, 6, LV_TABLE_CELL_CTRL_MERGE_RIGHT);
-	lv_table_set_cell_value(spool_table, row_idx, 6, "(active)");
+	lv_table_set_cell_value(spool_table, row_idx, 6, portrait ? LV_SYMBOL_OK : "(active)");
       } else {
 	if (is_archived) {
 	  lv_table_set_cell_value(spool_table, row_idx, 6, "");
@@ -503,6 +735,28 @@ void SpoolmanPanel::handle_spoolman_action(lv_event_t *e) {
       uint32_t row = dsc->id /  lv_table_get_col_cnt(spool_table);
       uint32_t col = dsc->id - row * lv_table_get_col_cnt(spool_table);
 
+      if (KUtils::is_portrait()) {
+	if (row == 0) {
+	  dsc->label_dsc->align = LV_TEXT_ALIGN_CENTER;
+	  dsc->label_dsc->color = lv_color_hex(TC_TEXT2);
+	  dsc->rect_dsc->bg_color = lv_color_hex(TC_TABLE_HEAD);
+	  dsc->rect_dsc->bg_opa = LV_OPA_COVER;
+	} else if (col == 3) {
+	  const char *spool_id = lv_table_get_cell_value(spool_table, row, 0);
+	  const auto &spool = spools.find(std::stoi(spool_id));
+	  if (spool != spools.end()) {
+	    auto &c = spool->second["/filament/color_hex"_json_pointer];
+	    if (!c.is_null()) {
+	      dsc->rect_dsc->bg_color = lv_color_hex(std::stoul(c.template get<std::string>(), nullptr, 16));
+	      dsc->rect_dsc->bg_opa = LV_OPA_COVER;
+	    }
+	  }
+	} else {
+	  dsc->rect_dsc->bg_color = (row % 2) ? lv_color_hex(TC_CARD) : lv_color_hex(TC_ROW_ALT);
+	  dsc->rect_dsc->bg_opa = LV_OPA_COVER;
+	}
+	return;
+      }
       if(row == 0) {
 	dsc->label_dsc->align = LV_TEXT_ALIGN_CENTER;
 	dsc->rect_dsc->bg_color = lv_color_mix(lv_palette_main(LV_PALETTE_BLUE),

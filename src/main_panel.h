@@ -36,6 +36,7 @@ class MainPanel : public NotifyConsumer {
   void subscribe();
   PrinterTunePanel& get_tune_panel();
   void enable_spoolman();
+  bool is_prompt_visible() const { return prompt_panel.is_visible(); }
   
   void create_panel();
   void create_sensors(json &temp_sensors);
@@ -52,6 +53,10 @@ class MainPanel : public NotifyConsumer {
   void handle_fanpanel_cb(lv_event_t *event);
   void handle_ledpanel_cb(lv_event_t *event);
   void handle_print_cb(lv_event_t *event);
+  void handle_cooldown_cb(lv_event_t *event);
+  static void _handle_cooldown_cb(lv_event_t *event) {
+    ((MainPanel*)event->user_data)->handle_cooldown_cb(event);
+  };
 
   lv_obj_t *create_button(lv_obj_t *parent,
 			  const void *btn_img,
@@ -141,5 +146,6 @@ class MainPanel : public NotifyConsumer {
   ButtonContainer action_btn;
   ButtonContainer led_btn;
   ButtonContainer print_btn;
+  ButtonContainer cooldown_btn;
 };
 #endif // __MAIN_PANEL_H__

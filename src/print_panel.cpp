@@ -1,4 +1,5 @@
 #include "print_panel.h"
+#include "theme_colors.h"
 #include "file_panel.h"
 #include "spoolman_panel.h"
 #include "state.h"
@@ -120,6 +121,78 @@ PrintPanel::PrintPanel(KWebSocketClient &websocket, std::mutex &lock, PrintStatu
   lv_obj_set_grid_cell(print_btn.get_container(), LV_GRID_ALIGN_STRETCH, 1, 1, LV_GRID_ALIGN_STRETCH, 1, 1);
   lv_obj_set_grid_cell(back_btn.get_container(), LV_GRID_ALIGN_STRETCH, 2, 1, LV_GRID_ALIGN_STRETCH, 1, 1);
 
+  if (KUtils::is_portrait()) {
+    /* Vertical: lista de archivos arriba a lo ancho, vista previa y botones debajo. */
+    lv_obj_set_flex_flow(files_cont, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_width(left_cont, LV_PCT(100));
+    lv_obj_set_height(left_cont, 10);
+    lv_obj_set_flex_grow(left_cont, 1);
+    lv_obj_set_width(file_view, LV_PCT(100));
+    lv_obj_set_height(file_view, LV_PCT(50));
+    lv_obj_set_flex_grow(file_view, 0);
+
+    // Titulo + chips arriba
+    lv_obj_set_style_pad_hor(left_cont, 8, 0);
+    lv_obj_set_style_pad_top(left_cont, 8, 0);
+    lv_obj_set_style_pad_row(left_cont, 6, 0);
+    lv_obj_t *fm_title = lv_label_create(left_cont);
+    lv_label_set_text(fm_title, LV_SYMBOL_FILE "  G-code list");
+    lv_obj_set_style_text_font(fm_title, &lv_font_montserrat_16, 0);
+    lv_obj_set_style_text_color(fm_title, lv_color_hex(TC_TITLE), 0);
+    lv_obj_move_to_index(fm_title, 0);
+    lv_obj_t *chips[] = {refresh_btn, modified_sort_btn, az_sort_btn};
+    for (lv_obj_t *c : chips) {
+      lv_obj_set_style_pad_hor(c, 10, 0);
+      lv_obj_set_style_radius(c, LV_RADIUS_CIRCLE, 0);
+      lv_obj_set_style_bg_color(c, lv_color_hex(TC_ACCENT_BG2), 0);
+      lv_obj_set_style_bg_opa(c, LV_OPA_COVER, 0);
+      lv_obj_set_style_shadow_width(c, 0, 0);
+    }
+
+    // Lista de archivos: filas tipo tarjeta, la elegida resaltada en azul
+    lv_obj_set_style_bg_opa(file_table, LV_OPA_TRANSP, LV_PART_MAIN);
+    lv_obj_set_style_border_width(file_table, 0, LV_PART_MAIN);
+    lv_obj_set_style_pad_all(file_table, 0, LV_PART_MAIN);
+    lv_obj_set_style_text_font(file_table, &lv_font_montserrat_14, LV_PART_ITEMS);
+    lv_obj_set_style_text_color(file_table, lv_color_hex(TC_WHITE), LV_PART_ITEMS);
+    lv_obj_set_style_bg_color(file_table, lv_color_hex(TC_CARD), LV_PART_ITEMS);
+    lv_obj_set_style_bg_opa(file_table, LV_OPA_COVER, LV_PART_ITEMS);
+    lv_obj_set_style_pad_ver(file_table, 11, LV_PART_ITEMS);
+    lv_obj_set_style_pad_hor(file_table, 12, LV_PART_ITEMS);
+    lv_obj_set_style_border_side(file_table, LV_BORDER_SIDE_BOTTOM, LV_PART_ITEMS);
+    lv_obj_set_style_border_width(file_table, 1, LV_PART_ITEMS);
+    lv_obj_set_style_border_color(file_table, lv_color_hex(TC_DISABLED), LV_PART_ITEMS);
+    lv_obj_add_event_cb(file_table, [](lv_event_t *e) {
+      auto *self = static_cast<PrintPanel *>(lv_event_get_user_data(e));
+      lv_obj_draw_part_dsc_t *dsc = lv_event_get_draw_part_dsc(e);
+      if (dsc->part != LV_PART_ITEMS || self->cur_file == NULL) return;
+      const char *txt = lv_table_get_cell_value(self->file_table, dsc->id, 0);
+      std::string want = std::string(LV_SYMBOL_FILE "  ") + self->cur_file->name;
+      if (txt != NULL && want == txt) {
+        dsc->rect_dsc->bg_color = lv_color_hex(TC_BTN_PRIMARY);
+        dsc->label_dsc->color = lv_color_white();
+      }
+    }, LV_EVENT_DRAW_PART_BEGIN, this);
+
+    // Zona inferior: ficha del archivo + botones Print / Status / Back
+    static lv_coord_t fm_row_dsc[] = {LV_GRID_FR(1), 44, LV_GRID_TEMPLATE_LAST};
+    static lv_coord_t fm_col_dsc[] = {LV_GRID_FR(5), LV_GRID_FR(3), LV_GRID_FR(3), LV_GRID_TEMPLATE_LAST};
+    lv_obj_set_grid_dsc_array(file_view, fm_col_dsc, fm_row_dsc);
+    lv_obj_set_style_pad_all(file_view, 6, 0);
+    lv_obj_set_style_pad_row(file_view, 6, 0);
+    lv_obj_set_style_pad_column(file_view, 6, 0);
+    lv_obj_set_grid_cell(file_panel.get_container(), LV_GRID_ALIGN_STRETCH, 0, 3, LV_GRID_ALIGN_STRETCH, 0, 1);
+    lv_obj_set_grid_cell(print_btn.get_container(), LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, 1, 1);
+    lv_obj_set_grid_cell(status_btn.get_container(), LV_GRID_ALIGN_STRETCH, 1, 1, LV_GRID_ALIGN_STRETCH, 1, 1);
+    lv_obj_set_grid_cell(back_btn.get_container(), LV_GRID_ALIGN_STRETCH, 2, 1, LV_GRID_ALIGN_STRETCH, 1, 1);
+    lv_obj_set_style_pad_all(file_panel.get_container(), 8, 0);
+    print_btn.make_wide(NULL, 0);
+    status_btn.make_wide(NULL, 0);
+    back_btn.make_wide(NULL, 0);
+    print_btn.set_text(LV_SYMBOL_DOWNLOAD "  Print");
+    status_btn.set_accent(lv_color_hex(TC_MUTED));
+    print_btn.set_accent(lv_color_hex(TC_ACCENT));
+  }
   lv_obj_move_foreground(back_btn.get_container());
   lv_obj_move_foreground(print_btn.get_container());
   lv_obj_move_foreground(status_btn.get_container());
@@ -268,8 +341,24 @@ void PrintPanel::foreground() {
   }
 
   lv_obj_move_foreground(files_cont);
+#ifdef SIMULATOR
+  if (root.children.empty()) {
+    const char *mock[] = {"Calibration_cube.gcode", "Benchy_v2.gcode", "Toolhead_cover.gcode",
+                          "Voron_cube_PETG.gcode", "Phone_stand_v3.gcode"};
+    uint32_t t = 1766000000;
+    for (const char *m : mock) { root.add_path({m}, m, t); t -= 86400; }
+    cur_dir = &root;
+    for (auto &kv : root.children) {
+      json md = {{"result", {{"size", 218000000}, {"modified", kv.second.date_modified},
+                             {"estimated_time", 5400}, {"filament_weight_total", 24}}}};
+      kv.second.set_metadata(md);
+    }
+  }
+#endif
   show_dir(cur_dir);
+#ifndef SIMULATOR
   subscribe();
+#endif
 }
 
 void PrintPanel::handle_callback(lv_event_t *e) {
@@ -366,6 +455,7 @@ void PrintPanel::show_dir(Tree *dir) {
 
 void PrintPanel::show_file_detail(Tree *f) {
   if (!f->is_leaf()) return;
+  lv_obj_invalidate(file_table);
   if (f->contains_metadata()) {
     file_panel.refresh_view(f->metadata, f->full_path);
   } else {
@@ -529,7 +619,7 @@ void PrintPanel::show_filament_dialog() {
       lv_obj_set_style_text_color(filament_enough_label, enough ? ok_col : no_col, 0);
       lv_label_set_text(filament_enough_label, verdict.c_str());
     } else {
-      lv_obj_set_style_text_color(filament_enough_label, lv_color_white(), 0);
+      lv_obj_set_style_text_color(filament_enough_label, lv_color_hex(TC_WHITE), 0);
       lv_label_set_text(filament_enough_label, "Filament usage unknown");
     }
   }
