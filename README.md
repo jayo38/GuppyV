@@ -1,22 +1,38 @@
 # GuppyV
 
-**GuppyV** = GuppyScreen para la Kobra 3 en vertical.
+**Pantalla táctil en vertical para la Anycubic Kobra 3 con Klipper.**
 
-Mi propia versión de [GuppyScreen](https://github.com/coreflake1/guppyscreen) (fork de coreflake1, a su vez de ballaswag) adaptada para usar la **pantalla táctil de la Anycubic Kobra 3** (480x272, 4,3", táctil resistivo) **montada en vertical** (272x480), con Klipper/Kalico + Moonraker.
+GuppyV convierte la pantalla de 4,3" de la Kobra 3 (480x272) en una interfaz **vertical** (272x480) pensada para el dedo: tarjetas grandes, temas, pitido al tocar y actualización desde la propia pantalla.
 
-> *My own portrait-mode version of GuppyScreen for the Anycubic Kobra 3 screen (480x272, rotated to 272x480).*
+<p align="center">
+  <img src="docs/guppyv/inicio.png" width="200">
+  <img src="docs/guppyv/mover.png" width="200">
+  <img src="docs/guppyv/fine-tune.png" width="200">
+</p>
+<p align="center">
+  <img src="docs/guppyv/consola.png" width="200">
+  <img src="docs/guppyv/calibracion.png" width="200">
+  <img src="docs/guppyv/macros.png" width="200">
+</p>
 
-## Qué cambia respecto al original
+## Instalación rápida
 
-El original está pensado para pantallas horizontales (Creality K1/KE). Aquí:
+En la impresora (Debian con Klipper/Kalico + Moonraker), por SSH:
 
-- Interfaz rediseñada para **vertical**: barra de pestañas abajo, inicio con tarjetas de colores y botones 2x3 (incluye *Cooldown*), selectores, numpad, Mover, Extruir, Ajustes, Tune, Fine Tune, Z-Offset, Fans/LED, Consola, Print Status y File Manager adaptados.
-- Todo el código nuevo va dentro de `KUtils::is_portrait()`: en horizontal se comporta como el original.
-- Rotación por software (`display_rotate: 3`) y táctil configurado para el controlador Xptek xpt7603.
-- Ficheros de arranque para Debian en pendrive (`kobra3/`).
-- Simulador de escritorio en vertical (`sim.sh`, `shot.sh`) para diseñar sin tocar la impresora.
+```sh
+curl -fsSL https://raw.githubusercontent.com/jayo38/GuppyV/guppyv/kobra3/install.sh | sh
+```
 
-**Estado:** en uso diario en la impresora. Temas Dark/Medium/Light y color de acento en Ajustes, pitido al tocar (zumbador PWM), actualización desde GitHub.
+Descarga la última versión de [Releases](https://github.com/jayo38/GuppyV/releases/latest), la instala en `/root/guppyscreen/` con su arranque automático y la lanza. La primera vez pide calibrar el táctil (3 cruces).
+
+## Qué tiene
+
+- Interfaz **vertical** completa: inicio con temperaturas y botones grandes, Mover con joystick XY y barra Z, Extruir, Fine Tune, Z-Offset, ventiladores/LED, Consola con teclado, Macros, Archivos, estado de impresión y Ajustes.
+- **Temas** Dark / Medium / Light y color de acento en Ajustes.
+- **Pitido** al tocar usando el zumbador de la placa.
+- **Update GuppyV** en Ajustes: baja la última versión de este repo y se reinicia sola.
+- Si se cae, se relanza sola (vigilante en el init script).
+- En horizontal sigue funcionando como el GuppyScreen original.
 
 ## Hardware probado
 
@@ -42,7 +58,7 @@ arm-linux-gnueabihf-strip -o guppyscreen build/bin/guppyscreen
 
 > Los submódulos deben estar en las versiones del commit base (`062bf5c`). Si algún parche de LVGL falla, revisa que el submódulo no tenga ya cambios.
 
-## Instalar en la Kobra 3
+## Instalar a mano
 
 1. Descarga `guppyscreen` de [Releases](https://github.com/jayo38/GuppyV/releases/latest) y copia `kobra3/guppyconfig_base.json` (renómbralo a `guppyconfig.json`) a `/root/guppyscreen/`.
 2. Copia `kobra3/guppy.sh` y `kobra3/S90guppyscreen` (init script con vigilante que relanza Guppy si se cae).
@@ -70,6 +86,6 @@ Para publicar una versión nueva: compila, y sube el binario a una Release con e
 ./shot.sh out.png # captura automática (para revisar diseño)
 ```
 
-## Licencia y créditos
+## Agradecimientos y licencia
 
-GPL-3.0, igual que el proyecto original (ver [LICENSE](LICENSE)). Todo el mérito del programa base es de [ballaswag](https://github.com/ballaswag/guppyscreen) y [coreflake1](https://github.com/coreflake1/guppyscreen) y de LVGL. Este fork solo añade la adaptación vertical para la Kobra 3. README original: [README.upstream.md](README.upstream.md).
+GPL-3.0, igual que el proyecto original (ver [LICENSE](LICENSE)). Todo el mérito del programa base es de [ballaswag](https://github.com/ballaswag/guppyscreen) y [coreflake1](https://github.com/coreflake1/guppyscreen) y de LVGL. GuppyV parte de su trabajo: gracias a los dos. README original: [README.upstream.md](README.upstream.md).
