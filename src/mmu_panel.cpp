@@ -5,6 +5,7 @@
 #include "spdlog/spdlog.h"
 
 #include <algorithm>
+#include <functional>
 #include <cctype>
 
 LV_IMG_DECLARE(back);
@@ -236,6 +237,21 @@ void MmuPanel::build_gates() {
   lv_obj_align(bypass_card, LV_ALIGN_TOP_MID, 0, 176);
 }
 
+// Dialogo con botones; cb recibe el indice del boton pulsado.
+static void mmu_ask(const std::string &msg, const char **btns, std::function<void(uint16_t)> cb) {
+  lv_obj_t *mbox = lv_msgbox_create(NULL, NULL, msg.c_str(), btns, false);
+  auto *f = new std::function<void(uint16_t)>(cb);
+  lv_obj_add_event_cb(mbox, [](lv_event_t *e) {
+    lv_obj_t *btnm = lv_event_get_target(e);
+    auto *fn = (std::function<void(uint16_t)> *)lv_event_get_user_data(e);
+    uint16_t i = lv_btnmatrix_get_selected_btn(btnm);
+    lv_msgbox_close(lv_obj_get_parent(btnm));
+    (*fn)(i);
+    delete fn;
+  }, LV_EVENT_VALUE_CHANGED, f);
+  KUtils::style_lock_mbox(mbox, 95);
+}
+
 static const char *filament_pos_text(int p) {
   switch (p) {
   case -1: return "Unknown";
@@ -315,8 +331,9 @@ void MmuPanel::refresh() {
     lv_label_set_text(gw.material, m.empty() ? " " : m.c_str());
 
     bool sel = (i == gate);
-    lv_obj_set_style_border_color(gw.card, lv_color_hex(sel ? TC_ACCENT : TC_CARD), 0);
-    lv_obj_set_style_bg_color(gw.card, lv_color_hex(sel ? TC_CARD_HI : TC_CARD), 0);
+    lv_obj_set_style_border_color(gw.card, lv_color_hex(sel ? TC_OK : TC_CARD), 0);
+    lv_obj_set_style_bg_color(gw.card, sel ? lv_color_mix(lv_color_hex(TC_OK), lv_color_hex(TC_CARD), 90)
+                                           : lv_color_hex(TC_CARD), 0);
     lv_obj_set_style_opa(gw.card, enabled ? LV_OPA_COVER : LV_OPA_50, 0);
   }
 
@@ -336,8 +353,9 @@ void MmuPanel::refresh() {
   if (jbool(mmu, "has_bypass", false)) {
     lv_obj_clear_flag(bypass_card, LV_OBJ_FLAG_HIDDEN);
     bool sel = gate == GATE_BYPASS;
-    lv_obj_set_style_border_color(bypass_card, lv_color_hex(sel ? TC_ACCENT : TC_CARD), 0);
-    lv_obj_set_style_bg_color(bypass_card, lv_color_hex(sel ? TC_CARD_HI : TC_CARD), 0);
+    lv_obj_set_style_border_color(bypass_card, lv_color_hex(sel ? TC_OK : TC_CARD), 0);
+    lv_obj_set_style_bg_color(bypass_card, sel ? lv_color_mix(lv_color_hex(TC_OK), lv_color_hex(TC_CARD), 90)
+                                               : lv_color_hex(TC_CARD), 0);
   } else {
     lv_obj_add_flag(bypass_card, LV_OBJ_FLAG_HIDDEN);
   }
@@ -730,6 +748,25 @@ void MmuPanel::handle_gate(lv_event_t *e) {
   lv_obj_t *obj = lv_event_get_current_target(e);
   int g = (int)(intptr_t)lv_obj_get_user_data(obj);
   if (g == GATE_BYPASS) {
+    int fpos = jint(mmu, "filament_pos", 0);
+    int cur = jint(mmu, "gate", -1);
+    if (cur == GATE_BYPASS) return;
+    if (fpos != 0 && fpos != 9) {
+      static const char *btns[] = {"Unload + bypass", "Force (nothing loaded)", "Cancel", ""};
+      std::string msg = fmt::format("Filament from gate {} may still be loaded ({}).\n"
+                                    "Unload it first, or force if it is already out?",
+                                    cur < 0 ? std::string("?") : std::to_string(cur), filament_pos_text(fpos));
+      mmu_ask(msg, btns, [this](uint16_t i) {
+        if (i == 0) {
+          ws.gcode_script("MMU_UNLOAD\nMMU_SELECT_BYPASS");
+          KUtils::notify_toast("Unloading, then bypass");
+        } else if (i == 1) {
+          ws.gcode_script("MMU_RECOVER LOADED=0\nMMU_SELECT_BYPASS");
+          KUtils::notify_toast("Forced unloaded, selecting bypass");
+        }
+      });
+      return;
+    }
     ws.gcode_script("MMU_SELECT_BYPASS");
     KUtils::notify_toast("Selecting bypass");
   } else {
@@ -763,8 +800,20 @@ void MmuPanel::handle_action(lv_event_t *e) {
     ws.gcode_script("MMU_HOME");
     KUtils::notify_toast("Homing MMU");
   } else if (btn == recover_btn.get_container()) {
-    ws.gcode_script("MMU_RECOVER");
-    KUtils::notify_toast("Recovering MMU state");
+    static const char *btns[] = {"Check sensors", "Nothing loaded", "Loaded", "Cancel", ""};
+    mmu_ask("Recover MMU state.\nCheck sensors: let Happy Hare work it out.\n"
+            "Or force what is really there:", btns, [this](uint16_t i) {
+      if (i == 0) {
+        ws.gcode_script("MMU_RECOVER");
+        KUtils::notify_toast("Checking sensors... see the status line");
+      } else if (i == 1) {
+        ws.gcode_script("MMU_RECOVER LOADED=0");
+        KUtils::notify_toast("Forced: nothing loaded");
+      } else if (i == 2) {
+        ws.gcode_script("MMU_RECOVER LOADED=1");
+        KUtils::notify_toast("Forced: filament loaded");
+      }
+    });
   }
 }
 
