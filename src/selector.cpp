@@ -95,6 +95,9 @@ Selector::Selector(lv_obj_t *parent,
     lv_obj_set_style_text_font(val_lbl, &lv_font_montserrat_32, 0);
     lv_obj_set_style_text_color(val_lbl, lv_color_hex(TC_BTN_PRIMARY), 0);
     lv_obj_set_style_pad_right(val_lbl, 4, 0);
+    /* Alinear la linea base del valor (32) con la del titulo (16). */
+    lv_obj_set_style_translate_y(val_lbl,
+      lv_font_montserrat_32.base_line - lv_font_montserrat_16.base_line, 0);
     lv_label_set_text(val_lbl, "-");
 
     slider = lv_slider_create(cont);

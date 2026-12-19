@@ -260,6 +260,12 @@ void ButtonContainer::set_accent(lv_color_t c) {
   lv_obj_set_style_bg_opa(bub, LV_OPA_COVER, 0);
   lv_obj_set_style_img_recolor(btn, c, 0);
   lv_obj_set_style_img_recolor(btn, c, LV_STATE_PRESSED);
+  /* make_compact: el icono visible es un lv_img hermano dentro de la burbuja */
+  for (uint32_t i = 0; i < lv_obj_get_child_cnt(bub); i++) {
+    lv_obj_t *ch = lv_obj_get_child(bub, i);
+    if (ch != btn && lv_obj_check_type(ch, &lv_img_class))
+      lv_obj_set_style_img_recolor(ch, c, 0);
+  }
 }
 
 /* Boton horizontal: icono a la izquierda, titulo y descripcion a la derecha.
