@@ -10,6 +10,7 @@
 
 LV_IMG_DECLARE(filament_img);
 LV_IMG_DECLARE(light_img);
+LV_IMG_DECLARE(spoolman_img);
 LV_IMG_DECLARE(move);
 LV_IMG_DECLARE(print);
 LV_IMG_DECLARE(cooldown_img);
@@ -67,6 +68,7 @@ MainPanel::MainPanel(KWebSocketClient &websocket,
   lv_style_set_bg_color(&style, lv_color_hex(TC_BG));
 
   ws.register_notify_update(this);
+  printertune_panel.set_led_cb([this]() { led_panel.foreground(); });
 }
 
 MainPanel::~MainPanel() {
@@ -115,7 +117,8 @@ void MainPanel::init(json &j) {
   auto mmu = j[json::json_pointer("/result/status/mmu")];
   if (mmu.is_object()) {
     mmu_panel.init(mmu);  // caller already holds lv_lock
-    extrude_btn.set_text("MMU");
+    led_btn.set_text("MMU");  // LED lives in the Tune tab now
+    led_btn.set_image(&spoolman_img);
   }
 }
 
@@ -227,10 +230,6 @@ void MainPanel::handle_extrude_cb(lv_event_t *event) {
     spdlog::trace("clicked extruder");
     // Allowed while paused so the user can purge/load filament (runout, manual
     // colour change) - only block mid-print.
-    if (mmu_panel.present()) {
-      mmu_panel.foreground();
-      return;
-    }
     if (KUtils::is_printing() && !KUtils::is_paused()) {
       KUtils::notify_locked();
       return;
@@ -248,8 +247,9 @@ void MainPanel::handle_fanpanel_cb(lv_event_t *event) {
 
 void MainPanel::handle_ledpanel_cb(lv_event_t *event) {
   if (lv_event_get_code(event) == LV_EVENT_CLICKED) {
-    spdlog::trace("clicked led panel");
-    led_panel.foreground();
+    spdlog::trace("clicked led/mmu panel");
+    if (mmu_panel.present()) mmu_panel.foreground();
+    else led_panel.foreground();
   }
 }
 
@@ -699,7 +699,8 @@ void MainPanel::sim_setup_mock_data() {
   print_panel.enable_spoolman();
   spoolman_panel.sim_setup_mock_data();
   mmu_panel.sim_setup_mock_data();
-  extrude_btn.set_text("MMU");
+  led_btn.set_text("MMU");
+  led_btn.set_image(&spoolman_img);
   // spoolman_panel.foreground();
 
   /* Top-most: the System settings panel, so the new brightness slider is the

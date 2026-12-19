@@ -1,6 +1,7 @@
 #ifndef __PRINTERTUNE_PANEL_H__
 #define __PRINTERTUNE_PANEL_H__
 
+#include <functional>
 #include "finetune_panel.h"
 #include "zoffset_panel.h"
 #include "limits_panel.h"
@@ -59,6 +60,9 @@ class PrinterTunePanel {
   ButtonContainer retraction_btn;
   ButtonContainer zoffset_btn;
   ButtonContainer calibration_btn;
+  std::function<void()> led_cb;
+ public:
+  void set_led_cb(std::function<void()> f) { led_cb = f; }
 
 };
 

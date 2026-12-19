@@ -7,7 +7,7 @@
 LV_IMG_DECLARE(bedmesh_img);
 LV_IMG_DECLARE(fine_tune_img);
 LV_IMG_DECLARE(limit_img);
-LV_IMG_DECLARE(chart_img);
+LV_IMG_DECLARE(light_img);
 LV_IMG_DECLARE(retract_img);
 LV_IMG_DECLARE(home_z);
 LV_IMG_DECLARE(calibration_img);
@@ -35,7 +35,7 @@ PrinterTunePanel::PrinterTunePanel(KWebSocketClient &c, std::mutex &l, lv_obj_t 
   , bedmesh_btn(cont, &bedmesh_img, "Bed Mesh", &PrinterTunePanel::_handle_callback, this)
   , finetune_btn(cont, &fine_tune_img, "Fine Tune", &PrinterTunePanel::_handle_callback, this)
   , limits_btn(cont, &limit_img, "Limits", &PrinterTunePanel::_handle_callback, this)
-  , tmc_status_btn(cont, &chart_img, "TMC Metrics", &PrinterTunePanel::_handle_callback, this)
+  , tmc_status_btn(cont, &light_img, "LED", &PrinterTunePanel::_handle_callback, this)
 #ifndef ZBOLT
   , power_devices_btn(cont, &power_devices_img, "Power Settings", &PrinterTunePanel::_handle_callback, this)
 #else
@@ -67,7 +67,7 @@ PrinterTunePanel::PrinterTunePanel(KWebSocketClient &c, std::mutex &l, lv_obj_t 
       limits_btn.get_container(), retraction_btn.get_container(), calibration_btn.get_container(),
       tmc_status_btn.get_container(), power_devices_btn.get_container()};
     const uint32_t accent[] = {TC_ACCENT, TC_ACCENT, TC_TEAL, TC_WARN,
-      TC_PURPLE, TC_BLUE2, TC_CORAL, TC_ACCENT};
+      TC_PURPLE, TC_BLUE2, TC_WARN, TC_ACCENT};
     ButtonContainer *bc[] = {&finetune_btn, &zoffset_btn, &bedmesh_btn, &limits_btn,
       &retraction_btn, &calibration_btn, &tmc_status_btn, &power_devices_btn};
     for (int i = 0; i < 8; i++) {
@@ -136,8 +136,8 @@ void PrinterTunePanel::handle_callback(lv_event_t *event) {
       KUtils::confirm_if_printing("Printer is printing.\nAdjust limits anyway?",
         [this]() { limits_panel.foreground(); });
     } else if (btn == tmc_status_btn.get_container()) {
-      spdlog::trace("tmc metrics pressed");
-      tmc_status_panel.foreground();
+      spdlog::trace("led pressed");
+      if (led_cb) led_cb();
     } else if (btn == power_devices_btn.get_container()) {
       spdlog::trace("power devices pressed");
       KUtils::confirm_if_printing("Printer is printing.\nChange power devices anyway?",
