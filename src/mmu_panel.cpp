@@ -151,6 +151,7 @@ MmuPanel::MmuPanel(KWebSocketClient &websocket, std::mutex &lock, ExtruderPanel 
   lv_obj_align(sensors_cont, LV_ALIGN_BOTTOM_LEFT, 0, -24);
 
   ws.register_notify_update(this);
+  lv_obj_move_background(cont);  // start hidden: boot must land on Home, not MMU
 }
 
 MmuPanel::~MmuPanel() {

@@ -2,7 +2,7 @@
 
 **Pantalla táctil en vertical para la Anycubic Kobra 3 con Klipper.**
 
-GuppyV convierte la pantalla de 4,3" de la Kobra 3 (480x272) en una interfaz **vertical** (272x480) pensada para el dedo: tarjetas grandes, temas, pitido al tocar y actualización desde la propia pantalla.
+GuppyV convierte la pantalla de 4,3" de la Kobra 3 (480x272) en una interfaz **vertical** (272x480) pensada para el dedo: tarjetas grandes, temas, pitido al tocar, actualización desde la propia pantalla y **panel MMU para Happy Hare** (opcional).
 
 <p align="center">
   <img src="docs/guppyv/inicio.png" width="200">
@@ -31,13 +31,29 @@ Descarga la última versión de [Releases](https://github.com/jayo38/GuppyV/rele
 - **Temas** Dark / Medium / Light y color de acento en Ajustes.
 - **Pitido** al tocar usando el zumbador de la placa.
 - **Update GuppyV** en Ajustes: baja la última versión de este repo y se reinicia sola.
+- **Panel MMU (Happy Hare)**: ver más abajo. Solo aparece si la impresora tiene MMU.
 - Si se cae, se relanza sola (vigilante en el init script).
 - En horizontal sigue funcionando como el GuppyScreen original.
+
+## Con MMU o sin MMU (mismo archivo)
+
+Hay **una sola descarga** para las dos opciones. Al arrancar, GuppyV pregunta a Moonraker si existe Happy Hare (`mmu`):
+
+- **Sin MMU**: el botón de inicio es **Extrude** y no verás nada del MMU.
+- **Con MMU** (Happy Hare instalado): aparece el botón **MMU** con:
+  - Gates en tarjetas: tocar = seleccionar; mantener pulsado = editar material, color, estado y bobina de Spoolman.
+  - Bypass (también editable con pulsación larga).
+  - Cargar / descargar / expulsar / home / recover.
+  - Puntos verdes = sensores de filamento activos.
+  - Si no hay Spoolman, el selector de bobinas indica "not available".
+
+No hay que configurar nada: si instalas o quitas Happy Hare, basta con reiniciar GuppyV.
 
 ## Hardware probado
 
 - Anycubic Kobra 3 (Rockchip) con Debian y Kalico/Klipper + Moonraker arrancando desde pendrive.
 - Pantalla 480x272, `/dev/fb0` 32 bpp, táctil `/dev/input/event0`.
+- MMU: Happy Hare 4.2 con una EBB42 por USB.
 
 ## Compilar
 
@@ -77,7 +93,7 @@ El registro queda en `/tmp/guppyv_update.log`. También se puede lanzar a mano: 
 
 Para la primera instalación, copia también `kobra3/update.sh` a `/root/guppyscreen/`.
 
-Para publicar una versión nueva: compila, y sube el binario a una Release con el nombre exacto `guppyscreen` (y `kobra3/update.sh` como `update.sh`).
+Para publicar una versión nueva basta con subir un tag (`git tag vN && git push origin vN`): GitHub Actions compila el binario ARM y crea la Release con `guppyscreen` y `update.sh`.
 
 ## Simulador (WSL / Linux)
 
