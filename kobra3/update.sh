@@ -18,6 +18,20 @@ fail() { st -1 "$1"; rm -f guppyscreen.descarga; exit 1; }
 echo "$(date) GuppyV update: $BASE"
 st 2 "Checking GitHub..."
 
+# Tag de la ultima release (vX.Y.Z), para que Moonraker/Mainsail vean la version.
+TAG=$(curl -fsIL --retry 2 -o /dev/null -w '%{url_effective}' "https://github.com/$REPO/releases/latest" | sed 's|.*/tag/||')
+info() {
+  case "$TAG" in v*) printf '{"project_name":"GuppyV","project_owner":"jayo38","version":"%s","asset_name":"GuppyV.zip"}\n' "$TAG" > release_info.json ;; esac
+}
+
+# Script de arranque actualizado (vigilante que sobrevive al update de Moonraker).
+if curl -fsSL --retry 2 -o /tmp/S90guppyscreen.descarga "https://raw.githubusercontent.com/$REPO/guppyv/kobra3/S90guppyscreen" && head -1 /tmp/S90guppyscreen.descarga | grep -q '^#!/bin/sh'; then
+  if ! cmp -s /tmp/S90guppyscreen.descarga /etc/init.d/S90guppyscreen; then
+    cp /tmp/S90guppyscreen.descarga /etc/init.d/S90guppyscreen && chmod +x /etc/init.d/S90guppyscreen
+  fi
+fi
+rm -f /tmp/S90guppyscreen.descarga
+
 # El propio script tambien se actualiza (si falla, se sigue con el actual).
 if curl -fsSL --retry 2 -o update.sh.descarga "$BASE/update.sh" && head -1 update.sh.descarga | grep -q '^#!/bin/sh'; then
   mv update.sh.descarga update.sh
@@ -45,6 +59,7 @@ if ! head -c 4 guppyscreen.descarga | grep -q ELF; then
 fi
 if cmp -s guppyscreen.descarga guppyscreen; then
   rm -f guppyscreen.descarga
+  info
   st 100 "You already have the latest version"
   exit 0
 fi
@@ -53,6 +68,7 @@ st 95 "Installing..."
 cp guppyscreen guppyscreen.anterior
 chmod +x guppyscreen.descarga
 mv guppyscreen.descarga guppyscreen
+info
 sync
 st 100 "Installed, restarting..."
 sleep 1

@@ -6,6 +6,7 @@
 #include "lv_tc_screen.h"
 
 #include <unistd.h>
+#include <sys/stat.h>
 #include <pthread.h>
 #include <time.h>
 #include <sys/time.h>
@@ -36,6 +37,34 @@ using namespace hv;
 
 #define DISP_BUF_SIZE (128 * 1024)
 
+// Si el binario en disco se reemplaza (update desde Mainsail/Moonraker o update.sh),
+// /proc/self/exe pasa a "... (deleted)". Cuando el nuevo esta completo y estable,
+// salimos y el vigilante de S90 arranca la version nueva.
+static void exe_watch_cb(lv_timer_t *) {
+  static off_t last_size = -1;
+  char buf[512];
+  ssize_t n = readlink("/proc/self/exe", buf, sizeof(buf) - 1);
+  if (n <= 0) return;
+  buf[n] = 0;
+  std::string exe(buf);
+  const std::string suf = " (deleted)";
+  if (exe.size() <= suf.size() || exe.compare(exe.size() - suf.size(), suf.size(), suf) != 0) {
+    last_size = -1;
+    return;
+  }
+  exe.resize(exe.size() - suf.size());
+  struct stat st;
+  if (stat(exe.c_str(), &st) != 0 || !(st.st_mode & S_IXUSR) || st.st_size < 1024) {
+    last_size = -1;
+    return;
+  }
+  if (st.st_size == last_size) {
+    spdlog::info("binario actualizado, reiniciando");
+    _exit(0);
+  }
+  last_size = st.st_size;
+}
+
 int main(void)
 {
     // config
@@ -46,6 +75,7 @@ int main(void)
     conf->init(config_path.string(), "/usr/data/printer_data/thumbnails");
 
     GuppyScreen::init(hal_init);
+    lv_timer_create(exe_watch_cb, 5000, NULL);
     GuppyScreen::loop();
     return 0;
 }

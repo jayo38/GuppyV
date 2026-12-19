@@ -5,7 +5,7 @@ D=/root/guppyscreen; PIDF=/tmp/guppy_vigilante.pid
 matar(){ for p in /proc/[0-9]*; do [ "$(cat $p/comm 2>/dev/null)" = guppyscreen ] && kill ${p#/proc/}; done; }
 start(){
   [ -f $PIDF ] && kill -0 "$(cat $PIDF)" 2>/dev/null && { echo "Guppy ya estaba en marcha"; return; }
-  nohup sh -c "cd $D; while true; do ./guppyscreen > /tmp/guppyscreen.out 2>&1; sleep 3; done" >/dev/null 2>&1 &
+  nohup sh -c "while true; do cd $D && ./guppyscreen > /tmp/guppyscreen.out 2>&1; sleep 3; done" >/dev/null 2>&1 &
   echo $! > $PIDF; echo "Guppy arrancado"
 }
 stop(){
