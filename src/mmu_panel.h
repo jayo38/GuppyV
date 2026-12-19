@@ -6,10 +6,15 @@
 #include "notify_consumer.h"
 #include "button_container.h"
 #include "extruder_panel.h"
+#include "mmu_settings_panel.h"
 
 #include <mutex>
 #include <vector>
 #include <string>
+#include <functional>
+
+// Dialogo con botones; cb recibe el indice del boton pulsado.
+void mmu_ask(const std::string &msg, const char **btns, std::function<void(uint16_t)> cb);
 
 /* Happy Hare (MMU) panel: gate status, select gate/bypass, load/unload,
  * eject, home, recover. Shown instead of "Extrude" on home when an [mmu]
@@ -100,6 +105,8 @@ class MmuPanel : public NotifyConsumer {
   ButtonContainer recover_btn;
   ButtonContainer extrude_btn;
   ButtonContainer back_btn;
+  MmuSettingsPanel settings;
+  lv_obj_t *gear_btn;
 };
 
 #endif // __MMU_PANEL_H__

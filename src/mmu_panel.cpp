@@ -64,6 +64,8 @@ MmuPanel::MmuPanel(KWebSocketClient &websocket, std::mutex &lock, ExtruderPanel 
   , recover_btn(btn_grid, &refresh_img, "Recover", &MmuPanel::_handle_action, this)
   , extrude_btn(btn_grid, &extrude_img, "Extrude", &MmuPanel::_handle_action, this)
   , back_btn(cont, &back, "Back", &MmuPanel::_handle_action, this)
+  , settings(websocket)
+  , gear_btn(lv_btn_create(cont))
 {
   lv_obj_clear_flag(cont, LV_OBJ_FLAG_SCROLLABLE);
   lv_obj_set_size(cont, lv_pct(100), lv_pct(100));
@@ -73,6 +75,19 @@ MmuPanel::MmuPanel(KWebSocketClient &websocket, std::mutex &lock, ExtruderPanel 
   lv_obj_set_style_text_font(title, &lv_font_montserrat_20, 0);
   lv_obj_set_style_text_color(title, lv_color_hex(TC_TITLE), 0);
   lv_obj_align(title, LV_ALIGN_TOP_LEFT, 4, 2);
+
+  // gear (top right) -> MMU Settings
+  lv_obj_set_size(gear_btn, 40, 36);
+  lv_obj_align(gear_btn, LV_ALIGN_TOP_RIGHT, 0, 0);
+  lv_obj_set_style_bg_color(gear_btn, lv_color_hex(TC_BTN_NEUTRAL), 0);
+  lv_obj_set_style_radius(gear_btn, 8, 0);
+  lv_obj_t *gl = lv_label_create(gear_btn);
+  lv_label_set_text(gl, LV_SYMBOL_SETTINGS);
+  lv_obj_set_style_text_font(gl, &lv_font_montserrat_20, 0);
+  lv_obj_center(gl);
+  lv_obj_add_event_cb(gear_btn, [](lv_event_t *e) {
+    ((MmuPanel *)e->user_data)->settings.foreground();
+  }, LV_EVENT_CLICKED, this);
 
   lv_obj_set_style_text_font(status1, &lv_font_montserrat_14, 0);
   lv_obj_set_style_text_color(status1, lv_color_hex(TC_TEXT2), 0);
@@ -238,7 +253,7 @@ void MmuPanel::build_gates() {
 }
 
 // Dialogo con botones; cb recibe el indice del boton pulsado.
-static void mmu_ask(const std::string &msg, const char **btns, std::function<void(uint16_t)> cb) {
+void mmu_ask(const std::string &msg, const char **btns, std::function<void(uint16_t)> cb) {
   lv_obj_t *mbox = lv_msgbox_create(NULL, NULL, msg.c_str(), btns, false);
   auto *f = new std::function<void(uint16_t)>(cb);
   lv_obj_add_event_cb(mbox, [](lv_event_t *e) {
@@ -359,6 +374,7 @@ void MmuPanel::refresh() {
   } else {
     lv_obj_add_flag(bypass_card, LV_OBJ_FLAG_HIDDEN);
   }
+  settings.update(mmu);
 }
 
 void MmuPanel::refresh_sensors() {
@@ -848,10 +864,12 @@ void MmuPanel::sim_setup_mock_data() {
     {"gate_color", {"E53935", "1E88E5", "", "FDD835"}},
     {"gate_material", {"PLA", "PETG", "", "PLA"}},
     {"sensors", {{"mmu_entry_0", true}, {"mmu_entry_1", true}, {"mmu_entry_2", false}, {"mmu_entry_3", false}, {"extruder", true}, {"toolhead", nullptr}}},
-    {"spoolman_support", "readonly"}, {"gate_spool_id", {-1, 12, -1, -1}},
+    {"endless_spool_enabled", 1}, {"spoolman_support", "readonly"}, {"gate_spool_id", {-1, 12, -1, -1}},
   };
   init(m);
   const char *ed_env = getenv("GUPPY_SIM_MMU_EDIT");
   if (ed_env) open_editor(ed_env[0] == 'b' ? GATE_BYPASS : 1);
+  if (getenv("GUPPY_SIM_MMU_SET")) settings.foreground();
+  else if (getenv("GUPPY_SIM_MMU_SHOW")) foreground();
 }
 #endif

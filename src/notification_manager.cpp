@@ -6,6 +6,7 @@
 static const int    TAB_W      = 60;     // left tab bar width
 static const size_t MAX_TOASTS = 3;
 static const uint32_t INFO_MS  = 4000;   // info auto-dismiss
+static const uint32_t ALERT_MS = 5000;   // warning/error auto-dismiss
 
 NotificationManager::NotificationManager(KWebSocketClient &websocket_client, std::mutex &lock)
   : NotifyConsumer(lock)
@@ -198,22 +199,20 @@ void NotificationManager::push(const std::string &text, Severity sev) {
 
   lv_obj_t *ic = lv_label_create(card);
   lv_label_set_text(ic, icon);
-  lv_obj_set_style_text_font(ic, &lv_font_montserrat_22, 0);
+  lv_obj_set_style_text_font(ic, &lv_font_montserrat_20, 0);
   lv_obj_set_style_text_color(ic, lv_color_white(), 0);
 
   lv_obj_t *lbl = lv_label_create(card);
   lv_obj_set_flex_grow(lbl, 1);
   lv_label_set_long_mode(lbl, LV_LABEL_LONG_WRAP);
   lv_label_set_text(lbl, text.c_str());
-  lv_obj_set_style_text_font(lbl, &lv_font_montserrat_18, 0);
+  lv_obj_set_style_text_font(lbl, &lv_font_montserrat_16, 0);
   lv_obj_set_style_text_color(lbl, lv_color_white(), 0);
 
-  // info auto-dismisses; warning/error stay until tapped (or condition clears)
-  lv_timer_t *timer = NULL;
-  if (sev == INFO) {
-    timer = lv_timer_create(&NotificationManager::_timer_cb, INFO_MS, card);
-    lv_timer_set_repeat_count(timer, 1);
-  }
+  // everything auto-dismisses (info 4 s, warning/error 5 s); tap closes earlier
+  lv_timer_t *timer = lv_timer_create(&NotificationManager::_timer_cb,
+                                      sev == INFO ? INFO_MS : ALERT_MS, card);
+  lv_timer_set_repeat_count(timer, 1);
 
   toasts.push_back({text, card, timer});
 }
