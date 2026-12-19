@@ -106,66 +106,56 @@ void PowerPanel::build_recovery_section() {
   lv_obj_add_flag(recovery_dismiss_btn, LV_OBJ_FLAG_HIDDEN);
 }
 
-std::string PowerPanel::recoverable_print(std::string &display) {
-  display = "";
-  // The saved-state file lives on the printer's filesystem; only readable when the UI
-  // runs locally on the machine (not the desktop simulator / remote).
-  if (!KUtils::is_running_local()) {
-    return "";
-  }
-  std::ifstream f("/usr/data/creality/userdata/config/print_file_name.json");
-  if (!f.good()) {
-    return "";
-  }
-  try {
-    json j = json::parse(f, nullptr, false);
-    if (j.is_discarded() || !j.contains("file_path")) {
-      return "";
-    }
-    std::string fp = j["file_path"].template get<std::string>();
-    if (fp.empty()) {
-      return "";
-    }
-    // SDCARD_PRINT_FILE wants the path relative to the gcodes dir.
-    std::string rel = fp;
-    auto pos = fp.find("/gcodes/");
-    if (pos != std::string::npos) {
-      rel = fp.substr(pos + 8); // strlen("/gcodes/")
-    }
-    auto slash = rel.find_last_of('/');
-    display = (slash == std::string::npos) ? rel : rel.substr(slash + 1);
-    return rel;
-  } catch (...) {
-    return "";
-  }
-}
-
 void PowerPanel::refresh_recovery() {
   if (recovery_cont == nullptr) {
     return;
   }
-  std::string display;
-  recovery_relpath = recoverable_print(display);
-
-  bool show_actions = false;
+  auto show = [this](const std::string &txt, bool actions) {
+    lv_label_set_text(recovery_status, txt.c_str());
+    if (actions) {
+      lv_obj_clear_flag(recovery_resume_btn, LV_OBJ_FLAG_HIDDEN);
+      lv_obj_clear_flag(recovery_dismiss_btn, LV_OBJ_FLAG_HIDDEN);
+    } else {
+      lv_obj_add_flag(recovery_resume_btn, LV_OBJ_FLAG_HIDDEN);
+      lv_obj_add_flag(recovery_dismiss_btn, LV_OBJ_FLAG_HIDDEN);
+    }
+  };
   if (KUtils::is_printing()) {
-    lv_label_set_text(recovery_status,
-      "A print is running. If power is lost, reopen this screen to resume.");
-  } else if (recovery_relpath.empty()) {
-    lv_label_set_text(recovery_status, "No interrupted print to recover.");
-  } else {
-    lv_label_set_text(recovery_status,
-      ("Last print: " + display + "\nResume from where power was lost?").c_str());
-    show_actions = true;
+    show("A print is running. If power is lost, reopen this screen to resume.", false);
+    return;
   }
-
-  if (show_actions) {
-    lv_obj_clear_flag(recovery_resume_btn, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_clear_flag(recovery_dismiss_btn, LV_OBJ_FLAG_HIDDEN);
-  } else {
-    lv_obj_add_flag(recovery_resume_btn, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_add_flag(recovery_dismiss_btn, LV_OBJ_FLAG_HIDDEN);
-  }
+  // Klipper side: recuperacion.cfg keeps the data in the _PLR_DATOS macro
+  // (activo = 1 when a print was cut by a power loss).
+  json params = {{"objects", {{"gcode_macro _PLR_DATOS", json::array({"activo", "archivo", "z"})}}}};
+  ws.send_jsonrpc("printer.objects.query", params, [this, show](json &j) {
+    std::lock_guard<std::mutex> lock(lv_lock);
+    if (recovery_cont == nullptr) return;
+    try {
+      auto &st = j["result"]["status"];
+      if (!st.contains("gcode_macro _PLR_DATOS")) {
+        show("Recovery is not installed on the printer (recuperacion.cfg).", false);
+        return;
+      }
+      auto &d = st["gcode_macro _PLR_DATOS"];
+      bool active = d.contains("activo") && d["activo"].is_number() && d["activo"].template get<int>() != 0;
+      if (!active) {
+        recovery_relpath = "";
+        show("No interrupted print to recover.", false);
+        return;
+      }
+      std::string name = d.contains("archivo") && d["archivo"].is_string() ? d["archivo"].template get<std::string>() : "?";
+      std::string zs;
+      if (d.contains("z") && d["z"].is_number()) {
+        char buf[32];
+        snprintf(buf, sizeof(buf), "  (Z %.2f)", d["z"].template get<double>());
+        zs = buf;
+      }
+      recovery_relpath = name;
+      show("Interrupted print: " + name + zs + "\nDon't move the head. Resume heats up, waits, lifts, homes X/Y and continues.", true);
+    } catch (...) {
+      show("Could not read the recovery state.", false);
+    }
+  });
 }
 
 PowerPanel::~PowerPanel() {
@@ -276,10 +266,7 @@ void PowerPanel::handle_callback(lv_event_t *e) {
       lv_obj_move_background(cont);
     } else if (btn == recovery_resume_btn) {
       if (!recovery_relpath.empty()) {
-        // Creality's virtual_sdcard restores the saved breakpoint (reheat + position)
-        // when ISCONTINUEPRINT=1; if no valid breakpoint exists it safely starts the
-        // file normally rather than crashing.
-        ws.gcode_script("SDCARD_PRINT_FILE FILENAME=\"" + recovery_relpath + "\" ISCONTINUEPRINT=1");
+        ws.gcode_script("PLR_REANUDAR");
         KUtils::notify_toast("Resuming print after power loss...", 2500);
         lv_label_set_text(recovery_status, "Resuming...");
         lv_obj_add_flag(recovery_resume_btn, LV_OBJ_FLAG_HIDDEN);
@@ -287,6 +274,8 @@ void PowerPanel::handle_callback(lv_event_t *e) {
         lv_obj_move_background(cont);
       }
     } else if (btn == recovery_dismiss_btn) {
+      ws.gcode_script("PLR_DESCARTAR");
+      recovery_relpath = "";
       lv_label_set_text(recovery_status, "No interrupted print to recover.");
       lv_obj_add_flag(recovery_resume_btn, LV_OBJ_FLAG_HIDDEN);
       lv_obj_add_flag(recovery_dismiss_btn, LV_OBJ_FLAG_HIDDEN);

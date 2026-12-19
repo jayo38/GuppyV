@@ -641,6 +641,22 @@ namespace KUtils {
   // radio to itself, and restore it via its boot script otherwise. Guarded so
   // it is a harmless no-op off-device / in the simulator.
   static void set_bluetooth_running(bool running) {
+    // Realtek RTL8723DS board (Debian): block/unblock the "bt_default" rfkill.
+    {
+      std::error_code ec;
+      for (auto &e : fs::directory_iterator("/sys/class/rfkill", ec)) {
+        std::ifstream nf(e.path().string() + "/name");
+        std::string nm;
+        if (nf && std::getline(nf, nm) && nm == "bt_default") {
+          std::ofstream sf(e.path().string() + "/soft");
+          if (sf) {
+            sf << (running ? 0 : 1);
+            spdlog::info("set_bluetooth_running: rfkill bt_default {}", running ? "unblocked" : "blocked");
+          }
+          return;
+        }
+      }
+    }
     if (running) {
       if (access("/etc/init.d/S41bt_bsa_download_firmware", X_OK) == 0) {
         int rc = system("/etc/init.d/S41bt_bsa_download_firmware start > /dev/null 2>&1");
@@ -658,6 +674,14 @@ namespace KUtils {
     // driver resets every one of these to its default on each link-up, so this
     // is re-applied on every CONNECTED event and a few times at startup (see
     // wifi_panel / guppyscreen).
+    // Realtek RTL8723DS (Debian board): no `wl`; use `iw` to toggle Wi-Fi power save.
+    const char *iw = access("/usr/sbin/iw", X_OK) == 0 ? "/usr/sbin/iw"
+                   : (access("/usr/bin/iw", X_OK) == 0 ? "/usr/bin/iw" : NULL);
+    if (iw) {
+      std::string cmd = std::string(iw) + " dev wlan0 set power_save " + (on ? "off" : "on") + " > /dev/null 2>&1";
+      int rc = system(cmd.c_str());
+      spdlog::info("set_wifi_low_latency: iw power_save {} (rc={})", on ? "off" : "on", rc);
+    }
     bool have_wl = access("/usr/bin/wl", X_OK) == 0;
     if (have_wl) {
       // Low-latency bundle vs. stock defaults:
@@ -684,7 +708,7 @@ namespace KUtils {
     // Free (low-latency) or restore (stock) the shared 2.4GHz radio via BT.
     set_bluetooth_running(!on);
 
-    return have_wl;
+    return have_wl || iw != NULL;
   }
 
   std::pair<int, std::string> exec_capture(const std::string &cmd) {

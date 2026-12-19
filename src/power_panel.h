@@ -30,9 +30,6 @@ class PowerPanel {
     // Power-loss recovery section (rendered at the top of the panel).
     void build_recovery_section();
     void refresh_recovery();
-    // Returns the gcodes-relative path of a recoverable interrupted print (or "" if none)
-    // and sets `display` to its basename. Reads Creality's saved-state file when local.
-    std::string recoverable_print(std::string &display);
 
     KWebSocketClient &ws;
     std::mutex &lv_lock;
