@@ -1,0 +1,77 @@
+#ifndef __MMU_PANEL_H__
+#define __MMU_PANEL_H__
+
+#include "lvgl/lvgl.h"
+#include "websocket_client.h"
+#include "notify_consumer.h"
+#include "button_container.h"
+#include "extruder_panel.h"
+
+#include <mutex>
+#include <vector>
+
+/* Happy Hare (MMU) panel: gate status, select gate/bypass, load/unload,
+ * eject, home, recover. Shown instead of "Extrude" on home when an [mmu]
+ * object exists. */
+class MmuPanel : public NotifyConsumer {
+ public:
+  MmuPanel(KWebSocketClient &ws, std::mutex &lock, ExtruderPanel &extruder_panel);
+  ~MmuPanel();
+
+  void consume(json &j);
+  void init(json &mmu);
+  void foreground();
+  bool present() { return is_present; }
+
+  void handle_action(lv_event_t *e);
+  void handle_gate(lv_event_t *e);
+
+  static void _handle_action(lv_event_t *e) {
+    ((MmuPanel*)e->user_data)->handle_action(e);
+  }
+  static void _handle_gate(lv_event_t *e) {
+    ((MmuPanel*)e->user_data)->handle_gate(e);
+  }
+
+#ifdef SIMULATOR
+  void sim_setup_mock_data();
+#endif
+
+ private:
+  void build_gates();
+  void refresh();
+  bool locked();
+
+  KWebSocketClient &ws;
+  ExtruderPanel &extruder_panel;
+  bool is_present = false;
+  json mmu;
+
+  lv_obj_t *cont;
+  lv_obj_t *title;
+  lv_obj_t *status1;
+  lv_obj_t *status2;
+  lv_obj_t *gates_cont;
+  lv_obj_t *bypass_card;
+  lv_obj_t *bypass_label;
+  lv_obj_t *btn_grid;
+
+  struct Gate {
+    lv_obj_t *card;
+    lv_obj_t *tool;
+    lv_obj_t *swatch;
+    lv_obj_t *state;
+    lv_obj_t *material;
+  };
+  std::vector<Gate> gates;
+
+  ButtonContainer load_btn;
+  ButtonContainer unload_btn;
+  ButtonContainer eject_btn;
+  ButtonContainer home_btn;
+  ButtonContainer recover_btn;
+  ButtonContainer extrude_btn;
+  ButtonContainer back_btn;
+};
+
+#endif // __MMU_PANEL_H__

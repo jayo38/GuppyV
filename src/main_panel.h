@@ -11,6 +11,7 @@
 #include "extruder_panel.h"
 #include "fan_panel.h"
 #include "led_panel.h"
+#include "mmu_panel.h"
 #include "print_panel.h"
 #include "macros_panel.h"
 #include "console_panel.h"
@@ -131,6 +132,7 @@ class MainPanel : public NotifyConsumer {
   PrinterTunePanel printertune_panel;
   Numpad numpad;
   ExtruderPanel extruder_panel;
+  MmuPanel mmu_panel;
   PromptPanel prompt_panel;
   SpoolmanPanel &spoolman_panel;
   

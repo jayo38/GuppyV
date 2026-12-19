@@ -48,6 +48,7 @@ MainPanel::MainPanel(KWebSocketClient &websocket,
   , printertune_panel(ws, lock, printertune_tab, print_status_panel.get_finetune_panel(), print_status_panel.get_zoffset_panel())
   , numpad(Numpad(main_cont))
   , extruder_panel(ws, lock, numpad, sm)
+  , mmu_panel(ws, lock, extruder_panel)
   , prompt_panel(websocket, lock, main_cont)
   , spoolman_panel(sm)
   , temp_cont(lv_obj_create(main_cont))
@@ -109,6 +110,13 @@ void MainPanel::init(json &j) {
   auto fans = State::get_instance()->get_display_fans();
   print_status_panel.init(fans);
   printertune_panel.init(j);
+
+  // Happy Hare: swap Extrude for the MMU panel
+  auto mmu = j[json::json_pointer("/result/status/mmu")];
+  if (mmu.is_object()) {
+    mmu_panel.init(mmu);  // caller already holds lv_lock
+    extrude_btn.set_text("MMU");
+  }
 }
 
 void MainPanel::consume(json &j) {
@@ -219,6 +227,10 @@ void MainPanel::handle_extrude_cb(lv_event_t *event) {
     spdlog::trace("clicked extruder");
     // Allowed while paused so the user can purge/load filament (runout, manual
     // colour change) - only block mid-print.
+    if (mmu_panel.present()) {
+      mmu_panel.foreground();
+      return;
+    }
     if (KUtils::is_printing() && !KUtils::is_paused()) {
       KUtils::notify_locked();
       return;
@@ -686,6 +698,8 @@ void MainPanel::sim_setup_mock_data() {
   extruder_panel.enable_spoolman();
   print_panel.enable_spoolman();
   spoolman_panel.sim_setup_mock_data();
+  mmu_panel.sim_setup_mock_data();
+  extrude_btn.set_text("MMU");
   // spoolman_panel.foreground();
 
   /* Top-most: the System settings panel, so the new brightness slider is the
