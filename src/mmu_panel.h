@@ -9,6 +9,7 @@
 
 #include <mutex>
 #include <vector>
+#include <string>
 
 /* Happy Hare (MMU) panel: gate status, select gate/bypass, load/unload,
  * eject, home, recover. Shown instead of "Extrude" on home when an [mmu]
@@ -25,6 +26,9 @@ class MmuPanel : public NotifyConsumer {
 
   void handle_action(lv_event_t *e);
   void handle_gate(lv_event_t *e);
+  void open_editor(int gate);
+  void close_editor();
+  void save_editor();
 
   static void _handle_action(lv_event_t *e) {
     ((MmuPanel*)e->user_data)->handle_action(e);
@@ -39,6 +43,8 @@ class MmuPanel : public NotifyConsumer {
 
  private:
   void build_gates();
+  void refresh_sensors();
+  void editor_mark_color();
   void refresh();
   bool locked();
 
@@ -55,6 +61,18 @@ class MmuPanel : public NotifyConsumer {
   lv_obj_t *bypass_card;
   lv_obj_t *bypass_label;
   lv_obj_t *btn_grid;
+  lv_obj_t *sensors_cont;
+  std::string sensors_keys;
+
+  // long-press gate editor (material / color / status / spoolman id)
+  int ed_gate = -1;
+  std::string ed_color;
+  lv_obj_t *ed = NULL;
+  lv_obj_t *ed_mat = NULL;
+  lv_obj_t *ed_spool = NULL;
+  lv_obj_t *ed_status = NULL;
+  lv_obj_t *ed_kb = NULL;
+  lv_obj_t *ed_swatches = NULL;
 
   struct Gate {
     lv_obj_t *card;
@@ -62,6 +80,7 @@ class MmuPanel : public NotifyConsumer {
     lv_obj_t *swatch;
     lv_obj_t *state;
     lv_obj_t *material;
+    lv_obj_t *sensor;
   };
   std::vector<Gate> gates;
 
