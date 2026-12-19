@@ -20,6 +20,8 @@ st 2 "Checking GitHub..."
 
 # Tag de la ultima release (vX.Y.Z), para que Moonraker/Mainsail vean la version.
 TAG=$(curl -fsIL --retry 2 -o /dev/null -w '%{url_effective}' "https://github.com/$REPO/releases/latest" | sed 's|.*/tag/||')
+# Moonraker vuelve a mirar actualizaciones (Mainsail muestra la version nueva al momento).
+moon() { curl -fsS -m 10 -X POST "http://127.0.0.1:7125/machine/update/refresh?name=guppyv" >/dev/null 2>&1; }
 info() {
   case "$TAG" in v*) printf '{"project_name":"GuppyV","project_owner":"jayo38","version":"%s","asset_name":"GuppyV.zip"}\n' "$TAG" > release_info.json ;; esac
 }
@@ -60,6 +62,7 @@ fi
 if cmp -s guppyscreen.descarga guppyscreen; then
   rm -f guppyscreen.descarga
   info
+  moon
   st 100 "You already have the latest version"
   exit 0
 fi
@@ -70,6 +73,7 @@ chmod +x guppyscreen.descarga
 mv guppyscreen.descarga guppyscreen
 info
 sync
+moon
 st 100 "Installed, restarting..."
 sleep 1
 /etc/init.d/S90guppyscreen restart

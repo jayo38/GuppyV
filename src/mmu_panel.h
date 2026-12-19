@@ -22,6 +22,8 @@ class MmuPanel : public NotifyConsumer {
   void consume(json &j);
   void init(json &mmu);
   void foreground();
+  // Cooldown con el MMU ocupado: ofrece parada de emergencia. true si lo gestiona.
+  bool cooldown_guard();
   bool present() { return is_present; }
 
   void handle_action(lv_event_t *e);

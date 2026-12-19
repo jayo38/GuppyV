@@ -741,6 +741,25 @@ bool MmuPanel::locked() {
   return false;
 }
 
+bool MmuPanel::cooldown_guard() {
+  if (!is_present) return false;
+  std::string action = jstr(mmu, "action");
+  if (action.empty() || action == "Idle") return false;
+  static const char *btns[] = {"Emergency stop", "Wait", ""};
+  mmu_ask(fmt::format("MMU is busy ({}).\nKlipper will only cool down when it finishes.\n"
+                      "Emergency stop now? (heaters off, then firmware restart)", action),
+          btns, [this](uint16_t i) {
+    if (i != 0) return;
+    ws.send_jsonrpc("printer.emergency_stop");
+    KUtils::notify_toast("Emergency stop - restarting firmware", 3000);
+    lv_timer_t *t = lv_timer_create([](lv_timer_t *tm) {
+      ((MmuPanel *)tm->user_data)->ws.send_jsonrpc("printer.firmware_restart");
+    }, 3000, this);
+    lv_timer_set_repeat_count(t, 1);
+  });
+  return true;
+}
+
 void MmuPanel::handle_gate(lv_event_t *e) {
   lv_event_code_t code = lv_event_get_code(e);
   if (code != LV_EVENT_CLICKED && code != LV_EVENT_SHORT_CLICKED) return;

@@ -260,7 +260,7 @@ void MainPanel::handle_cooldown_cb(lv_event_t *event) {
     auto v = conf->get_json(conf->df() + "default_macros/cooldown");
     if (!v.is_null()) g = v.template get<std::string>();
     ws.gcode_script(g);
-    KUtils::notify_toast("Cooldown", 1500);
+    if (!mmu_panel.cooldown_guard()) KUtils::notify_toast("Cooldown", 1500);
   }
 }
 
