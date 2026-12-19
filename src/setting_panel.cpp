@@ -163,15 +163,49 @@ void SettingPanel::handle_callback(lv_event_t *event) {
       // (setsid) para que no muera cuando el reinicio mate a este proceso.
       auto update_script = fs::canonical("/proc/self/exe").parent_path() / "update.sh";
       if (fs::exists(update_script)) {
+        std::remove("/tmp/guppyv_update.status");
         std::string cmd = "setsid sh \"" + update_script.string() + "\" > /tmp/guppyv_update.log 2>&1 < /dev/null &";
         if (std::system(cmd.c_str()) != 0) {
           spdlog::warn("Failed to launch GuppyV update script");
         }
-        lv_obj_t *mb = lv_msgbox_create(NULL, "Update GuppyV",
-            "Checking GitHub for a new version...\n\nIf there is one, GuppyV will restart by itself in a few seconds.",
-            NULL, true);
+        /* Dialogo con barra de progreso: update.sh escribe "pct texto" en
+         * /tmp/guppyv_update.status (pct -1 = error). Sin ese fichero (script
+         * antiguo) se muestra la ultima linea del log. */
+        lv_obj_t *mb = lv_msgbox_create(NULL, "Update GuppyV", "Starting...", NULL, true);
         lv_obj_set_width(mb, LV_PCT(90));
+        lv_obj_t *txt = lv_msgbox_get_text(mb);
+        lv_obj_t *bar = lv_bar_create(lv_msgbox_get_content(mb));
+        lv_obj_set_size(bar, LV_PCT(100), 14);
+        lv_bar_set_range(bar, 0, 100);
+        lv_obj_set_style_bg_color(bar, lv_color_hex(TC_ACCENT), LV_PART_INDICATOR);
         lv_obj_center(mb);
+        lv_timer_t *t = lv_timer_create([](lv_timer_t *tm) {
+          lv_obj_t *box = (lv_obj_t *)tm->user_data;
+          lv_obj_t *tx = lv_msgbox_get_text(box);
+          lv_obj_t *br = lv_obj_get_child(lv_msgbox_get_content(box), -1);
+          char line[160] = {0};
+          int pct = -2;
+          if (FILE *f = std::fopen("/tmp/guppyv_update.status", "r")) {
+            if (std::fscanf(f, "%d %159[^\n]", &pct, line) < 1) pct = -2;
+            std::fclose(f);
+          } else if (FILE *f = std::fopen("/tmp/guppyv_update.log", "r")) {
+            char l[160];
+            while (std::fgets(l, sizeof l, f)) if (l[0] && l[0] != '\n') std::snprintf(line, sizeof line, "%s", l);
+            std::fclose(f);
+          }
+          if (line[0]) {
+            std::string s = line;
+            while (!s.empty() && (s.back() == '\n' || s.back() == '\r')) s.pop_back();
+            if (pct >= 0) s += "  (" + std::to_string(pct) + "%)";
+            lv_label_set_text(tx, s.c_str());
+          }
+          if (pct >= 0) lv_bar_set_value(br, pct, LV_ANIM_ON);
+          lv_obj_set_style_bg_color(br, lv_color_hex(pct == -1 ? TC_DANGER : TC_ACCENT), LV_PART_INDICATOR);
+        }, 500, mb);
+        lv_obj_add_event_cb(mb, [](lv_event_t *e) {
+          lv_timer_del((lv_timer_t *)lv_event_get_user_data(e));
+        }, LV_EVENT_DELETE, t);
+        (void)txt;
       } else {
         spdlog::warn("Failed to update GuppyV. Did not find update script.");
       }

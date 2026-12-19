@@ -163,6 +163,8 @@ void ButtonContainer::set_text(const char *text) {
 void ButtonContainer::disable() {
   lv_obj_add_state(btn, LV_STATE_DISABLED);
   lv_obj_add_state(lv_obj_get_parent(btn), LV_STATE_DISABLED);
+  for (uint32_t i = 0; i < lv_obj_get_child_cnt(lv_obj_get_parent(btn)); i++)
+    lv_obj_add_state(lv_obj_get_child(lv_obj_get_parent(btn), i), LV_STATE_DISABLED);
   lv_obj_add_state(btn_cont, LV_STATE_DISABLED);
   lv_obj_add_state(label, LV_STATE_DISABLED);
 
@@ -171,6 +173,8 @@ void ButtonContainer::disable() {
 void ButtonContainer::enable() {
   lv_obj_clear_state(btn, LV_STATE_DISABLED);
   lv_obj_clear_state(lv_obj_get_parent(btn), LV_STATE_DISABLED);
+  for (uint32_t i = 0; i < lv_obj_get_child_cnt(lv_obj_get_parent(btn)); i++)
+    lv_obj_clear_state(lv_obj_get_child(lv_obj_get_parent(btn), i), LV_STATE_DISABLED);
   lv_obj_clear_state(btn_cont, LV_STATE_DISABLED);
   lv_obj_clear_state(label, LV_STATE_DISABLED);
 }
@@ -181,6 +185,11 @@ void ButtonContainer::hide() {
 
 void ButtonContainer::set_image(const void *img) {
   lv_imgbtn_set_src(btn, LV_IMGBTN_STATE_RELEASED, NULL, img, NULL);
+  lv_obj_t *bub = lv_obj_get_parent(btn);
+  for (uint32_t i = 0; bub && i < lv_obj_get_child_cnt(bub); i++) {
+    lv_obj_t *c = lv_obj_get_child(bub, i);
+    if (c != btn && lv_obj_check_type(c, &lv_img_class)) lv_img_set_src(c, img);
+  }
 }
 
 void ButtonContainer::handle_callback(lv_event_t *e) {
@@ -287,6 +296,24 @@ void ButtonContainer::make_wide(const char *desc, int bubble_size) {
     lv_obj_set_style_text_font(d, &lv_font_montserrat_12, 0);
     lv_obj_set_style_text_color(d, lv_color_hex(TC_TEXT2), 0);
   }
+}
+
+/* Smaller icon (zoom/256) in a smaller bubble; the label keeps its font. */
+void ButtonContainer::make_compact(int bubble, uint16_t zoom) {
+  lv_obj_t *b = lv_obj_get_child(btn_cont, 0);
+  lv_obj_set_size(b, bubble, bubble);
+  /* lv_imgbtn no soporta zoom: se oculta y se pinta un lv_img escalado encima. */
+  lv_obj_t *img = lv_img_create(b);
+  lv_img_set_src(img, lv_imgbtn_get_src_middle(btn, LV_IMGBTN_STATE_RELEASED));
+  lv_img_set_zoom(img, zoom);
+  lv_img_set_antialias(img, true);
+  lv_obj_set_style_img_recolor(img, lv_obj_get_style_img_recolor(btn, 0), 0);
+  lv_obj_set_style_img_recolor_opa(img, LV_OPA_COVER, 0);
+  lv_obj_set_style_img_recolor(img, lv_color_hex(TC_ICON_DISABLED), LV_STATE_DISABLED);
+  lv_obj_clear_flag(img, LV_OBJ_FLAG_CLICKABLE);
+  lv_obj_add_flag(img, LV_OBJ_FLAG_EVENT_BUBBLE);
+  lv_obj_center(img);
+  lv_obj_add_flag(btn, LV_OBJ_FLAG_HIDDEN);
 }
 
 void ButtonContainer::make_flat(int bubble) {

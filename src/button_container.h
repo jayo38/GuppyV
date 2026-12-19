@@ -22,6 +22,7 @@ class ButtonContainer {
   void make_wide(const char *desc, int bubble_size);
   /* sin tarjeta gris: solo el globo del icono (cuadrado redondeado si bubble>0) */
   void make_flat(int bubble = 0);
+  void make_compact(int bubble, uint16_t zoom);
   lv_obj_t *get_button();
   lv_obj_t *get_label();
   void disable();

@@ -45,6 +45,9 @@ class MmuPanel : public NotifyConsumer {
   void build_gates();
   void refresh_sensors();
   void editor_mark_color();
+  void load_spools();
+  void fill_spools(json &r);
+  void spool_picked();
   void refresh();
   bool locked();
 
@@ -69,7 +72,11 @@ class MmuPanel : public NotifyConsumer {
   std::string ed_color;
   lv_obj_t *ed = NULL;
   lv_obj_t *ed_mat = NULL;
-  lv_obj_t *ed_spool = NULL;
+  lv_obj_t *ed_spool_dd = NULL;   // Spoolman spool dropdown
+  std::vector<json> ed_spools;    // options 1..n of the dropdown
+  int ed_spool_orig = -1;         // spool id when the editor opened
+  int ed_gen = 0;                 // bumps on close: stale replies do nothing
+  bool ed_spools_ok = false;      // the spool list arrived
   lv_obj_t *ed_status = NULL;
   lv_obj_t *ed_kb = NULL;
   lv_obj_t *ed_swatches = NULL;

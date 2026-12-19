@@ -106,6 +106,9 @@ MmuPanel::MmuPanel(KWebSocketClient &websocket, std::mutex &lock, ExtruderPanel 
   lv_obj_add_flag(bypass_card, LV_OBJ_FLAG_CLICKABLE);
   lv_obj_set_user_data(bypass_card, (void*)(intptr_t)GATE_BYPASS);
   lv_obj_add_event_cb(bypass_card, &MmuPanel::_handle_gate, LV_EVENT_SHORT_CLICKED, this);
+  lv_obj_add_event_cb(bypass_card, [](lv_event_t *e) {
+    ((MmuPanel*)e->user_data)->open_editor(GATE_BYPASS);
+  }, LV_EVENT_LONG_PRESSED, this);
   lv_label_set_text(bypass_label, "Bypass");
   lv_obj_set_style_text_color(bypass_label, lv_color_hex(TC_TEXT2), 0);
   lv_obj_center(bypass_label);
@@ -115,23 +118,25 @@ MmuPanel::MmuPanel(KWebSocketClient &websocket, std::mutex &lock, ExtruderPanel 
   // action buttons 3x2
   lv_obj_set_style_pad_all(btn_grid, 0, 0);
   lv_obj_set_style_pad_column(btn_grid, 6, 0);
-  lv_obj_set_style_pad_row(btn_grid, 2, 0);
+  lv_obj_set_style_pad_row(btn_grid, 10, 0);
   lv_obj_set_style_bg_opa(btn_grid, LV_OPA_TRANSP, 0);
   lv_obj_set_style_border_width(btn_grid, 0, 0);
   lv_obj_clear_flag(btn_grid, LV_OBJ_FLAG_SCROLLABLE);
-  lv_obj_set_size(btn_grid, lv_pct(100), 162);
+  lv_obj_set_size(btn_grid, lv_pct(100), 154);
   static lv_coord_t cols[] = {LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
-  static lv_coord_t rows[] = {80, 80, LV_GRID_TEMPLATE_LAST};
+  static lv_coord_t rows[] = {72, 72, LV_GRID_TEMPLATE_LAST};
   lv_obj_set_grid_dsc_array(btn_grid, cols, rows);
 
   ButtonContainer *btns[] = {&load_btn, &unload_btn, &eject_btn, &home_btn, &recover_btn, &extrude_btn};
   uint32_t accents[] = {TC_OK, TC_WARN, TC_DANGER, TC_ACCENT, TC_TEAL, TC_PURPLE};
+  back_btn.make_compact(44, 145);
   for (int i = 0; i < 6; i++) {
+    btns[i]->make_compact(44, 145);
     btns[i]->set_accent(lv_color_hex(accents[i]));
     lv_obj_set_grid_cell(btns[i]->get_container(), LV_GRID_ALIGN_STRETCH, i % 3, 1,
                          LV_GRID_ALIGN_STRETCH, i / 3, 1);
   }
-  lv_obj_align(btn_grid, LV_ALIGN_TOP_MID, 0, 206);
+  lv_obj_align(btn_grid, LV_ALIGN_TOP_MID, 0, 212);
   lv_obj_align(back_btn.get_container(), LV_ALIGN_BOTTOM_RIGHT, 0, -4);
 
   // non-gate sensors (extruder, toolhead...) as chips, bottom-left
@@ -400,13 +405,18 @@ void MmuPanel::editor_mark_color() {
 }
 
 void MmuPanel::open_editor(int g) {
-  if (ed || g < 0) return;
+  if (ed || (g < 0 && g != GATE_BYPASS)) return;
+  bool bp = g == GATE_BYPASS;
   ed_gate = g;
   auto at = [&](const char *k) -> json {
     json a = mmu.value(k, json::array());
-    return (a.is_array() && g < (int)a.size()) ? a[g] : json();
+    return (g >= 0 && a.is_array() && g < (int)a.size()) ? a[g] : json();
   };
   json jc = at("gate_color"), jm = at("gate_material"), js = at("gate_status"), jid = at("gate_spool_id");
+  ed_spool_orig = (jid.is_number() && jid.get<int>() >= 0) ? jid.get<int>() : -1;
+  ed_spools.clear();
+  ed_spools_ok = false;
+  ed_mat = ed_status = ed_swatches = NULL;
   ed_color.clear();
   lv_color_t tmp;
   if (jc.is_string() && parse_color(jc.get<std::string>(), tmp)) {
@@ -427,7 +437,8 @@ void MmuPanel::open_editor(int g) {
   lv_obj_set_flex_flow(ed, LV_FLEX_FLOW_COLUMN);
 
   lv_obj_t *t = lv_label_create(ed);
-  lv_label_set_text_fmt(t, "Gate %d", g);
+  if (bp) lv_label_set_text(t, "Bypass");
+  else lv_label_set_text_fmt(t, "Gate %d", g);
   lv_obj_set_style_text_font(t, &lv_font_montserrat_20, 0);
   lv_obj_set_style_text_color(t, lv_color_hex(TC_TITLE), 0);
 
@@ -451,12 +462,30 @@ void MmuPanel::open_editor(int g) {
   auto ta_cb = [](lv_event_t *e) {
     MmuPanel *self = (MmuPanel*)e->user_data;
     lv_obj_t *ta = lv_event_get_target(e);
-    lv_keyboard_set_mode(self->ed_kb, ta == self->ed_spool ? LV_KEYBOARD_MODE_NUMBER : LV_KEYBOARD_MODE_TEXT_UPPER);
+    lv_keyboard_set_mode(self->ed_kb, LV_KEYBOARD_MODE_TEXT_UPPER);
     lv_keyboard_set_textarea(self->ed_kb, ta);
     lv_obj_clear_flag(self->ed_kb, LV_OBJ_FLAG_HIDDEN);
     lv_obj_move_foreground(self->ed_kb);
   };
 
+  // Spoolman: pick one of the spools (fills material/color, tracks usage)
+  ed_label(ed, "Spoolman spool");
+  ed_spool_dd = lv_dropdown_create(ed);
+  lv_obj_set_width(ed_spool_dd, lv_pct(100));
+  lv_dropdown_set_options(ed_spool_dd, "Loading...");
+  lv_obj_set_style_max_height(lv_dropdown_get_list(ed_spool_dd), 300, 0);
+  lv_obj_add_event_cb(ed_spool_dd, [](lv_event_t *e) {
+    ((MmuPanel*)e->user_data)->spool_picked();
+  }, LV_EVENT_VALUE_CHANGED, this);
+  load_spools();
+
+  if (bp) {
+    lv_obj_t *n = lv_label_create(ed);
+    lv_label_set_long_mode(n, LV_LABEL_LONG_WRAP);
+    lv_obj_set_width(n, lv_pct(100));
+    lv_label_set_text(n, "Filament fed by hand through the bypass. Choosing its spool lets Spoolman count what you print with it.");
+    lv_obj_set_style_text_color(n, lv_color_hex(TC_MUTED), 0);
+  } else {
   ed_label(ed, "Material (tap a type or write one)");
   ed_mat = lv_textarea_create(ed);
   lv_textarea_set_one_line(ed_mat, true);
@@ -512,18 +541,6 @@ void MmuPanel::open_editor(int g) {
   lv_obj_set_size(ed_status, lv_pct(100), 44);
   lv_obj_set_style_pad_all(ed_status, 3, 0);
   if (js.is_number()) lv_btnmatrix_set_btn_ctrl(ed_status, js.get<int>() == 0 ? 0 : 1, LV_BTNMATRIX_CTRL_CHECKED);
-
-  ed_spool = NULL;
-  std::string sm = jstr(mmu, "spoolman_support");
-  if (!sm.empty() && sm != "off") {
-    ed_label(ed, "Spoolman spool ID (overrides material/color)");
-    ed_spool = lv_textarea_create(ed);
-    lv_textarea_set_one_line(ed_spool, true);
-    lv_textarea_set_accepted_chars(ed_spool, "0123456789");
-    lv_textarea_set_max_length(ed_spool, 8);
-    lv_obj_set_width(ed_spool, lv_pct(100));
-    if (jid.is_number() && jid.get<int>() >= 0) lv_textarea_set_text(ed_spool, std::to_string(jid.get<int>()).c_str());
-    lv_obj_add_event_cb(ed_spool, ta_cb, LV_EVENT_CLICKED, this);
   }
 
   lv_obj_t *row = lv_obj_create(ed);
@@ -550,28 +567,127 @@ void MmuPanel::open_editor(int g) {
 
 void MmuPanel::close_editor() {
   if (ed) lv_obj_del_async(ed);
-  ed = ed_mat = ed_spool = ed_status = ed_kb = ed_swatches = NULL;
+  ed = ed_mat = ed_spool_dd = ed_status = ed_kb = ed_swatches = NULL;
+  ed_spools.clear();
+  ed_spools_ok = false;
+  ed_gen++;
   ed_gate = -1;
+}
+
+static std::string ascii_only(const std::string &s) {
+  std::string o;
+  for (unsigned char ch : s) if (ch >= 32 && ch < 127) o += ch;
+  return o;
+}
+
+void MmuPanel::fill_spools(json &r) {
+  if (!ed_spool_dd) return;
+  ed_spools.clear();
+  if (r.is_object() && r.contains("response")) r = r["response"];  // moonraker v2 proxy reply
+  if (!r.is_array()) {
+    lv_dropdown_set_options(ed_spool_dd, "Spoolman not available");
+    lv_obj_add_state(ed_spool_dd, LV_STATE_DISABLED);
+    return;
+  }
+  std::string opts = "None";
+  int sel = 0;
+  for (auto &s : r) {
+    if (!s.is_object() || !s.contains("id") || !s["id"].is_number()) continue;
+    if (s.value("archived", false) == true) continue;
+    int id = s["id"].get<int>();
+    json f = s.value("filament", json::object());
+    std::string txt = fmt::format("#{}", id);
+    if (f.contains("material") && f["material"].is_string()) txt += " " + f["material"].get<std::string>();
+    if (f.contains("name") && f["name"].is_string()) txt += " - " + f["name"].get<std::string>();
+    if (s.contains("remaining_weight") && s["remaining_weight"].is_number())
+      txt += fmt::format(" - {}g", (int)s["remaining_weight"].get<double>());
+    ed_spools.push_back(s);
+    opts += "\n" + ascii_only(txt);
+    if (id == ed_spool_orig) sel = ed_spools.size();
+  }
+  lv_dropdown_set_options(ed_spool_dd, opts.c_str());
+  lv_dropdown_set_selected(ed_spool_dd, sel);
+  ed_spools_ok = true;
+}
+
+void MmuPanel::load_spools() {
+  int gen = ed_gen;
+#ifdef SIMULATOR
+  json mock = json::parse(R"([
+    {"id":3,"remaining_weight":742.5,"filament":{"name":"Basic Red","material":"PLA","color_hex":"e53935"}},
+    {"id":7,"remaining_weight":120,"filament":{"name":"Matte Black","material":"PETG","color_hex":"212121"}},
+    {"id":9,"remaining_weight":980,"filament":{"name":"Ocean","material":"PLA","color_hex":"1e88e5"}}])");
+  fill_spools(mock);
+  return;
+#endif
+  auto ask_list = [this, gen]() {
+    ws.send_jsonrpc("server.spoolman.proxy",
+                    json{{"request_method", "GET"}, {"path", "/v1/spool"}},
+                    [this, gen](json &d) {
+      std::lock_guard<std::mutex> lock(this->lv_lock);
+      if (gen != ed_gen || !ed_spool_dd) return;
+      json r = d.contains("result") ? d["result"] : json();
+      fill_spools(r);
+    });
+  };
+  if (ed_gate != GATE_BYPASS) { ask_list(); return; }
+  // the bypass has no gate map: the active spool lives in moonraker
+  ws.send_jsonrpc("server.spoolman.get_spool_id", [this, gen, ask_list](json &d) {
+    {
+      std::lock_guard<std::mutex> lock(this->lv_lock);
+      if (gen != ed_gen || !ed_spool_dd) return;
+      auto p = json::json_pointer("/result/spool_id");
+      ed_spool_orig = (d.contains(p) && d[p].is_number()) ? d[p].get<int>() : -1;
+    }
+    ask_list();
+  });
+}
+
+void MmuPanel::spool_picked() {
+  if (!ed_spool_dd || !ed_mat || !ed_spools_ok) return;
+  int i = lv_dropdown_get_selected(ed_spool_dd);
+  if (i <= 0 || i > (int)ed_spools.size()) return;
+  json f = ed_spools[i - 1].value("filament", json::object());
+  if (f.contains("material") && f["material"].is_string())
+    lv_textarea_set_text(ed_mat, f["material"].get<std::string>().c_str());
+  if (f.contains("color_hex") && f["color_hex"].is_string()) {
+    std::string c = f["color_hex"].get<std::string>();
+    if (!c.empty() && c[0] == '#') c = c.substr(1);
+    if (c.size() >= 6) {
+      c = c.substr(0, 6);
+      for (auto &ch : c) ch = toupper((unsigned char)ch);
+      ed_color = c;
+      editor_mark_color();
+    }
+  }
 }
 
 void MmuPanel::save_editor() {
   if (!ed) return;
-  std::string cmd = fmt::format("MMU_GATE_MAP GATE={}", ed_gate);
-  std::string spool = ed_spool ? lv_textarea_get_text(ed_spool) : "";
-  if (!spool.empty()) {
-    cmd += " SPOOLID=" + spool;
-  } else {
-    std::string m = lv_textarea_get_text(ed_mat);
-    std::string clean;
-    for (char ch : m) if (isalnum((unsigned char)ch) || ch == '-' || ch == '+' || ch == '_') clean += toupper((unsigned char)ch);
-    else if (ch == ' ') clean += '_';
-    if (!clean.empty()) cmd += " MATERIAL=" + clean;
-    if (!ed_color.empty()) cmd += " COLOR=" + ed_color;
+  int id = -1;
+  if (ed_spools_ok) {
+    int i = lv_dropdown_get_selected(ed_spool_dd);
+    if (i > 0 && i <= (int)ed_spools.size()) id = ed_spools[i - 1]["id"].get<int>();
   }
-  uint16_t sel = lv_btnmatrix_get_selected_btn(ed_status);
+  if (ed_gate == GATE_BYPASS) {
+    if (ed_spools_ok && id != ed_spool_orig) {
+      ws.send_jsonrpc("server.spoolman.post_spool_id", json{{"spool_id", id >= 0 ? json(id) : json(nullptr)}});
+      KUtils::notify_toast(id >= 0 ? fmt::format("Bypass spool #{}", id) : std::string("Bypass spool cleared"));
+    }
+    close_editor();
+    return;
+  }
+  std::string cmd = fmt::format("MMU_GATE_MAP GATE={}", ed_gate);
+  std::string m = lv_textarea_get_text(ed_mat);
+  std::string clean;
+  for (char ch : m) if (isalnum((unsigned char)ch) || ch == '-' || ch == '+' || ch == '_') clean += toupper((unsigned char)ch);
+  else if (ch == ' ') clean += '_';
+  if (!clean.empty()) cmd += " MATERIAL=" + clean;
+  if (!ed_color.empty()) cmd += " COLOR=" + ed_color;
+  if (id >= 0) cmd += fmt::format(" SPOOLID={}", id);
+  else if (ed_spools_ok && ed_spool_orig >= 0) cmd += " SPOOLID=-1";
   if (lv_btnmatrix_has_btn_ctrl(ed_status, 0, LV_BTNMATRIX_CTRL_CHECKED)) cmd += " AVAILABLE=0";
   else if (lv_btnmatrix_has_btn_ctrl(ed_status, 1, LV_BTNMATRIX_CTRL_CHECKED)) cmd += " AVAILABLE=1";
-  (void)sel;
   spdlog::info("mmu editor: {}", cmd);
   ws.gcode_script(cmd);
   KUtils::notify_toast(fmt::format("Gate {} updated", ed_gate));
@@ -607,7 +723,8 @@ bool MmuPanel::locked() {
 }
 
 void MmuPanel::handle_gate(lv_event_t *e) {
-  if (lv_event_get_code(e) != LV_EVENT_CLICKED) return;
+  lv_event_code_t code = lv_event_get_code(e);
+  if (code != LV_EVENT_CLICKED && code != LV_EVENT_SHORT_CLICKED) return;
   if (locked()) return;
   lv_obj_t *obj = lv_event_get_current_target(e);
   int g = (int)(intptr_t)lv_obj_get_user_data(obj);
@@ -665,6 +782,7 @@ void MmuPanel::sim_setup_mock_data() {
     {"spoolman_support", "readonly"}, {"gate_spool_id", {-1, 12, -1, -1}},
   };
   init(m);
-  if (getenv("GUPPY_SIM_MMU_EDIT")) open_editor(1);
+  const char *ed_env = getenv("GUPPY_SIM_MMU_EDIT");
+  if (ed_env) open_editor(ed_env[0] == 'b' ? GATE_BYPASS : 1);
 }
 #endif
