@@ -96,7 +96,10 @@ MmuPanel::MmuPanel(KWebSocketClient &websocket, std::mutex &lock, ExtruderPanel 
 
   lv_obj_set_style_text_font(status2, &lv_font_montserrat_12, 0);
   lv_obj_set_style_text_color(status2, lv_color_hex(TC_MUTED), 0);
-  lv_obj_align(status2, LV_ALIGN_TOP_LEFT, 4, 50);
+  lv_obj_set_width(status2, 150);
+  lv_label_set_long_mode(status2, LV_LABEL_LONG_DOT);
+  lv_obj_set_style_text_align(status2, LV_TEXT_ALIGN_RIGHT, 0);
+  lv_obj_align(status2, LV_ALIGN_TOP_RIGHT, -46, 10);
   lv_label_set_text(status2, "");
 
   // gate cards row
@@ -165,6 +168,8 @@ MmuPanel::MmuPanel(KWebSocketClient &websocket, std::mutex &lock, ExtruderPanel 
   lv_obj_set_size(sensors_cont, 166, LV_SIZE_CONTENT);
   lv_obj_set_flex_flow(sensors_cont, LV_FLEX_FLOW_ROW_WRAP);
   lv_obj_align(sensors_cont, LV_ALIGN_BOTTOM_LEFT, 0, -24);
+
+  build_strip_and_pause();
 
   ws.register_notify_update(this);
   lv_obj_move_background(cont);  // start hidden: boot must land on Home, not MMU
@@ -267,6 +272,124 @@ void mmu_ask(const std::string &msg, const char **btns, std::function<void(uint1
   KUtils::style_lock_mbox(mbox, 95);
 }
 
+static const char *STRIP_NAMES[5] = {"Spool", "Gate", "Bowden", "Extruder", "Nozzle"};
+
+// filament_pos de Happy Hare -> etapa de la franja (-1 = desconocida)
+static int strip_stage(int p) {
+  if (p < 0) return -1;
+  if (p == 0) return 0;
+  if (p == 1) return 1;
+  if (p <= 4) return 2;
+  if (p <= 9) return 3;
+  return 4;
+}
+
+void MmuPanel::build_strip_and_pause() {
+  strip = lv_obj_create(cont);
+  lv_obj_set_style_pad_all(strip, 0, 0);
+  lv_obj_set_style_bg_opa(strip, LV_OPA_TRANSP, 0);
+  lv_obj_set_style_border_width(strip, 0, 0);
+  lv_obj_clear_flag(strip, LV_OBJ_FLAG_SCROLLABLE);
+  lv_obj_set_size(strip, lv_pct(100), 20);
+  lv_obj_set_flex_flow(strip, LV_FLEX_FLOW_ROW);
+  lv_obj_set_flex_align(strip, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+  lv_obj_align(strip, LV_ALIGN_TOP_MID, 0, 46);
+  for (int i = 0; i < 5; i++) {
+    lv_obj_t *c = lv_label_create(strip);
+    lv_label_set_text(c, STRIP_NAMES[i]);
+    lv_obj_set_style_text_font(c, &lv_font_montserrat_10, 0);
+    lv_obj_set_style_radius(c, 10, 0);
+    lv_obj_set_style_pad_hor(c, 4, 0);
+    lv_obj_set_style_pad_ver(c, 3, 0);
+    lv_obj_set_style_bg_opa(c, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_width(c, 1, 0);
+    strip_chip[i] = c;
+  }
+
+  edit_hint = lv_label_create(cont);
+  lv_label_set_text(edit_hint, "Hold a gate to edit");
+  lv_obj_set_style_text_font(edit_hint, &lv_font_montserrat_10, 0);
+  lv_obj_set_style_text_color(edit_hint, lv_color_hex(TC_MUTED), 0);
+  lv_obj_align(edit_hint, LV_ALIGN_TOP_LEFT, 4, 362);
+
+  // red card under the buttons, left of Back / above the sensor chips
+  pause_card = lv_obj_create(cont);
+  lv_obj_set_size(pause_card, 172, 52);
+  lv_obj_set_style_radius(pause_card, 10, 0);
+  lv_obj_set_style_pad_all(pause_card, 4, 0);
+  lv_obj_set_style_bg_color(pause_card, lv_color_hex(TC_DANGER_DARK), 0);
+  lv_obj_set_style_bg_opa(pause_card, LV_OPA_COVER, 0);
+  lv_obj_set_style_border_width(pause_card, 2, 0);
+  lv_obj_set_style_border_color(pause_card, lv_color_hex(TC_DANGER), 0);
+  lv_obj_clear_flag(pause_card, LV_OBJ_FLAG_SCROLLABLE);
+  lv_obj_align(pause_card, LV_ALIGN_TOP_LEFT, 0, 362);
+
+  pause_reason = lv_label_create(pause_card);
+  lv_obj_set_width(pause_reason, 160);
+  lv_label_set_long_mode(pause_reason, LV_LABEL_LONG_SCROLL_CIRCULAR);
+  lv_obj_set_style_text_font(pause_reason, &lv_font_montserrat_12, 0);
+  lv_obj_set_style_text_color(pause_reason, lv_color_hex(TC_WHITE), 0);
+  lv_obj_align(pause_reason, LV_ALIGN_TOP_LEFT, 0, 0);
+
+  pause_hint = lv_label_create(pause_card);
+  lv_obj_set_width(pause_hint, 160);
+  lv_label_set_long_mode(pause_hint, LV_LABEL_LONG_SCROLL_CIRCULAR);
+  lv_obj_set_style_text_font(pause_hint, &lv_font_montserrat_10, 0);
+  lv_obj_set_style_text_color(pause_hint, lv_color_hex(TC_TEXT2), 0);
+  lv_obj_align(pause_hint, LV_ALIGN_TOP_LEFT, 0, 14);
+
+  const char *names[2] = {"Unlock", "Recover"};
+  for (int i = 0; i < 2; i++) {
+    lv_obj_t *b = lv_btn_create(pause_card);
+    lv_obj_set_size(b, 78, 18);
+    lv_obj_set_style_radius(b, 8, 0);
+    lv_obj_set_style_bg_color(b, lv_color_hex(i == 0 ? TC_WARN : TC_TEAL), 0);
+    lv_obj_align(b, i == 0 ? LV_ALIGN_BOTTOM_LEFT : LV_ALIGN_BOTTOM_RIGHT, 0, 0);
+    lv_obj_t *l = lv_label_create(b);
+    lv_label_set_text(l, names[i]);
+    lv_obj_set_style_text_font(l, &lv_font_montserrat_12, 0);
+    lv_obj_center(l);
+    lv_obj_set_user_data(b, (void *)(intptr_t)i);
+    lv_obj_add_event_cb(b, [](lv_event_t *e) {
+      MmuPanel *self = (MmuPanel *)e->user_data;
+      if (self->locked()) return;
+      int k = (int)(intptr_t)lv_obj_get_user_data(lv_event_get_current_target(e));
+      self->ws.gcode_script(k == 0 ? "MMU_UNLOCK" : "MMU_RECOVER");
+      KUtils::notify_toast(k == 0 ? "Unlock sent" : "Recover sent - see the status line");
+    }, LV_EVENT_CLICKED, this);
+  }
+  lv_obj_add_flag(pause_card, LV_OBJ_FLAG_HIDDEN);
+}
+
+void MmuPanel::refresh_strip(int fpos) {
+  int st = strip_stage(fpos);
+  for (int i = 0; i < 5; i++) {
+    lv_obj_t *c = strip_chip[i];
+    uint32_t bg, bd, tx;
+    if (st < 0 || i > st) { bg = TC_CARD; bd = TC_CARD; tx = TC_MUTED; }
+    else if (i == st)     { bg = TC_OK;   bd = TC_OK;   tx = TC_WHITE; }
+    else                  { bg = TC_CARD; bd = TC_OK;   tx = TC_OK; }
+    lv_obj_set_style_bg_color(c, lv_color_hex(bg), 0);
+    lv_obj_set_style_border_color(c, lv_color_hex(bd), 0);
+    lv_obj_set_style_text_color(c, lv_color_hex(tx), 0);
+  }
+}
+
+void MmuPanel::refresh_pause(bool enabled) {
+  std::string reason = jstr(mmu, "reason_for_pause");
+  std::string hint = jstr(mmu, "pause_hint");
+  bool paused = enabled && (jbool(mmu, "is_paused", false) || !reason.empty());
+  if (paused) {
+    lv_label_set_text(pause_reason, reason.empty() ? "MMU paused" : reason.c_str());
+    lv_label_set_text(pause_hint, hint.empty() ? "Fix the problem, then Unlock" : hint.c_str());
+    lv_obj_clear_flag(pause_card, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_add_flag(edit_hint, LV_OBJ_FLAG_HIDDEN);
+  } else {
+    lv_obj_add_flag(pause_card, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_clear_flag(edit_hint, LV_OBJ_FLAG_HIDDEN);
+  }
+}
+
 static const char *filament_pos_text(int p) {
   switch (p) {
   case -1: return "Unknown";
@@ -293,9 +416,9 @@ void MmuPanel::refresh() {
 
   std::string g = gate == GATE_BYPASS ? "Bypass" : (gate < 0 ? "-" : std::to_string(gate));
   std::string t = tool == GATE_BYPASS ? "Bypass" : (tool < 0 ? "-" : "T" + std::to_string(tool));
-  std::string fil = filament;
-  if (fpos != -100 && filament_pos_text(fpos)[0]) fil = filament_pos_text(fpos);
-  lv_label_set_text_fmt(status1, "Gate %s  |  %s  |  %s", g.c_str(), t.c_str(), fil.c_str());
+  lv_label_set_text_fmt(status1, "Gate %s  |  %s", g.c_str(), t.c_str());
+  refresh_strip(fpos == -100 ? -1 : fpos);
+  refresh_pause(enabled);
 
   std::string s2;
   if (!enabled) {
@@ -304,7 +427,6 @@ void MmuPanel::refresh() {
     s2 = action.empty() ? "Idle" : action;
     if (!jbool(mmu, "is_homed", true)) s2 += "  -  not homed";
     if (jbool(mmu, "is_paused", false)) s2 += "  -  PAUSED";
-    s2 += "   (hold a gate to edit)";
   }
   lv_label_set_text(status2, s2.c_str());
   lv_obj_set_style_text_color(status2, lv_color_hex(
@@ -866,6 +988,13 @@ void MmuPanel::sim_setup_mock_data() {
     {"sensors", {{"mmu_entry_0", true}, {"mmu_entry_1", true}, {"mmu_entry_2", false}, {"mmu_entry_3", false}, {"extruder", true}, {"toolhead", nullptr}}},
     {"endless_spool_enabled", 1}, {"spoolman_support", "readonly"}, {"gate_spool_id", {-1, 12, -1, -1}},
   };
+  if (getenv("GUPPY_SIM_MMU_PAUSE")) {
+    m["is_paused"] = true;
+    m["action"] = "Idle";
+    m["filament_pos"] = atoi(getenv("GUPPY_SIM_MMU_PAUSE")) ? 3 : 10;
+    m["reason_for_pause"] = "Filament not detected at extruder sensor";
+    m["pause_hint"] = "Check the bowden path, then press Unlock and Recover";
+  }
   init(m);
   const char *ed_env = getenv("GUPPY_SIM_MMU_EDIT");
   if (ed_env) open_editor(ed_env[0] == 'b' ? GATE_BYPASS : 1);

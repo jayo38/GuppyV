@@ -74,6 +74,18 @@ class MmuPanel : public NotifyConsumer {
   lv_obj_t *sensors_cont;
   std::string sensors_keys;
 
+  // filament position strip (spool > gate > bowden > extruder > nozzle)
+  lv_obj_t *strip;
+  lv_obj_t *strip_chip[5];
+  lv_obj_t *edit_hint;
+  // pause / error card
+  lv_obj_t *pause_card;
+  lv_obj_t *pause_reason;
+  lv_obj_t *pause_hint;
+  void build_strip_and_pause();
+  void refresh_strip(int fpos);
+  void refresh_pause(bool enabled);
+
   // long-press gate editor (material / color / status / spoolman id)
   int ed_gate = -1;
   std::string ed_color;
