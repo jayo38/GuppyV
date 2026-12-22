@@ -195,6 +195,12 @@ PrintPanel::PrintPanel(KWebSocketClient &websocket, std::mutex &lock, PrintStatu
     lv_obj_set_style_bg_color(print_btn.get_container(), lv_color_hex(TC_BTN_PRIMARY), 0);
     lv_obj_set_style_border_color(print_btn.get_container(), lv_color_hex(TC_BTN_PRIMARY), 0);
     lv_obj_set_style_text_color(print_btn.get_label(), lv_color_white(), 0);
+    if (ui::landscape()) {   // lista a la izquierda, ficha y botones a la derecha
+      lv_obj_set_flex_flow(files_cont, LV_FLEX_FLOW_ROW);
+      lv_obj_set_size(left_cont, 10, LV_PCT(100));
+      lv_obj_set_size(file_view, LV_PCT(46), LV_PCT(100));
+      if (ui::width() < 560) lv_obj_set_style_text_font(file_table, &lv_font_montserrat_14, LV_PART_ITEMS);
+    }
   }
   lv_obj_move_foreground(back_btn.get_container());
   lv_obj_move_foreground(print_btn.get_container());

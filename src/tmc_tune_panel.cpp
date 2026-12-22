@@ -86,7 +86,7 @@ AutoTmcContainer::AutoTmcContainer(const std::list<std::string> &motors,
 
   int32_t h = lv_obj_get_height(sensorless_threshold);
   lv_obj_t * btn = lv_btn_create(spinbox_cont);
-  lv_obj_set_size(btn, h, h);
+  (lv_obj_set_size)(btn, h, h);
   lv_obj_align_to(btn, sensorless_threshold, LV_ALIGN_OUT_RIGHT_MID, 5, 0);
   lv_obj_set_style_bg_img_src(btn, LV_SYMBOL_PLUS, 0);
   lv_obj_add_event_cb(btn, [](lv_event_t *e) {
@@ -97,7 +97,7 @@ AutoTmcContainer::AutoTmcContainer(const std::list<std::string> &motors,
   }, LV_EVENT_ALL, sensorless_threshold);
 
   btn = lv_btn_create(spinbox_cont);
-  lv_obj_set_size(btn, h, h);
+  (lv_obj_set_size)(btn, h, h);
   lv_obj_align_to(btn, sensorless_threshold, LV_ALIGN_OUT_LEFT_MID, -5, 0);
   lv_obj_set_style_bg_img_src(btn, LV_SYMBOL_MINUS, 0);
   lv_obj_add_event_cb(btn, [](lv_event_t *e) {

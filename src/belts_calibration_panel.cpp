@@ -130,8 +130,8 @@ void BeltsCalibrationPanel::handle_callback(lv_event_t *event) {
       ws.gcode_script("G28");
     }
 
-    auto screen_width = (double)lv_disp_get_physical_hor_res(NULL) / 100.0;
-    auto screen_height = (double)lv_disp_get_physical_ver_res(NULL) / 100.0;
+    auto screen_width = (double)lv_disp_get_hor_res(NULL) / 100.0;
+    auto screen_height = (double)lv_disp_get_ver_res(NULL) / 100.0;
     ws.gcode_script(fmt::format("GUPPY_BELTS_SHAPER_CALIBRATION PNG_OUT_PATH={} PNG_WIDTH={} PNG_HEIGHT={}",
       png_path, screen_width, screen_height));
 

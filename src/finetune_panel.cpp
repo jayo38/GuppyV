@@ -116,6 +116,18 @@ FineTunePanel::FineTunePanel(KWebSocketClient &websocket_client, std::mutex &l)
     }
     lv_obj_set_grid_cell(back_btn.get_container(), LV_GRID_ALIGN_STRETCH, 0, 3, LV_GRID_ALIGN_STRETCH, 5, 1);
     back_btn.make_wide(NULL, 0);
+    if (ui::landscape()) {
+      /* Horizontal: + y - a la izquierda; pasos y Back a la derecha */
+      static lv_coord_t l_row[] = {58, LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
+      static lv_coord_t l_col[] = {LV_GRID_FR(5), LV_GRID_FR(5), LV_GRID_FR(5), LV_GRID_FR(11), LV_GRID_TEMPLATE_LAST};
+      lv_obj_set_grid_dsc_array(panel_cont, l_col, l_row);
+      lv_obj_set_style_pad_all(panel_cont, 8, 0);
+      lv_obj_set_style_pad_gap(panel_cont, 8, 0);
+      lv_obj_set_grid_cell(zoffset_selector.get_container(), LV_GRID_ALIGN_STRETCH, 3, 1, LV_GRID_ALIGN_START, 0, 1);
+      lv_obj_set_grid_cell(multipler_selector.get_container(), LV_GRID_ALIGN_STRETCH, 3, 1, LV_GRID_ALIGN_START, 1, 1);
+      lv_obj_set_grid_cell(back_btn.get_container(), LV_GRID_ALIGN_STRETCH, 3, 1, LV_GRID_ALIGN_END, 2, 1);
+      lv_obj_set_height(back_btn.get_container(), 44);
+    }
     ws.register_notify_update(this);
     return;
   }

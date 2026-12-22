@@ -182,9 +182,8 @@ void MiniPrintStatus::update_progress(int p) {
 }
 
 void MiniPrintStatus::update_img(const std::string &img_path, size_t twidth) {
-  auto screen_width = lv_disp_get_physical_hor_res(NULL);
   // ~11% of screen width - compact preview alongside the time/percent
-  uint32_t normalized_thumb_scale = ((0.11 * (double)screen_width) / (double)twidth) * 256;
+  uint32_t normalized_thumb_scale = ((0.11 * (double)lv_disp_get_hor_res(NULL)) / (double)twidth) * 256;
   lv_img_set_zoom(thumb, normalized_thumb_scale);
   lv_obj_clear_flag(thumb, LV_OBJ_FLAG_HIDDEN);  // a real preview arrived - show it
   lv_img_set_src(thumb, img_path.c_str());

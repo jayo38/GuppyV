@@ -463,8 +463,8 @@ void InputShaperPanel::handle_macro_response(json &j) {
     } else if ("// Resonances data written to " Y_DATA " file" == resp) {
       KUtils::notify_toast(graph_requested ? "Analysing Y + rendering graph (slower)..." : "Analysing Y...", 3000);
       auto config_root = KUtils::get_root_path("config");
-      auto screen_width = (double)lv_disp_get_physical_hor_res(NULL) / 100.0;
-      auto screen_height = (double)lv_disp_get_physical_ver_res(NULL) / 100.0;
+      auto screen_width = (double)lv_disp_get_hor_res(NULL) / 100.0;
+      auto screen_height = (double)lv_disp_get_ver_res(NULL) / 100.0;
       auto png_path = fmt::format("{}/{}", config_root.length() > 0 ? config_root : "/tmp", Y_PNG);
       std::string arg = graph_requested
         ? fmt::format("{} -o {} -w {} -l {}", Y_DATA, png_path, screen_width, screen_height)
@@ -475,8 +475,8 @@ void InputShaperPanel::handle_macro_response(json &j) {
     } else if ("// Resonances data written to " X_DATA " file" == resp) {
       KUtils::notify_toast(graph_requested ? "Analysing X + rendering graph (slower)..." : "Analysing X...", 3000);
       auto config_root = KUtils::get_root_path("config");
-      auto screen_width = (double)lv_disp_get_physical_hor_res(NULL) / 100.0;
-      auto screen_height = (double)lv_disp_get_physical_ver_res(NULL) / 100.0;
+      auto screen_width = (double)lv_disp_get_hor_res(NULL) / 100.0;
+      auto screen_height = (double)lv_disp_get_ver_res(NULL) / 100.0;
       auto png_path = fmt::format("{}/{}", config_root.length() > 0 ? config_root : "/tmp", X_PNG);
       std::string arg = graph_requested
         ? fmt::format("{} -o {} -w {} -l {}", X_DATA, png_path, screen_width, screen_height)

@@ -23,8 +23,8 @@ static inline void left_scrollbar_update(LeftScrollbar *sb) {
   bool hide = hidden || fits;
   if (!hidden) {
     /* el carril solo reserva sitio cuando hay algo que desplazar */
-    lv_coord_t pad = fits ? sb->pad0 : LSB_W + 8;
-    if (lv_obj_get_style_pad_left(l, 0) != pad) lv_obj_set_style_pad_left(l, pad, 0);
+    lv_coord_t pad = fits ? sb->pad0 : ui::px(LSB_W + 8);
+    if (lv_obj_get_style_pad_left(l, 0) != pad) (lv_obj_set_style_pad_left)(l, pad, 0);
   }
   if (hide) {
     lv_obj_add_flag(sb->track, LV_OBJ_FLAG_HIDDEN);
@@ -33,16 +33,18 @@ static inline void left_scrollbar_update(LeftScrollbar *sb) {
   }
   lv_obj_clear_flag(sb->track, LV_OBJ_FLAG_HIDDEN);
   lv_obj_clear_flag(sb->thumb, LV_OBJ_FLAG_HIDDEN);
-  lv_coord_t x = lv_obj_get_x(l) + 2;
-  lv_coord_t y0 = lv_obj_get_y(l) + 4;
-  lv_coord_t th_total = h - 8;
+  lv_coord_t x = lv_obj_get_x(l) + ui::px(2);
+  lv_coord_t y0 = lv_obj_get_y(l) + ui::px(4);
+  lv_coord_t th_total = h - ui::px(8);
   lv_coord_t th = (lv_coord_t)((int64_t)th_total * h / total);
-  if (th < 30) th = 30;
+  if (th < ui::px(30)) th = ui::px(30);
   lv_coord_t y = (lv_coord_t)((int64_t)(th_total - th) * top / (total - h));
-  lv_obj_set_pos(sb->track, x, y0);
-  lv_obj_set_size(sb->track, LSB_W, th_total);
-  lv_obj_set_pos(sb->thumb, x, y0 + y);
-  lv_obj_set_size(sb->thumb, LSB_W, th);
+  // medidas ya reales: entre parentesis para no escalarlas otra vez
+  const lv_coord_t w = ui::px(LSB_W);
+  (lv_obj_set_pos)(sb->track, x, y0);
+  (lv_obj_set_size)(sb->track, w, th_total);
+  (lv_obj_set_pos)(sb->thumb, x, y0 + y);
+  (lv_obj_set_size)(sb->thumb, w, th);
 }
 
 static inline lv_obj_t *left_scrollbar_part(lv_obj_t *parent, lv_color_t c) {

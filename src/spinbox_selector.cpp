@@ -41,7 +41,7 @@ SpinBoxSelector::SpinBoxSelector(lv_obj_t *parent,
 
   int32_t h = lv_obj_get_height(sb);
   lv_obj_t * btn = lv_btn_create(sb_cont);
-  lv_obj_set_size(btn, h, h);
+  (lv_obj_set_size)(btn, h, h);
   lv_obj_align(btn, LV_ALIGN_RIGHT_MID, 0, 0);
   
   lv_obj_set_style_bg_img_src(btn, LV_SYMBOL_PLUS, 0);
@@ -62,7 +62,7 @@ SpinBoxSelector::SpinBoxSelector(lv_obj_t *parent,
   }, LV_EVENT_ALL, this);
 
   btn = lv_btn_create(sb_cont);
-  lv_obj_set_size(btn, h, h);
+  (lv_obj_set_size)(btn, h, h);
   lv_obj_align(btn, LV_ALIGN_LEFT_MID, 0, 0);
 
   lv_obj_set_style_bg_img_src(btn, LV_SYMBOL_MINUS, 0);

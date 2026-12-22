@@ -239,7 +239,7 @@ PrintStatusPanel::PrintStatusPanel(KWebSocketClient &websocket_client,
       lv_obj_set_style_text_font(c, &lv_font_montserrat_14, 0);
       lv_obj_t *im = lv_obj_get_child(c, 0);
       const lv_img_dsc_t *dsc = (const lv_img_dsc_t *)lv_img_get_src(im);
-      uint16_t z = (dsc && dsc->header.w > 0) ? (uint16_t)(16 * 256 / dsc->header.w) : 136;
+      uint16_t z = (dsc && dsc->header.w > 0) ? (uint16_t)(ui::px(16) * 256 / dsc->header.w) : 136;
       lv_img_set_size_mode(im, LV_IMG_SIZE_MODE_REAL);
       lv_img_set_zoom(im, z);
       lv_obj_align(im, LV_ALIGN_LEFT_MID, 0, 0);
@@ -291,6 +291,24 @@ PrintStatusPanel::PrintStatusPanel(KWebSocketClient &websocket_client,
       lv_obj_set_flex_grow(b->get_container(), 1);
       lv_obj_set_style_text_font(b->get_label(), &lv_font_montserrat_12, 0);
     }
+  }
+
+  if (ui::landscape()) {
+    /* Horizontal: progreso a la izquierda; datos y botones a la derecha */
+    static lv_coord_t l_col[] = {LV_GRID_FR(4), LV_GRID_FR(5), LV_GRID_TEMPLATE_LAST};
+    static lv_coord_t l_row[] = {LV_GRID_FR(1), 2 * 44 + 6, LV_GRID_TEMPLATE_LAST};
+    lv_obj_set_grid_dsc_array(status_cont, l_col, l_row);
+    lv_obj_set_style_pad_all(status_cont, 8, 0);
+    lv_obj_set_style_pad_gap(status_cont, 8, 0);
+    lv_obj_set_grid_cell(thumbnail_cont, LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, 0, 2);
+    lv_obj_set_grid_cell(detail_cont, LV_GRID_ALIGN_STRETCH, 1, 1, LV_GRID_ALIGN_STRETCH, 0, 1);
+    lv_obj_set_grid_cell(buttons_cont, LV_GRID_ALIGN_STRETCH, 1, 1, LV_GRID_ALIGN_STRETCH, 1, 1);
+    lv_obj_set_flex_align(thumbnail_cont, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_row(thumbnail_cont, 12, 0);
+    lv_obj_set_size(progress_arc, 170, 170);
+    lv_obj_set_style_arc_width(progress_arc, 14, LV_PART_MAIN);
+    lv_obj_set_style_arc_width(progress_arc, 14, LV_PART_INDICATOR);
+    lv_obj_set_style_text_font(progress_label, &lv_font_montserrat_32, 0);
   }
 
   // ---- completion overlay (own full-screen layer, shown by show_completion) ----

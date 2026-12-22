@@ -33,6 +33,66 @@ lv_coord_t px(lv_coord_t v) {
   return (lv_coord_t)lround(v * S);
 }
 
+/* Letras que solo existen en un tamano (consola, iconos): se amplian al dibujarlas
+ * y cada caracter se guarda. La letra original va en user_data. */
+static bool scaled_dsc(const lv_font_t *f, lv_font_glyph_dsc_t *d, uint32_t c, uint32_t next) {
+  const lv_font_t *b = (const lv_font_t *)f->user_data;
+  if (!b->get_glyph_dsc(b, d, c, next)) return false;
+  d->adv_w = lround(d->adv_w * S);
+  d->box_w = lround(d->box_w * S);
+  d->box_h = lround(d->box_h * S);
+  d->ofs_x = lround(d->ofs_x * S);
+  d->ofs_y = lround(d->ofs_y * S);
+  if (d->box_w && d->box_h) d->bpp = 8;
+  return true;
+}
+
+static const uint8_t *scaled_bitmap(const lv_font_t *f, uint32_t c) {
+  static std::map<std::pair<const lv_font_t *, uint32_t>, uint8_t *> done;
+  uint8_t *&out = done[{f, c}];
+  if (out) return out;
+  const lv_font_t *b = (const lv_font_t *)f->user_data;
+  lv_font_glyph_dsc_t d;
+  if (!b->get_glyph_dsc(b, &d, c, 0)) return NULL;
+  const uint8_t *src = b->get_glyph_bitmap(b, c);
+  const int sw = d.box_w, sh = d.box_h, bpp = d.bpp, dw = lround(sw * S), dh = lround(sh * S);
+  if (!src || !dw || !dh || bpp > 8) return NULL;
+  const int top = (1 << bpp) - 1;
+  auto at = [&](int x, int y) -> double {   // los pixeles van seguidos, sin relleno por fila
+    if (x < 0 || y < 0 || x >= sw || y >= sh) return 0;
+    const int bit = (y * sw + x) * bpp;
+    return ((src[bit / 8] >> (8 - bpp - bit % 8)) & top) * 255.0 / top;
+  };
+  out = (uint8_t *)malloc(dw * dh);
+  if (!out) return NULL;
+  for (int y = 0; y < dh; y++)
+    for (int x = 0; x < dw; x++) {
+      const double fx = (x + 0.5) * sw / dw - 0.5, fy = (y + 0.5) * sh / dh - 0.5;
+      const int x0 = (int)std::floor(fx), y0 = (int)std::floor(fy);
+      const double kx = fx - x0, ky = fy - y0;
+      const double v = (at(x0, y0) * (1 - kx) + at(x0 + 1, y0) * kx) * (1 - ky)
+                     + (at(x0, y0 + 1) * (1 - kx) + at(x0 + 1, y0 + 1) * kx) * ky;
+      out[y * dw + x] = (uint8_t)std::min(255.0, std::max(0.0, (v - 110) * std::min(S, 1.6) + 110));
+    }
+  return out;
+}
+
+static const lv_font_t *scaled_font(const lv_font_t *base) {
+  static std::map<const lv_font_t *, const lv_font_t *> done;
+  auto it = done.find(base);
+  if (it != done.end()) return it->second;
+  lv_font_t *n = new lv_font_t(*base);
+  n->get_glyph_dsc = scaled_dsc;
+  n->get_glyph_bitmap = scaled_bitmap;
+  n->line_height = lround(base->line_height * S);
+  n->base_line = lround(base->base_line * S);
+  n->fallback = font(base->fallback);
+  n->user_data = (void *)base;
+  done[base] = n;
+  done[n] = n;
+  return n;
+}
+
 const lv_font_t *font(const lv_font_t *f) {
   if (S == 1.0 || f == NULL) return f;
   static const std::vector<std::pair<int, const lv_font_t *>> all = {
@@ -52,7 +112,7 @@ const lv_font_t *font(const lv_font_t *f) {
     }
     return best;
   }
-  return f;
+  return scaled_font(f);
 }
 
 /* Copia ampliada de un icono (bilineal con el color ponderado por la opacidad) */

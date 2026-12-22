@@ -79,6 +79,16 @@ ZOffsetPanel::ZOffsetPanel(KWebSocketClient &websocket_client, std::mutex &l)
   lv_obj_set_style_text_font(auto_save_hint, &lv_font_montserrat_14, 0);
   lv_obj_set_style_text_color(auto_save_hint, lv_color_hex(TC_MUTED), 0);
 
+  if (ui::landscape()) {   // subir y bajar en la misma fila
+    lv_obj_set_flex_flow(panel_cont, LV_FLEX_FLOW_ROW_WRAP);
+    lv_obj_set_style_pad_row(panel_cont, 8, 0);
+    lv_obj_set_style_pad_column(panel_cont, 8, 0);
+    lv_obj_set_style_pad_ver(value_label, 10, 0);
+    lv_obj_set_width(up_btn, LV_PCT(46));
+    lv_obj_set_width(down_btn, LV_PCT(46));
+    for (lv_obj_t *b : {up_btn, down_btn}) lv_obj_set_style_text_font(lv_obj_get_child(b, 0), &lv_font_montserrat_14, 0);
+  }
+
   // bottom row: Reset | Back
   lv_obj_t *bottom = lv_obj_create(panel_cont);
   lv_obj_set_width(bottom, LV_PCT(94));

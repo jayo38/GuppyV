@@ -17,7 +17,7 @@ NotificationManager::NotificationManager(KWebSocketClient &websocket_client, std
   // toast stack: top of screen, right of the tab bar, stacking downward.
   // En vertical no hay barra lateral: toasts arriba a todo el ancho
   int tab_w = ui::modern() ? 0 : TAB_W;
-  lv_coord_t w = lv_disp_get_hor_res(NULL) - tab_w - 8;
+  lv_coord_t w = ui::width() - tab_w - 8;
   lv_obj_set_size(cont, w, LV_SIZE_CONTENT);
   lv_obj_align(cont, LV_ALIGN_TOP_LEFT, tab_w + 4, 4);
   lv_obj_set_style_pad_all(cont, 0, 0);

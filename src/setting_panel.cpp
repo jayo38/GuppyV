@@ -67,6 +67,7 @@ SettingPanel::SettingPanel(KWebSocketClient &c, std::mutex &l, lv_obj_t *parent,
   if (ui::modern()) {
     /* 05 SETTINGS 2026: cabecera + pill Online, 2x2 tarjetas Bento alineadas izq,
      * y caja agrupada System & Updates con Update GuppyV destacado en azul solido. */
+    const bool low = ui::height() < 350;   // 480x320: sin subtitulos, para que quepan los botones
     lv_obj_set_layout(cont, LV_LAYOUT_FLEX);
     lv_obj_set_flex_flow(cont, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_style_pad_all(cont, 10, 0);
@@ -143,14 +144,15 @@ SettingPanel::SettingPanel(KWebSocketClient &c, std::mutex &l, lv_obj_t *parent,
       it.bc->set_accent(lv_color_hex(it.col32));
       lv_obj_set_flex_flow(c, LV_FLEX_FLOW_COLUMN);
       lv_obj_set_flex_align(c, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
-      lv_obj_set_style_pad_all(c, 12, 0);
-      lv_obj_set_style_pad_row(c, 2, 0);
+      lv_obj_set_style_pad_all(c, ui::landscape() ? 8 : 12, 0);
+      lv_obj_set_style_pad_row(c, low ? 0 : 2, 0);
       lv_obj_set_style_text_align(it.bc->get_label(), LV_TEXT_ALIGN_LEFT, 0);
       lv_obj_set_style_text_font(it.bc->get_label(), &lv_font_montserrat_14, 0);
       lv_obj_t *sub = lv_label_create(c);
       lv_label_set_text(sub, it.sub);
       lv_obj_set_style_text_font(sub, &lv_font_montserrat_10, 0);
       lv_obj_set_style_text_color(sub, lv_color_hex(TC_TEXT2), 0);
+      if (low) lv_obj_add_flag(sub, LV_OBJ_FLAG_HIDDEN);
       if (it.bc == &printer_select_btn) {
         printer_lbl = sub;
         lv_obj_set_width(sub, LV_PCT(100));
@@ -164,6 +166,7 @@ SettingPanel::SettingPanel(KWebSocketClient &c, std::mutex &l, lv_obj_t *parent,
     lv_obj_set_style_text_font(sl, &lv_font_montserrat_10, 0);
     lv_obj_set_style_text_color(sl, lv_color_hex(TC_MUTED), 0);
     lv_obj_set_style_text_letter_space(sl, 1, 0);
+    if (low) lv_obj_add_flag(sl, LV_OBJ_FLAG_HIDDEN);
     lv_obj_set_style_pad_top(sl, 2, 0);
 
     lv_obj_t *sys_grid = lv_obj_create(cont);

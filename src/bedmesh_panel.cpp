@@ -253,10 +253,10 @@ BedMeshPanel::BedMeshPanel(KWebSocketClient &c, std::mutex &l)
   lv_obj_add_event_cb(profile_cont, [](lv_event_t *e) {
     lv_obj_t *profile_cont = lv_event_get_target(e);
     lv_obj_t *profile_table = static_cast<lv_obj_t *>(lv_event_get_user_data(e));
-    int profile_cont_width = lv_obj_get_width(profile_cont);
-    lv_table_set_col_width(profile_table, 0, profile_cont_width * 0.7);
-    lv_table_set_col_width(profile_table, 1, profile_cont_width * 0.15);
-    lv_table_set_col_width(profile_table, 2, profile_cont_width * 0.15);
+    int profile_cont_width = lv_obj_get_width(profile_cont) - (ui::landscape() ? ui::px(12) : 0);
+    (lv_table_set_col_width)(profile_table, 0, profile_cont_width * 0.7);
+    (lv_table_set_col_width)(profile_table, 1, profile_cont_width * 0.15);
+    (lv_table_set_col_width)(profile_table, 2, profile_cont_width * 0.15);
     }, LV_EVENT_SIZE_CHANGED, profile_table);
   lv_obj_set_flex_grow(profile_table, 1);
   lv_obj_set_style_pad_all(profile_table, 0, 0);
@@ -265,9 +265,9 @@ BedMeshPanel::BedMeshPanel(KWebSocketClient &c, std::mutex &l)
   lv_obj_add_event_cb(profile_cont, [](lv_event_t *e) {
     lv_obj_t *profile_cont = lv_event_get_target(e);
     lv_obj_t *profile_info = static_cast<lv_obj_t *>(lv_event_get_user_data(e));
-    int profile_cont_width = lv_obj_get_width(profile_cont);
-    lv_table_set_col_width(profile_info, 0, profile_cont_width * 0.5);
-    lv_table_set_col_width(profile_info, 1, profile_cont_width * 0.5);
+    int profile_cont_width = lv_obj_get_width(profile_cont) - (ui::landscape() ? ui::px(12) : 0);
+    (lv_table_set_col_width)(profile_info, 0, profile_cont_width * 0.5);
+    (lv_table_set_col_width)(profile_info, 1, profile_cont_width * 0.5);
     }, LV_EVENT_SIZE_CHANGED, profile_info);
   lv_obj_set_flex_grow(profile_info, 1);
   lv_obj_set_style_pad_all(profile_info, 0, 0);
@@ -449,6 +449,25 @@ void BedMeshPanel::apply_portrait_table_layout() {
   wide_done = true;
   lv_obj_set_flex_grow(back_btn.get_container(), 0);
   lv_obj_set_size(back_btn.get_container(), LV_PCT(100), 40);
+  if (ui::landscape()) {
+    /* Horizontal: malla y perfiles lado a lado, y los cinco botones en una fila */
+    const lv_coord_t h = ui::height() - 16 - 24 - 12 - 44;
+    lv_obj_set_flex_flow(cont, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_style_max_height(top_cont, h, 0);
+    lv_obj_set_size(top_cont, LV_PCT(100), h);
+    lv_obj_set_flex_flow(top_cont, LV_FLEX_FLOW_ROW);
+    lv_obj_set_style_pad_column(top_cont, 8, 0);
+    lv_obj_set_size(display_cont, LV_PCT(62), LV_PCT(100));
+    lv_obj_set_size(profile_cont, 10, LV_PCT(100));
+    lv_obj_set_flex_grow(profile_cont, 1);
+    lv_obj_set_height(controls_cont, 44);
+    lv_obj_set_flex_flow(controls_cont, LV_FLEX_FLOW_ROW);
+    lv_obj_set_style_pad_column(controls_cont, 6, 0);
+    for (ButtonContainer *b : {&save_btn, &clear_btn, &calibrate_btn, &toggle_view_btn, &back_btn}) {
+      lv_obj_set_size(b->get_container(), 10, 44);
+      lv_obj_set_flex_grow(b->get_container(), 1);
+    }
+  }
   lv_obj_update_layout(cont);
 }
 
@@ -550,7 +569,7 @@ void BedMeshPanel::refresh_views(json &bm) {
           use_small_font ? &lv_font_montserrat_10 : &lv_font_montserrat_12, LV_STATE_DEFAULT);
         // Approx line height (glyph + leading), slightly over-estimated so rows never
         // exceed their slice.
-        int glyph_h = use_small_font ? 12 : 16;
+        int glyph_h = ui::px(use_small_font ? 12 : 16);
 
         // Divide the table height evenly across rows, but cap the row height so a
         // few-point mesh (KAMP adaptive can be as small as 3x3) doesn't balloon into a
@@ -558,7 +577,7 @@ void BedMeshPanel::refresh_views(json &bm) {
         // absorbed into the slice instead of added on top -- the old code added it on
         // top, so rows overflowed the table and the top/bottom rows clipped (worst
         // when rows were tall, i.e. exactly the small-mesh case).
-        const int MAX_ROW_HEIGHT = 64;
+        const int MAX_ROW_HEIGHT = ui::px(64);
         int available_row_height = std::min(MAX_ROW_HEIGHT, (int)(height / mesh.size()));
         int cel_height = std::max(1, (available_row_height - glyph_h) / 2);
 
@@ -567,15 +586,15 @@ void BedMeshPanel::refresh_views(json &bm) {
         // (9x9 -> 9*35 > table width), clipping the rightmost columns.
         int col_width = std::max(1, (int)(width / mesh[0].size()));
 
-        lv_obj_set_style_pad_top(mesh_table, cel_height, LV_PART_ITEMS | LV_STATE_DEFAULT);
-        lv_obj_set_style_pad_bottom(mesh_table, cel_height, LV_PART_ITEMS | LV_STATE_DEFAULT);
+        (lv_obj_set_style_pad_top)(mesh_table, cel_height, LV_PART_ITEMS | LV_STATE_DEFAULT);
+        (lv_obj_set_style_pad_bottom)(mesh_table, cel_height, LV_PART_ITEMS | LV_STATE_DEFAULT);
         int side_pad = is_large_mesh ? 1 : 3;
         lv_obj_set_style_pad_left(mesh_table, side_pad, LV_PART_ITEMS | LV_STATE_DEFAULT);
         lv_obj_set_style_pad_right(mesh_table, side_pad, LV_PART_ITEMS | LV_STATE_DEFAULT);
 
         lv_table_set_col_cnt(mesh_table, mesh[0].size());
         for (int i = 0; i < mesh[0].size(); i++) {
-          lv_table_set_col_width(mesh_table, i, col_width);
+          (lv_table_set_col_width)(mesh_table, i, col_width);
         }
       }
 
@@ -873,7 +892,7 @@ void BedMeshPanel::resize_canvas()
     lv_mem_free(canvas_draw_buf);
     canvas_draw_buf = lv_mem_alloc(LV_CANVAS_BUF_SIZE_TRUE_COLOR(canvas_width, canvas_height));
     lv_canvas_set_buffer(mesh_canvas, canvas_draw_buf, canvas_width, canvas_height, LV_IMG_CF_TRUE_COLOR);
-    lv_obj_set_size(mesh_canvas, canvas_width, canvas_height);
+    (lv_obj_set_size)(mesh_canvas, canvas_width, canvas_height);
 
     lv_canvas_fill_bg(mesh_canvas, lv_color_hex(TC_CARD), LV_OPA_COVER);
 
@@ -2455,7 +2474,7 @@ void BedMeshPanel::show_3d_fullscreen() {
 
   if (ui::modern()) {
     // Vertical: lienzo arriba con altura exacta (sin flex_grow para evitar bug LVGL 8 al volver a tabla)
-    lv_coord_t ver = lv_disp_get_ver_res(NULL);
+    lv_coord_t ver = ui::height();
     lv_coord_t top_h = ver - 110;  // deja hueco fijo para controles de zoom + Back abajo
     lv_obj_set_flex_flow(cont, LV_FLEX_FLOW_COLUMN);
     lv_obj_add_flag(portrait_title, LV_OBJ_FLAG_HIDDEN);
@@ -2499,7 +2518,7 @@ void BedMeshPanel::reset_scroll() {
     if (show_3d_view && a.y2 > limit) {
       lv_coord_t h = lv_obj_get_height(mesh_canvas) - (a.y2 - limit) - 8;
       if (h > 60) {
-        lv_obj_set_size(mesh_canvas, lv_obj_get_width(mesh_canvas), h);
+        (lv_obj_set_size)(mesh_canvas, lv_obj_get_width(mesh_canvas), h);
       }
     }
   }
