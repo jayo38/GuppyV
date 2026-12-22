@@ -123,7 +123,7 @@ static const lv_img_dsc_t *scaled(const lv_img_dsc_t *src) {
 
   const uint8_t cf = src->header.cf;
   int color = -1;   // bytes de color por pixel; el ultimo byte es la opacidad
-  if (cf == LV_IMG_CF_TRUE_COLOR_ALPHA) color = LV_COLOR_DEPTH / 8;
+  if (cf == LV_IMG_CF_TRUE_COLOR_ALPHA) color = LV_IMG_PX_SIZE_ALPHA_BYTE - 1;   // a 32 bits la opacidad es el cuarto byte
   else if (cf == LV_IMG_CF_ALPHA_8BIT) color = 0;
   const int bpp = color + 1;
   const int sw = src->header.w, sh = src->header.h;
