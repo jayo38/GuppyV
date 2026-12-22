@@ -327,12 +327,20 @@ PrinterSelectPanel::PrinterSelectPanel()
     for (lv_obj_t *ta : {printer_name, moonraker_ip, moonraker_port}) {
       lv_obj_set_width(ta, LV_PCT(100));
       lv_obj_set_style_text_font(ta, &lv_font_montserrat_14, 0);
-      lv_obj_set_style_pad_ver(ta, 5, 0);
+      lv_obj_set_style_pad_ver(ta, 6, 0);
+      lv_obj_set_style_bg_color(ta, lv_color_hex(TC_DEEP), 0);
+      lv_obj_set_style_border_width(ta, 1, 0);
+      lv_obj_set_style_border_color(ta, lv_color_hex(TC_BORDER), 0);
+      lv_obj_set_style_radius(ta, 10, 0);
+      lv_obj_set_style_text_color(ta, lv_color_hex(TC_TITLE), LV_PART_MAIN);
+      lv_obj_set_style_text_color(ta, lv_color_hex(TC_TEXT2), LV_PART_TEXTAREA_PLACEHOLDER);
+      lv_obj_set_style_text_opa(ta, LV_OPA_80, LV_PART_TEXTAREA_PLACEHOLDER);
     }
     lv_obj_set_width(btn, LV_PCT(100));
     lv_obj_set_height(btn, 38);
     lv_obj_set_style_radius(btn, 12, 0);
     lv_obj_set_style_bg_color(btn, lv_color_hex(TC_BTN_PRIMARY2), 0);
+    lv_obj_set_style_text_color(l, lv_color_white(), 0);
     lv_obj_set_style_shadow_width(btn, 0, 0);
   }
 

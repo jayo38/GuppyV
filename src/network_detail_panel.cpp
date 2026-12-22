@@ -1,6 +1,8 @@
+#include <experimental/filesystem>
 #include "theme_colors.h"
 #include "network_detail_panel.h"
 #include "spdlog/spdlog.h"
+#include "utils.h"
 
 LV_IMG_DECLARE(back);
 
@@ -58,7 +60,7 @@ NetworkDetailPanel::NetworkDetailPanel(std::mutex &l,
   lv_obj_set_style_pad_all(info_card, 8, 0);
   lv_obj_set_style_pad_row(info_card, 2, 0);
   lv_obj_set_style_radius(info_card, 4, 0);
-  lv_obj_set_style_bg_color(info_card, lv_palette_darken(LV_PALETTE_GREY, 4), 0);
+  lv_obj_set_style_bg_color(info_card, lv_color_hex(TC_CARD), 0);
   lv_obj_set_flex_flow(info_card, LV_FLEX_FLOW_COLUMN);
 
   make_info_row(info_card, "Signal", &signal_val);
@@ -70,28 +72,55 @@ NetworkDetailPanel::NetworkDetailPanel(std::mutex &l,
   // full-width button here lands squarely under it (confirmed live
   // 2026-07-12). Narrowing keeps this clear of Back's footprint regardless
   // of exact vertical position, rather than fine-tuning y-offsets to dodge it.
-  lv_obj_set_size(configure_btn, 320, 42);
+  lv_obj_set_size(configure_btn, KUtils::is_portrait() ? LV_PCT(100) : 320, 44);
+  lv_obj_set_style_radius(configure_btn, 12, 0);
+  lv_obj_set_style_bg_color(configure_btn, lv_color_hex(TC_BTN_PRIMARY), 0);
+  lv_obj_set_style_shadow_width(configure_btn, 0, 0);
   {
     lv_obj_t *l = lv_label_create(configure_btn);
     lv_label_set_text(l, "Configure Static IP");
+    lv_obj_set_style_text_color(l, lv_color_white(), 0);
     lv_obj_center(l);
   }
   lv_obj_add_event_cb(configure_btn, &NetworkDetailPanel::_handle_configure_btn, LV_EVENT_CLICKED, this);
+  /* Ocultar Static IP si el script de Creality/OpenKE no existe en la placa */
+  if (!std::experimental::filesystem::exists("/usr/data/printer_data/config/GuppyScreen/scripts/static_ip.py")) {
+    lv_obj_add_flag(configure_btn, LV_OBJ_FLAG_HIDDEN);
+  }
 
-  lv_obj_set_size(forget_btn, 320, 42);
+  lv_obj_set_size(forget_btn, LV_PCT(100), 44);
+  lv_obj_set_style_radius(forget_btn, 12, 0);
   lv_obj_set_style_bg_opa(forget_btn, LV_OPA_TRANSP, LV_PART_MAIN);
   lv_obj_set_style_border_width(forget_btn, 1, LV_PART_MAIN);
-  lv_obj_set_style_border_color(forget_btn, lv_palette_main(LV_PALETTE_RED), LV_PART_MAIN);
+  lv_obj_set_style_border_color(forget_btn, lv_color_hex(TC_DANGER), LV_PART_MAIN);
+  lv_obj_set_style_shadow_width(forget_btn, 0, 0);
   {
     lv_obj_t *l = lv_label_create(forget_btn);
     lv_label_set_text(l, "Forget This Network");
-    lv_obj_set_style_text_color(l, lv_palette_main(LV_PALETTE_RED), 0);
+    lv_obj_set_style_text_color(l, lv_color_hex(TC_DANGER), 0);
     lv_obj_center(l);
   }
   lv_obj_add_event_cb(forget_btn, &NetworkDetailPanel::_handle_forget_btn, LV_EVENT_CLICKED, this);
 
-  lv_obj_add_flag(back_btn.get_container(), LV_OBJ_FLAG_FLOATING);
-  lv_obj_align(back_btn.get_container(), LV_ALIGN_BOTTOM_RIGHT, 0, -20);
+  if (KUtils::is_portrait()) {
+    lv_obj_set_style_radius(info_card, 14, 0);
+    lv_obj_set_style_border_width(info_card, 1, 0);
+    lv_obj_set_style_border_color(info_card, lv_color_hex(TC_BORDER), 0);
+    lv_obj_set_style_pad_all(info_card, 12, 0);
+    lv_obj_set_style_pad_row(info_card, 6, 0);
+    lv_obj_set_style_text_color(title_label, lv_color_hex(TC_TITLE), 0);
+    lv_obj_t *sp = lv_obj_create(cont);
+    lv_obj_set_size(sp, 1, 1);
+    lv_obj_set_flex_grow(sp, 1);
+    lv_obj_set_style_bg_opa(sp, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_border_width(sp, 0, 0);
+    lv_obj_move_to_index(back_btn.get_container(), -1);
+    back_btn.make_wide(NULL, 0);
+    lv_obj_set_size(back_btn.get_container(), LV_PCT(100), 42);
+  } else {
+    lv_obj_add_flag(back_btn.get_container(), LV_OBJ_FLAG_FLOATING);
+    lv_obj_align(back_btn.get_container(), LV_ALIGN_BOTTOM_RIGHT, 0, -20);
+  }
 
   lv_obj_move_background(cont);
 }

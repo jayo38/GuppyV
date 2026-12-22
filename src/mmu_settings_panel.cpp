@@ -30,11 +30,12 @@ static lv_obj_t *mk_card(lv_obj_t *parent, const char *title) {
   lv_obj_t *c = lv_obj_create(parent);
   lv_obj_set_width(c, lv_pct(100));
   lv_obj_set_height(c, LV_SIZE_CONTENT);
-  lv_obj_set_style_radius(c, 10, 0);
-  lv_obj_set_style_pad_all(c, 8, 0);
+  lv_obj_set_style_radius(c, 14, 0);
+  lv_obj_set_style_pad_all(c, 10, 0);
   lv_obj_set_style_pad_row(c, 6, 0);
   lv_obj_set_style_bg_color(c, lv_color_hex(TC_CARD), 0);
-  lv_obj_set_style_border_width(c, 0, 0);
+  lv_obj_set_style_border_width(c, 1, 0);
+  lv_obj_set_style_border_color(c, lv_color_hex(TC_BORDER), 0);
   lv_obj_clear_flag(c, LV_OBJ_FLAG_SCROLLABLE);
   lv_obj_set_flex_flow(c, LV_FLEX_FLOW_COLUMN);
   lv_obj_t *t = lv_label_create(c);
@@ -67,15 +68,27 @@ static lv_obj_t *mk_label(lv_obj_t *parent, const char *txt, uint32_t col) {
 static lv_obj_t *mk_btn(lv_obj_t *parent, const char *txt, uint32_t col, int w, int id,
                         lv_event_cb_t cb, void *ud) {
   lv_obj_t *b = lv_btn_create(parent);
-  if (w > 0) lv_obj_set_size(b, w, 38); else { lv_obj_set_height(b, 38); lv_obj_set_flex_grow(b, 1); }
-  lv_obj_set_style_bg_color(b, lv_color_hex(col), 0);
-  lv_obj_set_style_radius(b, 8, 0);
+  if (w > 0) lv_obj_set_size(b, w, 36); else { lv_obj_set_height(b, 36); lv_obj_set_flex_grow(b, 1); }
+  lv_obj_set_style_radius(b, 10, 0);
+  lv_obj_set_style_shadow_width(b, 0, 0);
   lv_obj_set_style_bg_opa(b, LV_OPA_40, LV_STATE_DISABLED);
   lv_obj_set_user_data(b, (void *)(intptr_t)id);
   lv_obj_add_event_cb(b, cb, LV_EVENT_CLICKED, ud);
   lv_obj_t *l = lv_label_create(b);
   lv_label_set_text(l, txt);
   lv_obj_center(l);
+  if (col == TC_BTN_NEUTRAL) {
+    lv_obj_set_style_bg_color(b, lv_color_hex(TC_BTN_NEUTRAL), 0);
+    lv_obj_set_style_border_width(b, 1, 0);
+    lv_obj_set_style_border_color(b, lv_color_hex(TC_BORDER), 0);
+    lv_obj_set_style_text_color(l, lv_color_hex(TC_TITLE), 0);
+  } else {
+    lv_color_t c = lv_color_hex(col), base = lv_color_hex(TC_CARD);
+    lv_obj_set_style_bg_color(b, lv_color_mix(c, base, 48), 0);
+    lv_obj_set_style_border_width(b, 1, 0);
+    lv_obj_set_style_border_color(b, lv_color_mix(c, lv_color_hex(TC_BORDER), 140), 0);
+    lv_obj_set_style_text_color(l, c, 0);
+  }
   return b;
 }
 
@@ -155,19 +168,12 @@ MmuSettingsPanel::MmuSettingsPanel(KWebSocketClient &websocket)
 
   add_left_scrollbar(list);
 
-  lv_obj_t *row = lv_obj_create(cont);
-  lv_obj_set_size(row, lv_pct(100), 80);
-  lv_obj_set_style_pad_all(row, 0, 0);
-  lv_obj_set_style_bg_opa(row, LV_OPA_TRANSP, 0);
-  lv_obj_set_style_border_width(row, 0, 0);
-  lv_obj_clear_flag(row, LV_OBJ_FLAG_SCROLLABLE);
-  back_btn = std::make_unique<ButtonContainer>(row, &back, "Back", [](lv_event_t *e) {
+  back_btn = std::make_unique<ButtonContainer>(cont, &back, "Back", [](lv_event_t *e) {
     if (lv_event_get_code(e) == LV_EVENT_CLICKED)
       lv_obj_move_background(((MmuSettingsPanel *)e->user_data)->cont);
   }, this);
-  back_btn->make_compact(44, 145);
-  back_btn->set_accent(lv_color_hex(TC_DANGER));
-  lv_obj_align(back_btn->get_container(), LV_ALIGN_BOTTOM_RIGHT, 0, 0);
+  back_btn->make_wide(NULL, 0);
+  lv_obj_set_size(back_btn->get_container(), LV_PCT(100), 42);
 
   lv_obj_move_background(cont);
 }

@@ -190,8 +190,11 @@ PrintPanel::PrintPanel(KWebSocketClient &websocket, std::mutex &lock, PrintStatu
     status_btn.make_wide(NULL, 0);
     back_btn.make_wide(NULL, 0);
     print_btn.set_text(LV_SYMBOL_DOWNLOAD "  Print");
-    status_btn.set_accent(lv_color_hex(TC_MUTED));
+    status_btn.set_accent(lv_color_hex(TC_TEXT2));
     print_btn.set_accent(lv_color_hex(TC_ACCENT));
+    lv_obj_set_style_bg_color(print_btn.get_container(), lv_color_hex(TC_BTN_PRIMARY), 0);
+    lv_obj_set_style_border_color(print_btn.get_container(), lv_color_hex(TC_BTN_PRIMARY), 0);
+    lv_obj_set_style_text_color(print_btn.get_label(), lv_color_white(), 0);
   }
   lv_obj_move_foreground(back_btn.get_container());
   lv_obj_move_foreground(print_btn.get_container());

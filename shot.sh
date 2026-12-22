@@ -11,11 +11,11 @@ sleep 1
 cd build/bin
 DISPLAY=:77 ./guppyscreen >/tmp/shot.log 2>&1 &
 GP=$!
-sleep 4
+sleep 9
 for c in "$@"; do
   DISPLAY=:77 xdotool mousemove ${c%,*} ${c#*,} mousedown 1 sleep 0.1 mouseup 1
   sleep 1.5
 done
-DISPLAY=:77 xwd -root -silent > /tmp/s.xwd
-convert /tmp/s.xwd -trim +repage -resize 50% "$OUT"
+DISPLAY=:77 import -window root /tmp/s.png
+convert /tmp/s.png -trim +repage -resize 50% "$OUT"
 kill $GP $XP 2>/dev/null

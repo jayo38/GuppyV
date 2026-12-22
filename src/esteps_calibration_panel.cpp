@@ -1,3 +1,4 @@
+#include "theme_colors.h"
 #include "esteps_calibration_panel.h"
 #include "state.h"
 #include "utils.h"
@@ -80,7 +81,7 @@ EstepsCalibrationPanel::EstepsCalibrationPanel(KWebSocketClient &websocket_clien
 
   intro_back_btn = lv_btn_create(intro_cont);
   lv_obj_set_size(intro_back_btn, 140, 36);
-  lv_obj_set_style_bg_color(intro_back_btn, lv_palette_darken(LV_PALETTE_GREY, 2), LV_PART_MAIN);
+  lv_obj_set_style_bg_color(intro_back_btn, lv_color_hex(TC_BACK_BG), LV_PART_MAIN);
   lv_obj_t *ib_lbl = lv_label_create(intro_back_btn);
   lv_label_set_text(ib_lbl, LV_SYMBOL_LEFT "  Back");
   lv_obj_center(ib_lbl);
@@ -106,7 +107,7 @@ EstepsCalibrationPanel::EstepsCalibrationPanel(KWebSocketClient &websocket_clien
 
   heating_cancel_btn = lv_btn_create(heating_cont);
   lv_obj_set_size(heating_cancel_btn, 160, 40);
-  lv_obj_set_style_bg_color(heating_cancel_btn, lv_palette_darken(LV_PALETTE_GREY, 2), LV_PART_MAIN);
+  lv_obj_set_style_bg_color(heating_cancel_btn, lv_color_hex(TC_BACK_BG), LV_PART_MAIN);
   lv_obj_t *hc_lbl = lv_label_create(heating_cancel_btn);
   lv_label_set_text(hc_lbl, LV_SYMBOL_CLOSE "  Cancel");
   lv_obj_center(hc_lbl);
@@ -140,7 +141,7 @@ EstepsCalibrationPanel::EstepsCalibrationPanel(KWebSocketClient &websocket_clien
   mark_cancel_btn = lv_btn_create(mark_act);
   lv_obj_set_flex_grow(mark_cancel_btn, 1);
   lv_obj_set_height(mark_cancel_btn, 44);
-  lv_obj_set_style_bg_color(mark_cancel_btn, lv_palette_darken(LV_PALETTE_GREY, 2), LV_PART_MAIN);
+  lv_obj_set_style_bg_color(mark_cancel_btn, lv_color_hex(TC_BACK_BG), LV_PART_MAIN);
   lv_obj_t *mc_lbl = lv_label_create(mark_cancel_btn);
   lv_label_set_text(mc_lbl, LV_SYMBOL_CLOSE "  Cancel");
   lv_obj_center(mc_lbl);
@@ -174,7 +175,7 @@ EstepsCalibrationPanel::EstepsCalibrationPanel(KWebSocketClient &websocket_clien
 
   extruding_cancel_btn = lv_btn_create(extruding_cont);
   lv_obj_set_size(extruding_cancel_btn, 160, 40);
-  lv_obj_set_style_bg_color(extruding_cancel_btn, lv_palette_darken(LV_PALETTE_GREY, 2), LV_PART_MAIN);
+  lv_obj_set_style_bg_color(extruding_cancel_btn, lv_color_hex(TC_BACK_BG), LV_PART_MAIN);
   lv_obj_t *ec_lbl = lv_label_create(extruding_cancel_btn);
   lv_label_set_text(ec_lbl, LV_SYMBOL_CLOSE "  Cancel");
   lv_obj_center(ec_lbl);
@@ -214,7 +215,7 @@ EstepsCalibrationPanel::EstepsCalibrationPanel(KWebSocketClient &websocket_clien
   measure_cancel_btn = lv_btn_create(measure_act);
   lv_obj_set_flex_grow(measure_cancel_btn, 1);
   lv_obj_set_height(measure_cancel_btn, 44);
-  lv_obj_set_style_bg_color(measure_cancel_btn, lv_palette_darken(LV_PALETTE_GREY, 2), LV_PART_MAIN);
+  lv_obj_set_style_bg_color(measure_cancel_btn, lv_color_hex(TC_BACK_BG), LV_PART_MAIN);
   lv_obj_t *mcx_lbl = lv_label_create(measure_cancel_btn);
   lv_label_set_text(mcx_lbl, LV_SYMBOL_CLOSE "  Cancel");
   lv_obj_center(mcx_lbl);
@@ -271,7 +272,7 @@ EstepsCalibrationPanel::EstepsCalibrationPanel(KWebSocketClient &websocket_clien
 
   done_btn = lv_btn_create(result_cont);
   lv_obj_set_size(done_btn, 240, 36);
-  lv_obj_set_style_bg_color(done_btn, lv_palette_darken(LV_PALETTE_GREY, 2), LV_PART_MAIN);
+  lv_obj_set_style_bg_color(done_btn, lv_color_hex(TC_BACK_BG), LV_PART_MAIN);
   lv_obj_t *dn_lbl = lv_label_create(done_btn);
   lv_label_set_text(dn_lbl, LV_SYMBOL_OK "  Done");
   lv_obj_set_style_text_font(dn_lbl, &lv_font_montserrat_14, 0);
@@ -280,7 +281,7 @@ EstepsCalibrationPanel::EstepsCalibrationPanel(KWebSocketClient &websocket_clien
 
   discard_btn = lv_btn_create(result_cont);
   lv_obj_set_size(discard_btn, 240, 32);
-  lv_obj_set_style_bg_color(discard_btn, lv_palette_darken(LV_PALETTE_GREY, 2), LV_PART_MAIN);
+  lv_obj_set_style_bg_color(discard_btn, lv_color_hex(TC_BACK_BG), LV_PART_MAIN);
   lv_obj_t *ds_lbl = lv_label_create(discard_btn);
   lv_label_set_text(ds_lbl, LV_SYMBOL_LEFT "  Discard, Keep Previous");
   lv_obj_set_style_text_font(ds_lbl, &lv_font_montserrat_14, 0);

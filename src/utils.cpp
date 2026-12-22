@@ -1,3 +1,4 @@
+#include "theme_colors.h"
 #include "hv/requests.h"
 #include "hv/hurl.h"
 #include "utils.h"
@@ -97,10 +98,12 @@ namespace KUtils {
   void style_dialog_box(lv_obj_t *box) {
     lv_obj_set_style_border_width(box, 2, 0);
     lv_obj_set_style_radius(box, 8, 0);
-    lv_obj_set_style_bg_color(box, lv_palette_darken(LV_PALETTE_GREY, 1), 0);
+    lv_obj_set_style_bg_color(box, lv_color_hex(TC_CARD), 0);
     lv_obj_set_style_bg_opa(box, LV_OPA_COVER, 0);
     lv_obj_set_style_pad_all(box, 12, 0);
     lv_obj_clear_flag(box, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_style_border_width(box, 1, 0);
+    lv_obj_set_style_border_color(box, lv_color_hex(TC_BORDER), 0);
   }
 
   void style_dialog_title(lv_obj_t *title) {
@@ -111,7 +114,11 @@ namespace KUtils {
   void style_dialog_msgbox(lv_obj_t *mbox) {
     lv_obj_set_style_border_width(mbox, 2, 0);
     lv_obj_set_style_radius(mbox, 8, 0);
-    lv_obj_set_style_bg_color(mbox, lv_palette_darken(LV_PALETTE_GREY, 1), 0);
+    lv_obj_set_style_bg_color(mbox, lv_color_hex(TC_CARD), 0);
+    lv_obj_set_style_border_width(mbox, 1, 0);
+    lv_obj_set_style_border_color(mbox, lv_color_hex(TC_BORDER), 0);
+    lv_obj_set_style_radius(mbox, 16, 0);
+    lv_obj_set_style_text_color(mbox, lv_color_hex(TC_TITLE), 0);
     lv_obj_set_style_bg_opa(mbox, LV_OPA_COVER, 0);
 
     // lv_msgbox renders its buttons as a button-matrix whose default item style
@@ -133,6 +140,12 @@ namespace KUtils {
   // Shared styling so print-lock dialogs match the app's other msgboxes:
   // centered body text and a floating, centered button row at the bottom.
   void style_lock_mbox(lv_obj_t *mbox, lv_coord_t btns_pct) {
+    lv_obj_set_style_bg_color(mbox, lv_color_hex(TC_CARD), 0);
+    lv_obj_set_style_bg_opa(mbox, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_width(mbox, 1, 0);
+    lv_obj_set_style_border_color(mbox, lv_color_hex(TC_BORDER), 0);
+    lv_obj_set_style_radius(mbox, 16, 0);
+    lv_obj_set_style_text_color(mbox, lv_color_hex(TC_TITLE), 0);
     style_dialog_msgbox(mbox);
 
     // centre the title too (dialogs with a title were left-aligned otherwise)
@@ -140,6 +153,13 @@ namespace KUtils {
     if (title != NULL) {
       lv_obj_set_width(title, LV_PCT(100));
       lv_obj_set_style_text_align(title, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_set_style_radius(mbox, 16, 0);
+    lv_obj_set_style_text_color(mbox, lv_color_hex(TC_TITLE), 0);
+    lv_obj_set_style_bg_color(mbox, lv_color_hex(TC_CARD), 0);
+    lv_obj_set_style_bg_opa(mbox, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_width(mbox, 1, 0);
+    lv_obj_set_style_border_color(mbox, lv_color_hex(TC_BORDER), 0);
+    lv_obj_set_style_radius(mbox, 16, 0);
     }
 
     lv_obj_t *msg = ((lv_msgbox_t *)mbox)->text;

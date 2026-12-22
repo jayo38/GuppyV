@@ -1,3 +1,4 @@
+#include "theme_colors.h"
 #include "skew_correction_panel.h"
 #include "state.h"
 #include "utils.h"
@@ -76,7 +77,7 @@ SkewCorrectionPanel::SkewCorrectionPanel(KWebSocketClient &websocket_client)
 
   back_btn = lv_btn_create(btnrow);
   lv_obj_set_size(back_btn, 140, 44);
-  lv_obj_set_style_bg_color(back_btn, lv_palette_darken(LV_PALETTE_GREY, 2), LV_PART_MAIN);
+  lv_obj_set_style_bg_color(back_btn, lv_color_hex(TC_BACK_BG), LV_PART_MAIN);
   lv_obj_t *bl = lv_label_create(back_btn);
   lv_label_set_text(bl, LV_SYMBOL_LEFT "  Back");
   lv_obj_center(bl);

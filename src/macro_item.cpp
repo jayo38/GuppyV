@@ -39,7 +39,7 @@ MacroItem::MacroItem(KWebSocketClient &c,
   lv_obj_set_style_border_width(cont, 0, 0);
   // transparent by default; set_highlight fills it (the inner rows below are
   // kept transparent too, so the highlight reads as a solid band like console)
-  lv_obj_set_style_bg_color(cont, lv_color_hex(TC_CARD), LV_PART_MAIN); lv_obj_set_style_bg_opa(cont, LV_OPA_COVER, LV_PART_MAIN); lv_obj_set_style_radius(cont, 16, 0); lv_obj_set_style_pad_hor(cont, 8, 0); lv_obj_set_style_border_width(cont, 1, 0); lv_obj_set_style_border_color(cont, lv_color_hex(TC_BORDER), 0); lv_obj_set_style_border_side(cont, LV_BORDER_SIDE_FULL, 0);
+  lv_obj_set_style_bg_color(cont, lv_color_hex(TC_CARD), LV_PART_MAIN); lv_obj_set_style_bg_opa(cont, LV_OPA_COVER, LV_PART_MAIN); lv_obj_set_style_radius(cont, 13, 0); lv_obj_set_style_pad_hor(cont, 8, 0); lv_obj_set_style_pad_ver(cont, 4, 0); lv_obj_set_style_border_width(cont, 1, 0); lv_obj_set_style_border_color(cont, lv_color_hex(TC_BORDER), 0); lv_obj_set_style_border_side(cont, LV_BORDER_SIDE_FULL, 0);
   lv_obj_clear_flag(cont, LV_OBJ_FLAG_SCROLLABLE);
 
   // top row: [ * ] [ macro name (grows) ] [ play ]
@@ -64,16 +64,19 @@ MacroItem::MacroItem(KWebSocketClient &c,
   lv_obj_set_flex_grow(macro_label, 1);
   lv_label_set_long_mode(macro_label, LV_LABEL_LONG_DOT);
   lv_label_set_text(macro_label, mname.c_str());
-  lv_obj_set_style_text_font(macro_label, &lv_font_montserrat_18, 0);
+  lv_obj_set_style_text_font(macro_label, &lv_font_montserrat_16, 0);
   lv_obj_set_style_text_color(macro_label, lv_color_hex(TC_TITLE), 0);
-  lv_obj_set_style_min_height(top_cont, 46, 0);
+  lv_obj_set_style_min_height(top_cont, 42, 0);
   lv_obj_add_flag(macro_label, LV_OBJ_FLAG_CLICKABLE);
   lv_obj_add_event_cb(macro_label, &MacroItem::_handle_expand, LV_EVENT_CLICKED, this);
 
   // run button
   lv_obj_t *run_btn = lv_btn_create(top_cont);
   lv_obj_set_style_text_font(run_btn, &lv_font_montserrat_12, LV_STATE_DEFAULT);
-  lv_obj_set_width(run_btn, 52); lv_obj_set_height(run_btn, 34); lv_obj_set_style_radius(run_btn, LV_RADIUS_CIRCLE, 0);
+  lv_obj_set_style_bg_color(run_btn, lv_color_hex(TC_BTN_PRIMARY), 0);
+  lv_obj_set_style_text_color(run_btn, lv_color_white(), 0);
+  lv_obj_set_style_shadow_width(run_btn, 0, 0);
+  lv_obj_set_width(run_btn, 44); lv_obj_set_height(run_btn, 32); lv_obj_set_style_radius(run_btn, 10, 0);
   lv_obj_t *run_btn_label = lv_label_create(run_btn);
   lv_label_set_text(run_btn_label, LV_SYMBOL_PLAY);
   lv_obj_center(run_btn_label);

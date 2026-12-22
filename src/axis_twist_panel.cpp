@@ -1,3 +1,4 @@
+#include "theme_colors.h"
 #include "axis_twist_panel.h"
 #include "state.h"
 #include "utils.h"
@@ -79,7 +80,7 @@ AxisTwistPanel::AxisTwistPanel(KWebSocketClient &websocket_client, std::mutex &l
 
   intro_back_btn = lv_btn_create(intro_cont);
   lv_obj_set_size(intro_back_btn, 140, 36);
-  lv_obj_set_style_bg_color(intro_back_btn, lv_palette_darken(LV_PALETTE_GREY, 2), LV_PART_MAIN);
+  lv_obj_set_style_bg_color(intro_back_btn, lv_color_hex(TC_BACK_BG), LV_PART_MAIN);
   lv_obj_t *ib_lbl = lv_label_create(intro_back_btn);
   lv_label_set_text(ib_lbl, LV_SYMBOL_LEFT "  Back");
   lv_obj_center(ib_lbl);
@@ -129,7 +130,7 @@ AxisTwistPanel::AxisTwistPanel(KWebSocketClient &websocket_client, std::mutex &l
       lv_obj_t *b = lv_btn_create(r);
       lv_obj_set_flex_grow(b, 1);
       lv_obj_set_height(b, 40);
-      lv_obj_set_style_bg_color(b, lv_palette_darken(LV_PALETTE_GREY, 2), LV_PART_MAIN);
+      lv_obj_set_style_bg_color(b, lv_color_hex(TC_BACK_BG), LV_PART_MAIN);
       lv_obj_t *lbl = lv_label_create(b);
       lv_label_set_text(lbl, JOG_LABELS[i]);
       lv_obj_set_style_text_font(lbl, &lv_font_montserrat_18, 0);
@@ -154,7 +155,7 @@ AxisTwistPanel::AxisTwistPanel(KWebSocketClient &websocket_client, std::mutex &l
   abort_btn = lv_btn_create(act);
   lv_obj_set_flex_grow(abort_btn, 1);
   lv_obj_set_height(abort_btn, 44);
-  lv_obj_set_style_bg_color(abort_btn, lv_palette_darken(LV_PALETTE_GREY, 2), LV_PART_MAIN);
+  lv_obj_set_style_bg_color(abort_btn, lv_color_hex(TC_BACK_BG), LV_PART_MAIN);
   lv_obj_t *ab_lbl = lv_label_create(abort_btn);
   lv_label_set_text(ab_lbl, LV_SYMBOL_CLOSE "  Abort");
   lv_obj_set_style_text_font(ab_lbl, &lv_font_montserrat_18, 0);
@@ -199,7 +200,7 @@ AxisTwistPanel::AxisTwistPanel(KWebSocketClient &websocket_client, std::mutex &l
 
   done_back_btn = lv_btn_create(done_cont);
   lv_obj_set_size(done_back_btn, 140, 36);
-  lv_obj_set_style_bg_color(done_back_btn, lv_palette_darken(LV_PALETTE_GREY, 2), LV_PART_MAIN);
+  lv_obj_set_style_bg_color(done_back_btn, lv_color_hex(TC_BACK_BG), LV_PART_MAIN);
   lv_obj_t *db_lbl = lv_label_create(done_back_btn);
   lv_label_set_text(db_lbl, LV_SYMBOL_LEFT "  Done");
   lv_obj_center(db_lbl);

@@ -1,4 +1,7 @@
 #include "led_panel.h"
+#include "theme_colors.h"
+#include "portrait_ui.h"
+#include "left_scrollbar.h"
 #include "state.h"
 #include "utils.h"
 #include "spdlog/spdlog.h"
@@ -17,17 +20,44 @@ LedPanel::LedPanel(KWebSocketClient &websocket_client, std::mutex &lock)
 {
     lv_obj_clear_flag(ledpanel_cont, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_set_size(ledpanel_cont, lv_pct(100), lv_pct(100));
-
     lv_obj_set_style_pad_all(ledpanel_cont, 0, 0);
-    
-    lv_obj_center(leds_cont);
-    lv_obj_set_size(leds_cont, lv_pct(80), lv_pct(100));
-    lv_obj_set_flex_flow(leds_cont, LV_FLEX_FLOW_COLUMN);
-#ifdef GUPPY_SMALL_SCREEN
-    lv_obj_set_style_pad_bottom(leds_cont, 60, 0);
-#endif
 
-    lv_obj_align(back_btn.get_container(), LV_ALIGN_BOTTOM_RIGHT, 0, -20);
+    if (KUtils::is_portrait()) {
+      lv_obj_set_flex_flow(ledpanel_cont, LV_FLEX_FLOW_COLUMN);
+      lv_obj_set_style_pad_all(ledpanel_cont, 8, 0);
+      lv_obj_set_style_pad_row(ledpanel_cont, 8, 0);
+      lv_obj_set_style_border_width(ledpanel_cont, 0, 0);
+      lv_obj_set_style_bg_color(ledpanel_cont, lv_color_hex(TC_BG), 0);
+      lv_obj_set_style_bg_opa(ledpanel_cont, LV_OPA_COVER, 0);
+      lv_obj_t *t = pui_title(ledpanel_cont, LV_SYMBOL_CHARGE "  LEDs");
+      lv_obj_move_to_index(t, 0);
+
+      lv_obj_set_width(leds_cont, LV_PCT(100));
+      lv_obj_set_height(leds_cont, LV_SIZE_CONTENT);
+      lv_obj_set_flex_grow(leds_cont, 1);
+      lv_obj_set_flex_flow(leds_cont, LV_FLEX_FLOW_COLUMN);
+      lv_obj_set_style_pad_all(leds_cont, 0, 0);
+      lv_obj_set_style_pad_row(leds_cont, 8, 0);
+      lv_obj_set_style_bg_opa(leds_cont, LV_OPA_TRANSP, 0);
+      lv_obj_set_style_border_width(leds_cont, 0, 0);
+      add_left_scrollbar(leds_cont);
+
+      lv_obj_t *empty = pui_card(leds_cont);
+      lv_obj_t *el = pui_label(empty, "No LEDs configured in printer.cfg", &lv_font_montserrat_14, TC_TEXT2);
+      lv_label_set_long_mode(el, LV_LABEL_LONG_WRAP);
+      lv_obj_set_width(el, LV_PCT(100));
+      lv_obj_set_style_text_align(el, LV_TEXT_ALIGN_CENTER, 0);
+
+      pui_back(back_btn);
+    } else {
+      lv_obj_center(leds_cont);
+      lv_obj_set_size(leds_cont, lv_pct(80), lv_pct(100));
+      lv_obj_set_flex_flow(leds_cont, LV_FLEX_FLOW_COLUMN);
+#ifdef GUPPY_SMALL_SCREEN
+      lv_obj_set_style_pad_bottom(leds_cont, 60, 0);
+#endif
+      lv_obj_align(back_btn.get_container(), LV_ALIGN_BOTTOM_RIGHT, 0, -20);
+    }
 
     ws.register_notify_update(this);
 }
@@ -68,6 +98,7 @@ void LedPanel::consume(json &j) {
 void LedPanel::init(json &l) {
   std::lock_guard<std::mutex> lock(lv_lock);
   leds.clear();
+  if (KUtils::is_portrait()) lv_obj_clean(leds_cont);
   for (auto &led : l.items()) {
     std::string key = led.key();
     spdlog::trace("create led {}, {}", l.dump(), led.value().dump());
@@ -92,7 +123,21 @@ void LedPanel::init(json &l) {
     if (is_binary) {
       lptr->hide_slider();
     }
+    lptr->update_value(0);
     leds.insert({key, lptr});
+  }
+
+  if (KUtils::is_portrait()) {
+    if (leds.empty()) {
+      lv_obj_t *empty = pui_card(leds_cont);
+      lv_obj_t *el = pui_label(empty, "No LEDs configured in printer.cfg", &lv_font_montserrat_14, TC_TEXT2);
+      lv_label_set_long_mode(el, LV_LABEL_LONG_WRAP);
+      lv_obj_set_width(el, LV_PCT(100));
+      lv_obj_set_style_text_align(el, LV_TEXT_ALIGN_CENTER, 0);
+    }
+    lv_obj_set_flex_align(leds_cont, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_add_flag(leds_cont, LV_OBJ_FLAG_SCROLLABLE);
+    return;
   }
 
 #ifdef GUPPY_SMALL_SCREEN

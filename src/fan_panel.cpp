@@ -116,8 +116,8 @@ void FanPanel::create_fans(json &f) {
       lv_obj_t *hdr = lv_obj_get_child(fptr->get_container(), 0);
       if (hdr != NULL && lv_obj_get_child_cnt(hdr) > 1)
         lv_obj_set_style_text_font(lv_obj_get_child(hdr, 1), &lv_font_montserrat_32, 0);
-      lv_obj_set_height(fptr->get_slider(), 24);
-      lv_obj_set_height(lv_obj_get_parent(fptr->get_slider()), 44);
+      lv_obj_set_height(fptr->get_slider(), 8);
+      lv_obj_set_height(lv_obj_get_parent(fptr->get_slider()), 32);
     }
     // lv_obj_set_grid_cell(fptr->get_container(), LV_GRID_ALIGN_CENTER, 0, 1, LV_GRID_ALIGN_CENTER, rowidx++, 1);
   }

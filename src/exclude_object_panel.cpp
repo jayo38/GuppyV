@@ -47,13 +47,13 @@ ExcludeObjectPanel::ExcludeObjectPanel(KWebSocketClient &websocket_client, std::
   lv_obj_set_size(panel_cont, LV_PCT(100), LV_PCT(100));
   lv_obj_set_style_pad_all(panel_cont, 6, 0);
 
-  // Bed-map canvas on the left, framed like the app's other cards.
+  // Bed-map canvas framed like the app's 2026 cards.
   lv_canvas_set_buffer(canvas, canvas_buf, CANVAS_DIM, CANVAS_DIM, LV_IMG_CF_TRUE_COLOR);
   lv_obj_align(canvas, LV_ALIGN_LEFT_MID, 4, 0);
-  lv_obj_set_style_border_width(canvas, 2, 0);
-  lv_obj_set_style_border_color(canvas, lv_palette_darken(LV_PALETTE_GREY, 2), 0);
-  lv_obj_set_style_radius(canvas, 4, 0);
-  lv_canvas_fill_bg(canvas, lv_color_make(30, 30, 30), LV_OPA_COVER);
+  lv_obj_set_style_border_width(canvas, 1, 0);
+  lv_obj_set_style_border_color(canvas, lv_color_hex(TC_BORDER), 0);
+  lv_obj_set_style_radius(canvas, 14, 0);
+  lv_canvas_fill_bg(canvas, lv_color_hex(TC_CARD), LV_OPA_COVER);
 
   // The canvas (an lv_img) isn't clickable, so a tap on the bed map routes up to
   // the nearest clickable ancestor - panel_cont. Handle taps there and hit-test
@@ -84,6 +84,35 @@ ExcludeObjectPanel::ExcludeObjectPanel(KWebSocketClient &websocket_client, std::
   lv_obj_set_style_text_align(status_label, LV_TEXT_ALIGN_CENTER, 0);
 
   lv_obj_set_width(back_btn.get_container(), LV_PCT(80));
+
+  if (KUtils::is_portrait()) {
+    lv_obj_set_style_pad_all(panel_cont, 10, 0);
+    lv_obj_set_style_pad_row(panel_cont, 8, 0);
+    lv_obj_set_flex_flow(panel_cont, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_flex_align(panel_cont, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+
+    lv_obj_set_parent(title_label, panel_cont);
+    lv_obj_move_to_index(title_label, 0);
+    lv_obj_set_width(title_label, LV_PCT(100));
+    lv_label_set_long_mode(title_label, LV_LABEL_LONG_CLIP);
+    lv_obj_set_style_text_align(title_label, LV_TEXT_ALIGN_LEFT, 0);
+    lv_obj_set_style_text_color(title_label, lv_color_hex(TC_TITLE), 0);
+
+    lv_obj_move_to_index(canvas, 1);
+
+    lv_obj_set_parent(status_label, panel_cont);
+    lv_obj_move_to_index(status_label, 2);
+    lv_obj_set_width(status_label, LV_PCT(100));
+    lv_obj_set_style_text_font(status_label, &lv_font_montserrat_12, 0);
+    lv_obj_set_style_text_color(status_label, lv_color_hex(TC_TEXT2), 0);
+
+    lv_obj_set_parent(back_btn.get_container(), panel_cont);
+    lv_obj_move_to_index(back_btn.get_container(), 3);
+    back_btn.make_wide(NULL, 0);
+    lv_obj_set_size(back_btn.get_container(), LV_PCT(100), 42);
+
+    lv_obj_add_flag(info_cont, LV_OBJ_FLAG_HIDDEN);
+  }
 
   ws.register_notify_update(this);
 }
@@ -151,7 +180,7 @@ lv_point_t ExcludeObjectPanel::to_px(double mx, double my) {
 
 void ExcludeObjectPanel::redraw() {
   obj_boxes.clear();
-  lv_canvas_fill_bg(canvas, lv_color_make(30, 30, 30), LV_OPA_COVER);
+  lv_canvas_fill_bg(canvas, lv_color_hex(TC_CARD), LV_OPA_COVER);
 
   // Bed outline.
   lv_point_t bl = to_px(bed_min_x, bed_min_y);
@@ -159,7 +188,7 @@ void ExcludeObjectPanel::redraw() {
   lv_draw_rect_dsc_t bed_dsc;
   lv_draw_rect_dsc_init(&bed_dsc);
   bed_dsc.bg_opa = LV_OPA_TRANSP;
-  bed_dsc.border_color = lv_palette_darken(LV_PALETTE_GREY, 2);
+  bed_dsc.border_color = lv_color_hex(TC_BORDER);
   bed_dsc.border_width = 2;
   bed_dsc.border_opa = LV_OPA_COVER;
   lv_canvas_draw_rect(canvas, tr.x, tr.y, bl.x - tr.x, bl.y - tr.y, &bed_dsc);
@@ -250,19 +279,26 @@ void ExcludeObjectPanel::redraw() {
     // Index number at the centroid of the bounding box.
     lv_draw_label_dsc_t lbl;
     lv_draw_label_dsc_init(&lbl);
-    lbl.color = lv_color_white();
+    lbl.color = lv_color_hex(TC_TITLE);
     lbl.font = &lv_font_montserrat_16;
     lv_canvas_draw_text(canvas, (x0 + x1) / 2 - 6, (y0 + y1) / 2 - 8, 20, &lbl,
                         std::to_string(idx + 1).c_str());
     idx++;
   }
 
-  lv_label_set_text(status_label,
-    fmt::format("#4caf50 Printing now#\n"
-                "#2196f3 Tap to exclude#\n"
-                "#b71c1c Excluded#\n\n"
-                "{} object(s), {} excluded",
-                (int)objects.size(), n_excluded).c_str());
+  if (KUtils::is_portrait()) {
+    lv_label_set_text(status_label,
+      fmt::format("#22c55e Printing#  |  #3b82f6 Tap to exclude#  |  #ef4444 Excluded#\n"
+                  "{} object(s), {} excluded",
+                  (int)objects.size(), n_excluded).c_str());
+  } else {
+    lv_label_set_text(status_label,
+      fmt::format("#4caf50 Printing now#\n"
+                  "#2196f3 Tap to exclude#\n"
+                  "#b71c1c Excluded#\n\n"
+                  "{} object(s), {} excluded",
+                  (int)objects.size(), n_excluded).c_str());
+  }
 
 }
 

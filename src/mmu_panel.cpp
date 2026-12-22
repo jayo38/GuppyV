@@ -77,13 +77,17 @@ MmuPanel::MmuPanel(KWebSocketClient &websocket, std::mutex &lock, ExtruderPanel 
   lv_obj_align(title, LV_ALIGN_TOP_LEFT, 4, 2);
 
   // gear (top right) -> MMU Settings
-  lv_obj_set_size(gear_btn, 40, 36);
+  lv_obj_set_size(gear_btn, 38, 34);
   lv_obj_align(gear_btn, LV_ALIGN_TOP_RIGHT, 0, 0);
   lv_obj_set_style_bg_color(gear_btn, lv_color_hex(TC_BTN_NEUTRAL), 0);
-  lv_obj_set_style_radius(gear_btn, 8, 0);
+  lv_obj_set_style_border_width(gear_btn, 1, 0);
+  lv_obj_set_style_border_color(gear_btn, lv_color_hex(TC_BORDER), 0);
+  lv_obj_set_style_shadow_width(gear_btn, 0, 0);
+  lv_obj_set_style_radius(gear_btn, 10, 0);
   lv_obj_t *gl = lv_label_create(gear_btn);
   lv_label_set_text(gl, LV_SYMBOL_SETTINGS);
-  lv_obj_set_style_text_font(gl, &lv_font_montserrat_20, 0);
+  lv_obj_set_style_text_font(gl, &lv_font_montserrat_18, 0);
+  lv_obj_set_style_text_color(gl, lv_color_hex(TC_TITLE), 0);
   lv_obj_center(gl);
   lv_obj_add_event_cb(gear_btn, [](lv_event_t *e) {
     ((MmuPanel *)e->user_data)->settings.foreground();
@@ -137,37 +141,38 @@ MmuPanel::MmuPanel(KWebSocketClient &websocket, std::mutex &lock, ExtruderPanel 
   // action buttons 3x2
   lv_obj_set_style_pad_all(btn_grid, 0, 0);
   lv_obj_set_style_pad_column(btn_grid, 6, 0);
-  lv_obj_set_style_pad_row(btn_grid, 10, 0);
+  lv_obj_set_style_pad_row(btn_grid, 6, 0);
   lv_obj_set_style_bg_opa(btn_grid, LV_OPA_TRANSP, 0);
   lv_obj_set_style_border_width(btn_grid, 0, 0);
   lv_obj_clear_flag(btn_grid, LV_OBJ_FLAG_SCROLLABLE);
-  lv_obj_set_size(btn_grid, lv_pct(100), 154);
+  lv_obj_set_size(btn_grid, lv_pct(100), 134);
   static lv_coord_t cols[] = {LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
-  static lv_coord_t rows[] = {72, 72, LV_GRID_TEMPLATE_LAST};
+  static lv_coord_t rows[] = {64, 64, LV_GRID_TEMPLATE_LAST};
   lv_obj_set_grid_dsc_array(btn_grid, cols, rows);
 
   ButtonContainer *btns[] = {&load_btn, &unload_btn, &eject_btn, &home_btn, &recover_btn, &extrude_btn};
   uint32_t accents[] = {TC_OK, TC_WARN, TC_DANGER, TC_ACCENT, TC_TEAL, TC_PURPLE};
-  back_btn.make_compact(44, 145);
+  back_btn.make_wide(NULL, 0);
+  lv_obj_set_size(back_btn.get_container(), lv_pct(100), 40);
   for (int i = 0; i < 6; i++) {
-    btns[i]->make_compact(44, 145);
+    btns[i]->make_compact(34, 130);
     btns[i]->set_accent(lv_color_hex(accents[i]));
     lv_obj_set_grid_cell(btns[i]->get_container(), LV_GRID_ALIGN_STRETCH, i % 3, 1,
                          LV_GRID_ALIGN_STRETCH, i / 3, 1);
   }
-  lv_obj_align(btn_grid, LV_ALIGN_TOP_MID, 0, 212);
-  lv_obj_align(back_btn.get_container(), LV_ALIGN_BOTTOM_RIGHT, 0, -4);
+  lv_obj_align(btn_grid, LV_ALIGN_TOP_MID, 0, 210);
+  lv_obj_align(back_btn.get_container(), LV_ALIGN_BOTTOM_MID, 0, 0);
 
-  // non-gate sensors (extruder, toolhead...) as chips, bottom-left
+  // non-gate sensors (extruder, toolhead...) as chips, above Back
   lv_obj_set_style_pad_all(sensors_cont, 0, 0);
-  lv_obj_set_style_pad_column(sensors_cont, 4, 0);
+  lv_obj_set_style_pad_column(sensors_cont, 6, 0);
   lv_obj_set_style_pad_row(sensors_cont, 4, 0);
   lv_obj_set_style_bg_opa(sensors_cont, LV_OPA_TRANSP, 0);
   lv_obj_set_style_border_width(sensors_cont, 0, 0);
   lv_obj_clear_flag(sensors_cont, LV_OBJ_FLAG_SCROLLABLE);
-  lv_obj_set_size(sensors_cont, 166, LV_SIZE_CONTENT);
+  lv_obj_set_size(sensors_cont, lv_pct(100), LV_SIZE_CONTENT);
   lv_obj_set_flex_flow(sensors_cont, LV_FLEX_FLOW_ROW_WRAP);
-  lv_obj_align(sensors_cont, LV_ALIGN_BOTTOM_LEFT, 0, -24);
+  lv_obj_align(sensors_cont, LV_ALIGN_BOTTOM_LEFT, 0, -46);
 
   build_strip_and_pause();
 
@@ -220,22 +225,26 @@ void MmuPanel::build_gates() {
     g.sensor = lv_obj_create(g.card);
     lv_obj_add_flag(g.sensor, LV_OBJ_FLAG_FLOATING | LV_OBJ_FLAG_HIDDEN);
     lv_obj_clear_flag(g.sensor, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_set_size(g.sensor, 12, 12);
+    lv_obj_set_size(g.sensor, 8, 8);
     lv_obj_set_style_radius(g.sensor, LV_RADIUS_CIRCLE, 0);
-    lv_obj_set_style_border_width(g.sensor, 2, 0);
-    lv_obj_align(g.sensor, LV_ALIGN_TOP_RIGHT, 0, 0);
+    lv_obj_set_style_border_width(g.sensor, 1, 0);
+    lv_obj_align(g.sensor, LV_ALIGN_TOP_RIGHT, -1, 1);
 
-    lv_obj_t *num = lv_label_create(g.card);
-    lv_label_set_text_fmt(num, "%d", i);
-    lv_obj_set_style_text_font(num, &lv_font_montserrat_16, 0);
-    lv_obj_set_style_text_color(num, lv_color_hex(TC_TITLE), 0);
-
+    /* Anillo grueso de carrete estilo Bambu AMS / Anycubic ACE con numero dentro */
     g.swatch = lv_obj_create(g.card);
-    lv_obj_set_size(g.swatch, 26, 26);
+    lv_obj_set_size(g.swatch, 36, 36);
     lv_obj_set_style_radius(g.swatch, LV_RADIUS_CIRCLE, 0);
-    lv_obj_set_style_border_width(g.swatch, 2, 0);
+    lv_obj_set_style_bg_color(g.swatch, lv_color_hex(TC_DEEP), 0);
+    lv_obj_set_style_bg_opa(g.swatch, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_width(g.swatch, 5, 0);
     lv_obj_set_style_border_color(g.swatch, lv_color_hex(TC_MUTED), 0);
+    lv_obj_set_style_pad_all(g.swatch, 0, 0);
     lv_obj_clear_flag(g.swatch, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_t *num = lv_label_create(g.swatch);
+    lv_label_set_text_fmt(num, "%d", i);
+    lv_obj_set_style_text_font(num, &lv_font_montserrat_14, 0);
+    lv_obj_set_style_text_color(num, lv_color_hex(TC_WHITE), 0);
+    lv_obj_center(num);
 
     g.tool = lv_label_create(g.card);
     lv_obj_set_style_text_font(g.tool, &lv_font_montserrat_12, 0);
@@ -310,44 +319,47 @@ void MmuPanel::build_strip_and_pause() {
   lv_label_set_text(edit_hint, "Hold a gate to edit");
   lv_obj_set_style_text_font(edit_hint, &lv_font_montserrat_10, 0);
   lv_obj_set_style_text_color(edit_hint, lv_color_hex(TC_MUTED), 0);
-  lv_obj_align(edit_hint, LV_ALIGN_TOP_LEFT, 4, 362);
+  lv_obj_align(edit_hint, LV_ALIGN_TOP_LEFT, 2, 350);
 
-  // red card under the buttons, left of Back / above the sensor chips
+  // red card under the buttons, full width above Back
   pause_card = lv_obj_create(cont);
-  lv_obj_set_size(pause_card, 172, 52);
+  lv_obj_set_size(pause_card, lv_pct(100), 66);
   lv_obj_set_style_radius(pause_card, 10, 0);
-  lv_obj_set_style_pad_all(pause_card, 4, 0);
+  lv_obj_set_style_pad_hor(pause_card, 8, 0);
+  lv_obj_set_style_pad_ver(pause_card, 5, 0);
   lv_obj_set_style_bg_color(pause_card, lv_color_hex(TC_DANGER_DARK), 0);
   lv_obj_set_style_bg_opa(pause_card, LV_OPA_COVER, 0);
-  lv_obj_set_style_border_width(pause_card, 2, 0);
+  lv_obj_set_style_border_width(pause_card, 1, 0);
   lv_obj_set_style_border_color(pause_card, lv_color_hex(TC_DANGER), 0);
   lv_obj_clear_flag(pause_card, LV_OBJ_FLAG_SCROLLABLE);
-  lv_obj_align(pause_card, LV_ALIGN_TOP_LEFT, 0, 362);
+  lv_obj_align(pause_card, LV_ALIGN_TOP_MID, 0, 350);
 
   pause_reason = lv_label_create(pause_card);
-  lv_obj_set_width(pause_reason, 160);
-  lv_label_set_long_mode(pause_reason, LV_LABEL_LONG_SCROLL_CIRCULAR);
+  lv_obj_set_width(pause_reason, lv_pct(100));
+  lv_label_set_long_mode(pause_reason, LV_LABEL_LONG_DOT);
   lv_obj_set_style_text_font(pause_reason, &lv_font_montserrat_12, 0);
-  lv_obj_set_style_text_color(pause_reason, lv_color_hex(TC_WHITE), 0);
+  lv_obj_set_style_text_color(pause_reason, lv_color_white(), 0);
   lv_obj_align(pause_reason, LV_ALIGN_TOP_LEFT, 0, 0);
 
   pause_hint = lv_label_create(pause_card);
-  lv_obj_set_width(pause_hint, 160);
-  lv_label_set_long_mode(pause_hint, LV_LABEL_LONG_SCROLL_CIRCULAR);
+  lv_obj_set_width(pause_hint, lv_pct(100));
+  lv_label_set_long_mode(pause_hint, LV_LABEL_LONG_DOT);
   lv_obj_set_style_text_font(pause_hint, &lv_font_montserrat_10, 0);
-  lv_obj_set_style_text_color(pause_hint, lv_color_hex(TC_TEXT2), 0);
-  lv_obj_align(pause_hint, LV_ALIGN_TOP_LEFT, 0, 14);
+  lv_obj_set_style_text_color(pause_hint, lv_color_hex(0xFEE2E2), 0);
+  lv_obj_align(pause_hint, LV_ALIGN_TOP_LEFT, 0, 15);
 
   const char *names[2] = {"Unlock", "Recover"};
   for (int i = 0; i < 2; i++) {
     lv_obj_t *b = lv_btn_create(pause_card);
-    lv_obj_set_size(b, 78, 18);
+    lv_obj_set_size(b, 114, 22);
     lv_obj_set_style_radius(b, 8, 0);
+    lv_obj_set_style_shadow_width(b, 0, 0);
     lv_obj_set_style_bg_color(b, lv_color_hex(i == 0 ? TC_WARN : TC_TEAL), 0);
     lv_obj_align(b, i == 0 ? LV_ALIGN_BOTTOM_LEFT : LV_ALIGN_BOTTOM_RIGHT, 0, 0);
     lv_obj_t *l = lv_label_create(b);
     lv_label_set_text(l, names[i]);
     lv_obj_set_style_text_font(l, &lv_font_montserrat_12, 0);
+    lv_obj_set_style_text_color(l, lv_color_hex(TC_DEEP), 0);
     lv_obj_center(l);
     lv_obj_set_user_data(b, (void *)(intptr_t)i);
     lv_obj_add_event_cb(b, [](lv_event_t *e) {
@@ -366,9 +378,9 @@ void MmuPanel::refresh_strip(int fpos) {
   for (int i = 0; i < 5; i++) {
     lv_obj_t *c = strip_chip[i];
     uint32_t bg, bd, tx;
-    if (st < 0 || i > st) { bg = TC_CARD; bd = TC_CARD; tx = TC_MUTED; }
-    else if (i == st)     { bg = TC_OK;   bd = TC_OK;   tx = TC_WHITE; }
-    else                  { bg = TC_CARD; bd = TC_OK;   tx = TC_OK; }
+    if (st < 0 || i > st) { bg = TC_CARD;  bd = TC_BORDER; tx = TC_MUTED; }
+    else if (i == st)     { bg = TC_OK;    bd = TC_OK;     tx = TC_DEEP; }
+    else                  { bg = TC_OK_BG; bd = TC_OK_BORDER; tx = TC_OK; }
     lv_obj_set_style_bg_color(c, lv_color_hex(bg), 0);
     lv_obj_set_style_border_color(c, lv_color_hex(bd), 0);
     lv_obj_set_style_text_color(c, lv_color_hex(tx), 0);
@@ -384,24 +396,23 @@ void MmuPanel::refresh_pause(bool enabled) {
     lv_label_set_text(pause_hint, hint.empty() ? "Fix the problem, then Unlock" : hint.c_str());
     lv_obj_clear_flag(pause_card, LV_OBJ_FLAG_HIDDEN);
     lv_obj_add_flag(edit_hint, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_add_flag(sensors_cont, LV_OBJ_FLAG_HIDDEN);
   } else {
     lv_obj_add_flag(pause_card, LV_OBJ_FLAG_HIDDEN);
     lv_obj_clear_flag(edit_hint, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_clear_flag(sensors_cont, LV_OBJ_FLAG_HIDDEN);
   }
 }
 
+/* Happy Hare 4.x filament_pos enum (coincide con strip_stage):
+ * 0 Unloaded, 1 Gate, 2-4 Bowden, 5-9 Extruder, 10 Nozzle/Loaded */
 static const char *filament_pos_text(int p) {
-  switch (p) {
-  case -1: return "Unknown";
-  case 0:  return "Unloaded";
-  case 1: case 2: case 3: return "In gate";
-  case 4: case 5: return "In bowden";
-  case 6: case 7: return "At extruder";
-  case 8: return "In extruder";
-  case 9: return "Unloaded";
-  case 10: return "Loaded";
-  default: return "";
-  }
+  if (p < 0)  return "Unknown";
+  if (p == 0) return "Unloaded";
+  if (p == 1) return "In gate";
+  if (p <= 4) return "In bowden";
+  if (p <= 9) return "In extruder";
+  return "Loaded";
 }
 
 void MmuPanel::refresh() {
@@ -458,18 +469,18 @@ void MmuPanel::refresh() {
     lv_color_t c;
     std::string cs = (i < (int)col.size() && col[i].is_string()) ? col[i].template get<std::string>() : "";
     if (parse_color(cs, c)) {
-      lv_obj_set_style_bg_color(gw.swatch, c, 0);
-      lv_obj_set_style_bg_opa(gw.swatch, LV_OPA_COVER, 0);
+      lv_obj_set_style_border_color(gw.swatch, c, 0);
     } else {
-      lv_obj_set_style_bg_opa(gw.swatch, LV_OPA_TRANSP, 0);
+      lv_obj_set_style_border_color(gw.swatch, lv_color_hex(TC_BORDER), 0);
     }
 
     std::string m = (i < (int)mat.size() && mat[i].is_string()) ? mat[i].template get<std::string>() : "";
     lv_label_set_text(gw.material, m.empty() ? " " : m.c_str());
 
     bool sel = (i == gate);
-    lv_obj_set_style_border_color(gw.card, lv_color_hex(sel ? TC_OK : TC_CARD), 0);
-    lv_obj_set_style_bg_color(gw.card, sel ? lv_color_mix(lv_color_hex(TC_OK), lv_color_hex(TC_CARD), 90)
+    lv_obj_set_style_border_width(gw.card, sel ? 2 : 1, 0);
+    lv_obj_set_style_border_color(gw.card, lv_color_hex(sel ? TC_OK : TC_BORDER), 0);
+    lv_obj_set_style_bg_color(gw.card, sel ? lv_color_mix(lv_color_hex(TC_OK), lv_color_hex(TC_CARD), 55)
                                            : lv_color_hex(TC_CARD), 0);
     lv_obj_set_style_opa(gw.card, enabled ? LV_OPA_COVER : LV_OPA_50, 0);
   }
@@ -490,8 +501,9 @@ void MmuPanel::refresh() {
   if (jbool(mmu, "has_bypass", false)) {
     lv_obj_clear_flag(bypass_card, LV_OBJ_FLAG_HIDDEN);
     bool sel = gate == GATE_BYPASS;
-    lv_obj_set_style_border_color(bypass_card, lv_color_hex(sel ? TC_OK : TC_CARD), 0);
-    lv_obj_set_style_bg_color(bypass_card, sel ? lv_color_mix(lv_color_hex(TC_OK), lv_color_hex(TC_CARD), 90)
+    lv_obj_set_style_border_width(bypass_card, sel ? 2 : 1, 0);
+    lv_obj_set_style_border_color(bypass_card, lv_color_hex(sel ? TC_OK : TC_BORDER), 0);
+    lv_obj_set_style_bg_color(bypass_card, sel ? lv_color_mix(lv_color_hex(TC_OK), lv_color_hex(TC_CARD), 55)
                                                : lv_color_hex(TC_CARD), 0);
   } else {
     lv_obj_add_flag(bypass_card, LV_OBJ_FLAG_HIDDEN);
@@ -530,9 +542,10 @@ void MmuPanel::refresh_sensors() {
     if (!chip) break;
     bool on = it.value().is_boolean() && it.value().template get<bool>();
     bool known = it.value().is_boolean();
-    lv_obj_set_style_bg_color(chip, lv_color_hex(on ? TC_OK : TC_CARD), 0);
-    lv_obj_set_style_border_color(chip, lv_color_hex(on ? TC_OK : TC_MUTED), 0);
-    lv_obj_set_style_text_color(chip, lv_color_hex(on ? TC_WHITE : (known ? TC_TEXT2 : TC_MUTED)), 0);
+    lv_obj_set_style_bg_color(chip, lv_color_hex(on ? TC_OK_BG : TC_CARD), 0);
+    lv_obj_set_style_border_width(chip, 1, 0);
+    lv_obj_set_style_border_color(chip, lv_color_hex(on ? TC_OK : TC_BORDER), 0);
+    lv_obj_set_style_text_color(chip, lv_color_hex(on ? TC_OK : (known ? TC_TEXT2 : TC_MUTED)), 0);
   }
 }
 
@@ -629,6 +642,11 @@ void MmuPanel::open_editor(int g) {
   ed_label(ed, "Spoolman spool");
   ed_spool_dd = lv_dropdown_create(ed);
   lv_obj_set_width(ed_spool_dd, lv_pct(100));
+  lv_obj_set_style_bg_color(ed_spool_dd, lv_color_hex(TC_CARD), 0);
+  lv_obj_set_style_border_width(ed_spool_dd, 1, 0);
+  lv_obj_set_style_border_color(ed_spool_dd, lv_color_hex(TC_BORDER), 0);
+  lv_obj_set_style_radius(ed_spool_dd, 10, 0);
+  lv_obj_set_style_text_color(ed_spool_dd, lv_color_hex(TC_TITLE), 0);
   lv_dropdown_set_options(ed_spool_dd, "Loading...");
   lv_obj_set_style_max_height(lv_dropdown_get_list(ed_spool_dd), 300, 0);
   lv_obj_add_event_cb(ed_spool_dd, [](lv_event_t *e) {
@@ -648,13 +666,27 @@ void MmuPanel::open_editor(int g) {
   lv_textarea_set_one_line(ed_mat, true);
   lv_textarea_set_max_length(ed_mat, 24);
   lv_obj_set_width(ed_mat, lv_pct(100));
+  lv_obj_set_style_bg_color(ed_mat, lv_color_hex(TC_CARD), 0);
+  lv_obj_set_style_border_width(ed_mat, 1, 0);
+  lv_obj_set_style_border_color(ed_mat, lv_color_hex(TC_BORDER), 0);
+  lv_obj_set_style_radius(ed_mat, 10, 0);
+  lv_obj_set_style_text_color(ed_mat, lv_color_hex(TC_TITLE), 0);
   lv_textarea_set_text(ed_mat, jm.is_string() ? jm.get<std::string>().c_str() : "");
   lv_obj_add_event_cb(ed_mat, ta_cb, LV_EVENT_CLICKED, this);
 
   lv_obj_t *bm = lv_btnmatrix_create(ed);
   lv_btnmatrix_set_map(bm, MATERIALS);
   lv_obj_set_size(bm, lv_pct(100), 76);
-  lv_obj_set_style_pad_all(bm, 3, 0);
+  lv_obj_set_style_bg_color(bm, lv_color_hex(TC_CARD), LV_PART_MAIN);
+  lv_obj_set_style_border_width(bm, 1, LV_PART_MAIN);
+  lv_obj_set_style_border_color(bm, lv_color_hex(TC_BORDER), LV_PART_MAIN);
+  lv_obj_set_style_radius(bm, 12, LV_PART_MAIN);
+  lv_obj_set_style_pad_all(bm, 4, LV_PART_MAIN);
+  lv_obj_set_style_pad_gap(bm, 4, LV_PART_MAIN);
+  lv_obj_set_style_bg_color(bm, lv_color_hex(TC_BTN_NEUTRAL), LV_PART_ITEMS);
+  lv_obj_set_style_bg_color(bm, lv_color_hex(TC_CARD_PRESSED), LV_PART_ITEMS | LV_STATE_PRESSED);
+  lv_obj_set_style_radius(bm, 8, LV_PART_ITEMS);
+  lv_obj_set_style_text_color(bm, lv_color_hex(TC_TITLE), LV_PART_ITEMS);
   lv_obj_add_event_cb(bm, [](lv_event_t *e) {
     MmuPanel *self = (MmuPanel*)e->user_data;
     lv_obj_t *b = lv_event_get_target(e);
@@ -695,8 +727,19 @@ void MmuPanel::open_editor(int g) {
   lv_btnmatrix_set_map(ed_status, STATUS_BTNS);
   lv_btnmatrix_set_btn_ctrl_all(ed_status, LV_BTNMATRIX_CTRL_CHECKABLE);
   lv_btnmatrix_set_one_checked(ed_status, true);
-  lv_obj_set_size(ed_status, lv_pct(100), 44);
-  lv_obj_set_style_pad_all(ed_status, 3, 0);
+  lv_obj_set_size(ed_status, lv_pct(100), 42);
+  lv_obj_set_style_bg_color(ed_status, lv_color_hex(TC_CARD), LV_PART_MAIN);
+  lv_obj_set_style_border_width(ed_status, 1, LV_PART_MAIN);
+  lv_obj_set_style_border_color(ed_status, lv_color_hex(TC_BORDER), LV_PART_MAIN);
+  lv_obj_set_style_radius(ed_status, 12, LV_PART_MAIN);
+  lv_obj_set_style_pad_all(ed_status, 3, LV_PART_MAIN);
+  lv_obj_set_style_pad_gap(ed_status, 3, LV_PART_MAIN);
+  lv_obj_set_style_bg_opa(ed_status, LV_OPA_TRANSP, LV_PART_ITEMS);
+  lv_obj_set_style_bg_opa(ed_status, LV_OPA_COVER, LV_PART_ITEMS | LV_STATE_CHECKED);
+  lv_obj_set_style_bg_color(ed_status, lv_color_hex(TC_BTN_PRIMARY), LV_PART_ITEMS | LV_STATE_CHECKED);
+  lv_obj_set_style_radius(ed_status, 9, LV_PART_ITEMS);
+  lv_obj_set_style_text_color(ed_status, lv_color_hex(TC_TEXT2), LV_PART_ITEMS);
+  lv_obj_set_style_text_color(ed_status, lv_color_white(), LV_PART_ITEMS | LV_STATE_CHECKED);
   if (js.is_number()) lv_btnmatrix_set_btn_ctrl(ed_status, js.get<int>() == 0 ? 0 : 1, LV_BTNMATRIX_CTRL_CHECKED);
   }
 
@@ -711,10 +754,15 @@ void MmuPanel::open_editor(int g) {
   const char *names[] = {"Cancel", "Save"};
   for (int i = 0; i < 2; i++) {
     lv_obj_t *b = lv_btn_create(row);
-    lv_obj_set_size(b, lv_pct(46), 42);
+    lv_obj_set_size(b, lv_pct(47), 42);
     lv_obj_set_style_bg_color(b, lv_color_hex(i ? TC_BTN_PRIMARY : TC_BTN_NEUTRAL), 0);
+    lv_obj_set_style_border_width(b, i ? 0 : 1, 0);
+    lv_obj_set_style_border_color(b, lv_color_hex(TC_BORDER), 0);
+    lv_obj_set_style_radius(b, 12, 0);
+    lv_obj_set_style_shadow_width(b, 0, 0);
     lv_obj_t *l = lv_label_create(b);
     lv_label_set_text(l, names[i]);
+    lv_obj_set_style_text_color(l, i ? lv_color_white() : lv_color_hex(TC_TITLE), 0);
     lv_obj_center(l);
     lv_obj_add_event_cb(b, i ? (lv_event_cb_t)[](lv_event_t *e) { ((MmuPanel*)e->user_data)->save_editor(); }
                              : (lv_event_cb_t)[](lv_event_t *e) { ((MmuPanel*)e->user_data)->close_editor(); },
@@ -908,7 +956,7 @@ void MmuPanel::handle_gate(lv_event_t *e) {
     int fpos = jint(mmu, "filament_pos", 0);
     int cur = jint(mmu, "gate", -1);
     if (cur == GATE_BYPASS) return;
-    if (fpos != 0 && fpos != 9) {
+    if (fpos != 0) {
       static const char *btns[] = {"Unload + bypass", "Force (nothing loaded)", "Cancel", ""};
       std::string msg = fmt::format("Filament from gate {} may still be loaded ({}).\n"
                                     "Unload it first, or force if it is already out?",

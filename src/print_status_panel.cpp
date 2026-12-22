@@ -237,7 +237,14 @@ PrintStatusPanel::PrintStatusPanel(KWebSocketClient &websocket_client,
       lv_obj_set_style_bg_opa(c, LV_OPA_TRANSP, 0);
       lv_obj_set_style_pad_ver(c, 0, 0);
       lv_obj_set_style_text_font(c, &lv_font_montserrat_14, 0);
-      lv_img_set_zoom(lv_obj_get_child(c, 0), 64);
+      lv_obj_t *im = lv_obj_get_child(c, 0);
+      const lv_img_dsc_t *dsc = (const lv_img_dsc_t *)lv_img_get_src(im);
+      uint16_t z = (dsc && dsc->header.w > 0) ? (uint16_t)(16 * 256 / dsc->header.w) : 136;
+      lv_img_set_size_mode(im, LV_IMG_SIZE_MODE_REAL);
+      lv_img_set_zoom(im, z);
+      lv_obj_align(im, LV_ALIGN_LEFT_MID, 0, 0);
+      lv_obj_set_style_img_recolor(im, lv_color_hex(TC_TEXT2), 0);
+      lv_obj_set_style_img_recolor_opa(im, LV_OPA_COVER, 0);
     }
 
     // --- botones: fila 1 Pause/Resume + Cancel, fila 2 resto ---
@@ -262,7 +269,8 @@ PrintStatusPanel::PrintStatusPanel(KWebSocketClient &websocket_client,
     resume_btn.set_text(LV_SYMBOL_PLAY "  Resume");
     cancel_btn.set_text(LV_SYMBOL_STOP "  Cancel");
     emergency_btn.set_text("E-Stop");
-    pause_btn.set_accent(lv_color_hex(TC_MUTED));
+    finetune_btn.set_text("Tune");
+    pause_btn.set_accent(lv_color_hex(TC_TEXT2));
     resume_btn.set_accent(lv_color_hex(TC_OK));
     cancel_btn.set_accent(lv_color_hex(TC_DANGER));
     ButtonContainer *top[] = {&pause_btn, &resume_btn, &cancel_btn};
@@ -272,6 +280,8 @@ PrintStatusPanel::PrintStatusPanel(KWebSocketClient &websocket_client,
       lv_obj_set_size(b->get_container(), LV_PCT(48), 44);
       lv_obj_set_flex_grow(b->get_container(), 0);
     }
+    lv_obj_set_style_text_color(cancel_btn.get_label(),
+      tc_pal.dark ? lv_color_hex(0xFCA5A5) : lv_color_hex(TC_DANGER), 0);
     ButtonContainer *rest[] = {&finetune_btn, &objects_btn, &emergency_btn, &back_btn};
     for (ButtonContainer *b : rest) {
       b->make_wide(NULL, 0);

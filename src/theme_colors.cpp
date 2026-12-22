@@ -15,91 +15,95 @@ static uint32_t mix(uint32_t a, uint32_t b, float t) {
 }
 
 static void base_common(TcPalette &p) {
-  p.WARN = 0xF4B740; p.TEAL = 0x2EC4B6; p.DANGER = 0xEF5350; p.DANGER_DARK = 0xEF5350;
-  p.PURPLE = 0xA66BFF; p.OK = 0x34C98B; p.YELLOW = 0xFFC94D; p.CYAN = 0x5BC8FF;
-  p.ORANGE = 0xFF9A1F; p.ORANGE2 = 0xFF8A3D; p.CORAL = 0xFF5A5F; p.INDIGO = 0x7C8CFF;
-  p.BLUE2 = 0x5B8CFF;
+  p.WARN = 0xF59E0B; p.TEAL = 0x14B8A6; p.DANGER = 0xEF4444; p.DANGER_DARK = 0x991B1B;
+  p.PURPLE = 0xA855F7; p.OK = 0x22C55E; p.YELLOW = 0xFACC15; p.CYAN = 0x38BDF8;
+  p.ORANGE = 0xFF6B35; p.ORANGE2 = 0xFB923C; p.CORAL = 0xF43F5E; p.INDIGO = 0x818CF8;
+  p.BLUE2 = 0x60A5FA;
 }
 
 static void theme_medio(TcPalette &p) {
+  /* Grafito 2026 calibrado para LCD de bajo contraste (alternativa al negro puro). */
   base_common(p);
   p.dark = true;
-  p.BG = 0x445465;
-  p.CARD = p.BORDER = p.CARD_HI = 0x596B7E;
-  p.BACK_BG = p.BTN_NEUTRAL = p.PILL = p.CARD_PRESSED = 0x6B7F94;
-  p.DEEP = 0x34414F; p.DISABLED = 0x58636F; p.LINE = 0x56687B; p.BAR_BG = 0x3A4858;
-  p.SCROLL_TRACK = 0x56687B; p.JOY_GRAD = 0x506276; p.ROW_ALT = 0x4C5D70;
-  p.CONSOLE_BG = 0x3A4858;
-  p.TITLE = 0xF2F6FA; p.TEXT2 = p.MUTED = 0xC6D0DA; p.WHITE = 0xFFFFFF;
-  p.TEXT_HI = 0xF2F6FA; p.TEXT_TABLE = 0xEEF2F6; p.CONSOLE_TEXT = 0xDDE4EB;
-  p.SEL_TEXT = 0xD4DCE5; p.ICON_DISABLED = 0x9AA6B2; p.WARN_TEXT = 0xF5E8C4;
+  p.BG = 0x141821;
+  p.CARD = 0x1E2432; p.CARD_HI = 0x262E3F; p.BORDER = 0x334057;
+  p.BACK_BG = 0x252D3E; p.BTN_NEUTRAL = 0x252D3E; p.PILL = 0x252D3E; p.CARD_PRESSED = 0x323D52;
+  p.DEEP = 0x0F131B; p.DISABLED = 0x202634; p.LINE = 0x2A3347; p.BAR_BG = 0x10141C;
+  p.SCROLL_TRACK = 0x2A3347; p.JOY_GRAD = 0x232B3B; p.ROW_ALT = 0x191F2B;
+  p.CONSOLE_BG = 0x0F131B;
+  p.TITLE = 0xF1F5F9; p.TEXT2 = 0x9CA9BC; p.MUTED = 0x768396; p.WHITE = 0xFFFFFF;
+  p.TEXT_HI = 0xE8EEF5; p.TEXT_TABLE = 0xE2E8F0; p.CONSOLE_TEXT = 0xD5DCE6;
+  p.SEL_TEXT = 0xC2CDDC; p.ICON_DISABLED = 0x64748B; p.WARN_TEXT = 0xFDE68A;
 }
 
 static void theme_oscuro(TcPalette &p) {
+  /* Negro carbon 2026 (estilo iOS / Spotify / Bambu Lab):
+   * fondo negro profundo con tarjetas y bordes de alto contraste. */
   base_common(p);
   p.dark = true;
-  p.BG = 0x293746;
-  p.CARD = p.BORDER = p.CARD_HI = 0x3A4B5E;
-  p.BACK_BG = p.BTN_NEUTRAL = p.PILL = p.CARD_PRESSED = 0x4A5D72;
-  p.DEEP = 0x1F2A36; p.DISABLED = 0x3F4A57; p.LINE = 0x3A4859; p.BAR_BG = 0x222E3B;
-  p.SCROLL_TRACK = 0x3A4859; p.JOY_GRAD = 0x34445A; p.ROW_ALT = 0x304050;
-  p.CONSOLE_BG = 0x222E3B;
-  p.TITLE = 0xF1F4F8; p.TEXT2 = p.MUTED = 0xA9B6C4; p.WHITE = 0xFFFFFF;
-  p.TEXT_HI = 0xE6EBF5; p.TEXT_TABLE = 0xE6EAF2; p.CONSOLE_TEXT = 0xC4CCD8;
-  p.SEL_TEXT = 0xBCC6D4; p.ICON_DISABLED = 0x8A96A3; p.WARN_TEXT = 0xEEDDB4;
+  p.BG = 0x080B10;
+  p.CARD = 0x151A24; p.CARD_HI = 0x1D2432; p.BORDER = 0x2B364B;
+  p.BACK_BG = 0x1E2534; p.BTN_NEUTRAL = 0x1E2534; p.PILL = 0x1E2534; p.CARD_PRESSED = 0x2D384D;
+  p.DEEP = 0x0E121A; p.DISABLED = 0x181D27; p.LINE = 0x222B3C; p.BAR_BG = 0x0D1017;
+  p.SCROLL_TRACK = 0x222B3C; p.JOY_GRAD = 0x1B2230; p.ROW_ALT = 0x121721;
+  p.CONSOLE_BG = 0x0C1017;
+  p.TITLE = 0xF8FAFC; p.TEXT2 = 0x94A3B8; p.MUTED = 0x64748B; p.WHITE = 0xFFFFFF;
+  p.TEXT_HI = 0xEFF4FA; p.TEXT_TABLE = 0xE2E8F0; p.CONSOLE_TEXT = 0xD8E0EA;
+  p.SEL_TEXT = 0xC0CAD8; p.ICON_DISABLED = 0x525D6E; p.WARN_TEXT = 0xFDE68A;
 }
 
 static void theme_claro(TcPalette &p) {
+  /* Light 2026 estilo iOS: fondo gris hielo suave + tarjetas blancas puras + bordes limpios */
   p.dark = false;
-  p.BG = 0xD8DFE6;
-  p.CARD = p.BORDER = p.CARD_HI = 0xC8D1DA;
-  p.BACK_BG = p.BTN_NEUTRAL = p.PILL = p.CARD_PRESSED = 0xB6C2CE;
-  p.DEEP = 0xBAC4CE; p.DISABLED = 0xC9CFD6; p.LINE = 0xBCC6D0; p.BAR_BG = 0xCBD3DB;
-  p.SCROLL_TRACK = 0xBCC6D0; p.JOY_GRAD = 0xC2CCD6; p.ROW_ALT = 0xCFD7DF;
-  p.CONSOLE_BG = 0xE6EBF0;
-  p.TITLE = 0x18212B; p.TEXT2 = 0x4A5866; p.MUTED = 0x56636F; p.WHITE = 0x18212B;
-  p.TEXT_HI = p.TEXT_TABLE = 0x1E2833; p.CONSOLE_TEXT = 0x26313D;
-  p.SEL_TEXT = 0x34404D; p.ICON_DISABLED = 0x8A949E; p.WARN_TEXT = 0x6B4E10;
+  p.BG = 0xEDF1F6;
+  p.CARD = 0xFFFFFF; p.CARD_HI = 0xF4F7FB; p.BORDER = 0xCBD5E1;
+  p.BACK_BG = 0xE2E8F0; p.BTN_NEUTRAL = 0xE2E8F0; p.PILL = 0xE2E8F0; p.CARD_PRESSED = 0xCBD5E1;
+  p.DEEP = 0xE2E8F0; p.DISABLED = 0xE2E8F0; p.LINE = 0xCBD5E1; p.BAR_BG = 0xF8FAFC;
+  p.SCROLL_TRACK = 0xCBD5E1; p.JOY_GRAD = 0xE2E8F0; p.ROW_ALT = 0xF1F5F9;
+  p.CONSOLE_BG = 0xFFFFFF;
+  p.TITLE = 0x161E29; p.TEXT2 = 0x4A5868; p.MUTED = 0x5B6978; p.WHITE = 0x161E29;
+  p.TEXT_HI = p.TEXT_TABLE = 0x1C2633; p.CONSOLE_TEXT = 0x24303D;
+  p.SEL_TEXT = 0x334150; p.ICON_DISABLED = 0x8E9AA8; p.WARN_TEXT = 0x6B4E10;
   // colores de estado mas oscuros para que se lean sobre fondo claro
-  p.WARN = 0xB7790F; p.TEAL = 0x168A80; p.DANGER = p.DANGER_DARK = 0xD03B38;
-  p.PURPLE = 0x7A45D6; p.OK = 0x17895A; p.YELLOW = 0xA87A00; p.CYAN = 0x1C86B8;
+  p.WARN = 0xB7790F; p.TEAL = 0x13887E; p.DANGER = p.DANGER_DARK = 0xD03B38;
+  p.PURPLE = 0x7A45D6; p.OK = 0x168A59; p.YELLOW = 0xA87A00; p.CYAN = 0x1A84B8;
   p.ORANGE = 0xC8650A; p.ORANGE2 = 0xC9561A; p.CORAL = 0xD33F44; p.INDIGO = 0x4E5CD0;
-  p.BLUE2 = 0x3E63D0;
+  p.BLUE2 = 0x3B66D6;
 }
 
 static uint32_t accent_of(const std::string &name) {
-  if (name == "red")    return 0xF0605D;
-  if (name == "green")  return 0x3DBE7A;
-  if (name == "purple") return 0x9B6BFF;
-  if (name == "pink")   return 0xEC5F9A;
-  return 0x5398FF; // blue
+  if (name == "red")    return 0xEF4444;
+  if (name == "green")  return 0x16A34A;
+  if (name == "purple") return 0xA855F7;
+  if (name == "pink")   return 0xEC4899;
+  return 0x3B82F6; // blue (iOS / Linear)
 }
 
 void tc_apply(const std::string &ui_theme, const std::string &accent) {
   TcPalette p{};
-  if (ui_theme == "oscuro")     theme_oscuro(p);
+  if (ui_theme == "medio")      theme_medio(p);
   else if (ui_theme == "claro") theme_claro(p);
-  else                          theme_medio(p);
+  else                          theme_oscuro(p);
 
   uint32_t acc = accent_of(accent);
-  if (!p.dark) acc = mix(acc, 0x000000, 0.75f);
+  if (!p.dark) acc = mix(acc, 0x000000, 0.78f);
   p.ACCENT = p.BTN_PRIMARY = p.BTN_PRIMARY2 = p.ACCENT_GRAD = acc;
-  p.ACCENT_LIGHT = p.dark ? mix(acc, 0xFFFFFF, 0.65f) : mix(acc, 0x000000, 0.8f);
-  p.ACCENT_BG  = mix(acc, p.BG, 0.35f);
-  p.ACCENT_BG2 = mix(acc, p.BG, 0.42f);
-  p.ACCENT_BG3 = mix(acc, p.BG, 0.25f);
-  p.TABLE_HEAD = mix(acc, p.BG, 0.20f);
+  p.ACCENT_LIGHT = p.dark ? mix(acc, 0xFFFFFF, 0.55f) : mix(acc, 0x000000, 0.8f);
+  p.ACCENT_BG  = mix(acc, p.CARD, p.dark ? 0.22f : 0.16f);
+  p.ACCENT_BG2 = mix(acc, p.CARD, p.dark ? 0.30f : 0.22f);
+  p.ACCENT_BG3 = mix(acc, p.BG,   p.dark ? 0.18f : 0.12f);
+  p.TABLE_HEAD = mix(acc, p.BG,   p.dark ? 0.18f : 0.12f);
 
   // fondos teñidos derivados del color de estado y el fondo
-  p.TEAL_BG   = mix(p.TEAL, p.BG, 0.30f);
-  p.TEAL_BG2  = mix(p.TEAL, p.BG, 0.15f);
-  p.WARN_BG   = mix(p.WARN, p.BG, 0.25f);
-  p.WARN_BG2  = mix(p.WARN, p.BG, 0.15f);
-  p.OK_BORDER = mix(p.OK, p.BG, 0.60f);
-  p.OK_BG     = mix(p.OK, p.BG, 0.45f);
+  p.TEAL_BG   = mix(p.TEAL, p.CARD, 0.22f);
+  p.TEAL_BG2  = mix(p.TEAL, p.BG,   0.15f);
+  p.WARN_BG   = mix(p.WARN, p.CARD, 0.20f);
+  p.WARN_BG2  = mix(p.WARN, p.BG,   0.14f);
+  p.OK_BORDER = mix(p.OK, p.CARD,   0.55f);
+  p.OK_BG     = mix(p.OK, p.CARD,   0.22f);
 
   tc_pal = p;
 }
 
 // Valores validos antes de leer la config (por si algo se crea antes).
-static struct TcInit { TcInit() { tc_apply("medio", "blue"); } } tc_init_once;
+static struct TcInit { TcInit() { tc_apply("oscuro", "blue"); } } tc_init_once;

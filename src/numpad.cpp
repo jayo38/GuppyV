@@ -1,3 +1,4 @@
+#include "theme_colors.h"
 #include "numpad.h"
 #include "spdlog/spdlog.h"
 #include "utils.h"
@@ -26,9 +27,15 @@ Numpad::Numpad(lv_obj_t *parent)
     lv_obj_add_flag(edit_cont, LV_OBJ_FLAG_FLOATING);
     lv_obj_set_size(edit_cont, LV_PCT(100), LV_PCT(80));
     lv_obj_align(edit_cont, LV_ALIGN_BOTTOM_MID, 0, 0);
+    lv_obj_set_style_bg_color(edit_cont, lv_color_hex(TC_BG), 0);
+    lv_obj_set_style_bg_opa(edit_cont, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_side(edit_cont, LV_BORDER_SIDE_TOP, 0);
+    lv_obj_set_style_border_width(edit_cont, 1, 0);
+    lv_obj_set_style_border_color(edit_cont, lv_color_hex(TC_BORDER), 0);
   }
   lv_obj_set_flex_flow(edit_cont, LV_FLEX_FLOW_COLUMN);
-  lv_obj_set_style_pad_all(edit_cont, 0, 0);
+  lv_obj_set_style_pad_all(edit_cont, KUtils::is_portrait() ? 8 : 0, 0);
+  lv_obj_set_style_pad_row(edit_cont, KUtils::is_portrait() ? 8 : 0, 0);
 
   {
     // fila superior: [ valor ] [ X ]  (X = salir sin cambiar nada)
@@ -36,16 +43,27 @@ Numpad::Numpad(lv_obj_t *parent)
     lv_obj_move_to_index(top, 0);
     lv_obj_clear_flag(top, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_set_size(top, LV_PCT(100), LV_SIZE_CONTENT);
+    lv_obj_set_style_bg_opa(top, LV_OPA_TRANSP, 0);
     lv_obj_set_style_pad_all(top, 0, 0);
+    lv_obj_set_style_pad_column(top, 8, 0);
     lv_obj_set_style_border_width(top, 0, 0);
     lv_obj_set_flex_flow(top, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(top, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_parent(input, top);
+    lv_obj_set_style_bg_color(input, lv_color_hex(TC_CARD), 0);
+    lv_obj_set_style_border_width(input, 1, 0);
+    lv_obj_set_style_border_color(input, lv_color_hex(TC_BORDER), 0);
+    lv_obj_set_style_radius(input, 10, 0);
+    lv_obj_set_style_text_font(input, &lv_font_montserrat_18, 0);
+    lv_obj_set_style_text_color(input, lv_color_hex(TC_TITLE), 0);
     lv_obj_t *x = lv_btn_create(top);
-    lv_obj_set_size(x, 48, 40);
-    lv_obj_set_style_bg_color(x, lv_palette_main(LV_PALETTE_RED), 0);
+    lv_obj_set_size(x, 48, 42);
+    lv_obj_set_style_bg_color(x, lv_color_hex(TC_DANGER), 0);
+    lv_obj_set_style_radius(x, 10, 0);
+    lv_obj_set_style_shadow_width(x, 0, 0);
     lv_obj_t *xl = lv_label_create(x);
     lv_label_set_text(xl, LV_SYMBOL_CLOSE);
+    lv_obj_set_style_text_color(xl, lv_color_white(), 0);
     lv_obj_center(xl);
     lv_obj_add_event_cb(x, [](lv_event_t *e) {
       Numpad *np = (Numpad*)e->user_data;
@@ -65,6 +83,21 @@ Numpad::Numpad(lv_obj_t *parent)
   
   lv_keyboard_set_mode(kb, LV_KEYBOARD_MODE_USER_1);
   lv_keyboard_set_textarea(kb, input);
+  if (KUtils::is_portrait()) {
+    lv_obj_set_flex_grow(kb, 1);
+    lv_obj_set_style_bg_opa(kb, LV_OPA_TRANSP, LV_PART_MAIN);
+    lv_obj_set_style_border_width(kb, 0, LV_PART_MAIN);
+    lv_obj_set_style_pad_all(kb, 0, LV_PART_MAIN);
+    lv_obj_set_style_pad_gap(kb, 6, LV_PART_MAIN);
+    lv_obj_set_style_bg_color(kb, lv_color_hex(TC_CARD), LV_PART_ITEMS);
+    lv_obj_set_style_bg_color(kb, lv_color_hex(TC_CARD_PRESSED), LV_PART_ITEMS | LV_STATE_PRESSED);
+    lv_obj_set_style_border_width(kb, 1, LV_PART_ITEMS);
+    lv_obj_set_style_border_color(kb, lv_color_hex(TC_BORDER), LV_PART_ITEMS);
+    lv_obj_set_style_radius(kb, 12, LV_PART_ITEMS);
+    lv_obj_set_style_shadow_width(kb, 0, LV_PART_ITEMS);
+    lv_obj_set_style_text_color(kb, lv_color_hex(TC_TITLE), LV_PART_ITEMS);
+    lv_obj_set_style_text_font(kb, &lv_font_montserrat_18, LV_PART_ITEMS);
+  }
 
   // lv_textarea_del_char() returns immediately (no VALUE_CHANGED) when cur_pos==0.
   // So if the keyboard fires VALUE_CHANGED for backspace but the textarea did NOT

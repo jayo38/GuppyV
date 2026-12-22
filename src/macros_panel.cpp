@@ -33,13 +33,15 @@ MacrosPanel::MacrosPanel(KWebSocketClient &c, std::mutex &l, lv_obj_t *parent,
 {
   lv_obj_set_size(cont, LV_PCT(100), LV_PCT(100));
   lv_obj_set_style_bg_color(cont, lv_color_hex(TC_BG), 0); lv_obj_set_style_bg_opa(cont, LV_OPA_COVER, 0);
-  lv_obj_set_style_pad_all(cont, 0, 0);
+  lv_obj_set_style_pad_all(cont, KUtils::is_portrait() ? 8 : 0, 0);
   lv_obj_set_flex_flow(cont, LV_FLEX_FLOW_COLUMN);
-  lv_obj_set_style_pad_row(cont, 0, 0);
+  lv_obj_set_style_pad_row(cont, KUtils::is_portrait() ? 6 : 0, 0);
 
-  // header: Favorites / All Macros segmented toggle
+  // header: Favorites / All Macros segmented toggle (2026 capsule style)
   lv_obj_set_size(top_controls, LV_PCT(100), LV_SIZE_CONTENT);
   lv_obj_set_style_pad_all(top_controls, 0, 0);
+  lv_obj_set_style_bg_opa(top_controls, LV_OPA_TRANSP, 0);
+  lv_obj_set_style_border_width(top_controls, 0, 0);
   lv_obj_clear_flag(top_controls, LV_OBJ_FLAG_SCROLLABLE);
 
   lv_btnmatrix_set_map(view_toggle, VIEW_MAP);
@@ -47,14 +49,22 @@ MacrosPanel::MacrosPanel(KWebSocketClient &c, std::mutex &l, lv_obj_t *parent,
   lv_btnmatrix_set_one_checked(view_toggle, true);
   lv_btnmatrix_set_btn_ctrl(view_toggle, FAVORITES, LV_BTNMATRIX_CTRL_CHECKED);
   lv_obj_set_size(view_toggle, LV_PCT(100), 40);
-  lv_obj_set_style_text_font(view_toggle, &lv_font_montserrat_16, LV_STATE_DEFAULT);
-  // let the two buttons fill the bar (no border, minimal gap), so the touch
-  // targets are wide; checked button gets the accent, the rest stays neutral
-  lv_obj_set_style_border_width(view_toggle, 0, LV_PART_MAIN);
-  lv_obj_set_style_bg_opa(view_toggle, LV_OPA_TRANSP, LV_PART_MAIN);
-  lv_obj_set_style_pad_all(view_toggle, 0, LV_PART_MAIN);
-  lv_obj_set_style_pad_gap(view_toggle, 8, LV_PART_MAIN); lv_obj_set_style_radius(view_toggle, LV_RADIUS_CIRCLE, LV_PART_ITEMS);
-  lv_obj_set_style_bg_color(view_toggle, lv_color_hex(TC_CARD), LV_PART_ITEMS); lv_obj_set_style_border_width(view_toggle, 1, LV_PART_ITEMS); lv_obj_set_style_border_color(view_toggle, lv_color_hex(TC_BORDER), LV_PART_ITEMS); lv_obj_set_style_bg_color(view_toggle, lv_color_hex(TC_ACCENT_BG), LV_PART_ITEMS | LV_STATE_CHECKED); lv_obj_set_style_border_color(view_toggle, lv_color_hex(TC_ACCENT), LV_PART_ITEMS | LV_STATE_CHECKED); lv_obj_set_style_shadow_width(view_toggle, 0, LV_PART_ITEMS);
+  lv_obj_set_style_text_font(view_toggle, &lv_font_montserrat_14, LV_STATE_DEFAULT);
+  lv_obj_set_style_bg_color(view_toggle, lv_color_hex(TC_DEEP), LV_PART_MAIN);
+  lv_obj_set_style_bg_opa(view_toggle, LV_OPA_COVER, LV_PART_MAIN);
+  lv_obj_set_style_border_width(view_toggle, 1, LV_PART_MAIN);
+  lv_obj_set_style_border_color(view_toggle, lv_color_hex(TC_BORDER), LV_PART_MAIN);
+  lv_obj_set_style_radius(view_toggle, 12, LV_PART_MAIN);
+  lv_obj_set_style_pad_all(view_toggle, 3, LV_PART_MAIN);
+  lv_obj_set_style_pad_gap(view_toggle, 4, LV_PART_MAIN);
+  lv_obj_set_style_radius(view_toggle, 9, LV_PART_ITEMS);
+  lv_obj_set_style_bg_opa(view_toggle, LV_OPA_TRANSP, LV_PART_ITEMS);
+  lv_obj_set_style_border_width(view_toggle, 0, LV_PART_ITEMS);
+  lv_obj_set_style_text_color(view_toggle, lv_color_hex(TC_TEXT2), LV_PART_ITEMS);
+  lv_obj_set_style_bg_opa(view_toggle, LV_OPA_COVER, LV_PART_ITEMS | LV_STATE_CHECKED);
+  lv_obj_set_style_bg_color(view_toggle, lv_color_hex(TC_BTN_PRIMARY), LV_PART_ITEMS | LV_STATE_CHECKED);
+  lv_obj_set_style_text_color(view_toggle, lv_color_white(), LV_PART_ITEMS | LV_STATE_CHECKED);
+  lv_obj_set_style_shadow_width(view_toggle, 0, LV_PART_ITEMS);
   lv_obj_add_event_cb(view_toggle, &MacrosPanel::_handle_view_changed, LV_EVENT_VALUE_CHANGED, this);
 
   // body: macro list (grows) + right-side nav column

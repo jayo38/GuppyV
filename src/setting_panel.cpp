@@ -65,40 +65,132 @@ SettingPanel::SettingPanel(KWebSocketClient &c, std::mutex &l, lv_obj_t *parent,
   lv_obj_set_grid_dsc_array(cont, grid_main_col_dsc, grid_main_row_dsc);
 
   if (KUtils::is_portrait()) {
-    static lv_coord_t p_row[] = {22, LV_GRID_FR(1), LV_GRID_FR(1), 26, 44, 44, LV_GRID_TEMPLATE_LAST};
-    static lv_coord_t p_col[] = {LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
-    lv_obj_set_grid_dsc_array(cont, p_col, p_row);
+    /* 05 SETTINGS 2026: cabecera + pill Online, 2x2 tarjetas Bento alineadas izq,
+     * y caja agrupada System & Updates con Update GuppyV destacado en azul solido. */
+    lv_obj_set_layout(cont, LV_LAYOUT_FLEX);
+    lv_obj_set_flex_flow(cont, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_style_pad_all(cont, 10, 0);
     lv_obj_set_style_pad_row(cont, 8, 0);
-    lv_obj_set_style_pad_column(cont, 8, 0);
-    lv_obj_set_style_pad_all(cont, 8, 0);
-    auto sect = [&](const char *t, int row) {
-      lv_obj_t *l = lv_label_create(cont);
-      lv_label_set_text(l, t);
-      lv_obj_set_style_text_color(l, lv_color_hex(TC_MUTED), 0);
-      lv_obj_set_style_text_letter_space(l, 1, 0);
-      lv_obj_set_grid_cell(l, LV_GRID_ALIGN_START, 0, 2, LV_GRID_ALIGN_END, row, 1);
+
+    // Header: Settings + Online pill
+    lv_obj_t *hdr = lv_obj_create(cont);
+    lv_obj_set_size(hdr, LV_PCT(100), 26);
+    lv_obj_set_style_bg_opa(hdr, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_border_width(hdr, 0, 0);
+    lv_obj_set_style_pad_all(hdr, 0, 0);
+    lv_obj_clear_flag(hdr, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_flex_flow(hdr, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(hdr, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+
+    lv_obj_t *title = lv_label_create(hdr);
+    lv_label_set_text(title, "Settings");
+    lv_obj_set_style_text_font(title, &lv_font_montserrat_18, 0);
+    lv_obj_set_style_text_color(title, lv_color_hex(TC_WHITE), 0);
+
+    lv_obj_t *pill = lv_obj_create(hdr);
+    lv_obj_set_size(pill, LV_SIZE_CONTENT, 22);
+    lv_obj_set_style_bg_color(pill, lv_color_hex(TC_OK_BG), 0);
+    lv_obj_set_style_bg_opa(pill, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_width(pill, 1, 0);
+    lv_obj_set_style_border_color(pill, lv_color_hex(TC_OK_BORDER), 0);
+    lv_obj_set_style_radius(pill, LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_pad_hor(pill, 8, 0);
+    lv_obj_set_style_pad_ver(pill, 2, 0);
+    lv_obj_set_style_pad_column(pill, 5, 0);
+    lv_obj_set_flex_flow(pill, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(pill, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_clear_flag(pill, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_t *pdot = lv_obj_create(pill);
+    lv_obj_set_size(pdot, 6, 6);
+    lv_obj_set_style_radius(pdot, LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_bg_color(pdot, lv_color_hex(TC_OK), 0);
+    lv_obj_set_style_bg_opa(pdot, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_width(pdot, 0, 0);
+    lv_obj_t *plbl = lv_label_create(pill);
+    lv_label_set_text(plbl, "Online");
+    lv_obj_set_style_text_font(plbl, &lv_font_montserrat_10, 0);
+    lv_obj_set_style_text_color(plbl, lv_color_hex(TC_OK), 0);
+
+    // 2x2 Bento Grid (amplio y comodo para el dedo)
+    lv_obj_t *grid = lv_obj_create(cont);
+    lv_obj_set_width(grid, LV_PCT(100));
+    lv_obj_set_height(grid, 10);
+    lv_obj_set_flex_grow(grid, 1);
+    lv_obj_set_style_bg_opa(grid, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_border_width(grid, 0, 0);
+    lv_obj_set_style_pad_all(grid, 0, 0);
+    lv_obj_set_style_pad_row(grid, 8, 0);
+    lv_obj_set_style_pad_column(grid, 8, 0);
+    lv_obj_clear_flag(grid, LV_OBJ_FLAG_SCROLLABLE);
+    static lv_coord_t gcol[] = {LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
+    static lv_coord_t grow[] = {LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
+    lv_obj_set_grid_dsc_array(grid, gcol, grow);
+
+    struct Bento { ButtonContainer *bc; int col, row; uint32_t col32; const char *sub; };
+    Bento items[] = {
+      {&wifi_btn,           0, 0, TC_ACCENT, "Network"},
+      {&printer_select_btn, 1, 0, TC_INDIGO, "Select printer"},
+      {&spoolman_btn,       0, 1, TC_PURPLE, "Filament spools"},
+      {&sysinfo_btn,        1, 1, TC_TEAL,   "Display & Info"},
     };
-    sect("CONFIGURATION", 0);
-    sect("RESTART & UPDATES", 3);
-    struct T { ButtonContainer *bc; int col, row; uint32_t color; };
-    T tiles[] = {
-      {&wifi_btn, 0, 1, TC_ACCENT}, {&printer_select_btn, 1, 1, TC_INDIGO},
-      {&spoolman_btn, 0, 2, TC_PURPLE}, {&sysinfo_btn, 1, 2, TC_TEAL},
-      {&restart_klipper_btn, 0, 4, TC_WARN}, {&restart_firmware_btn, 1, 4, TC_WARN},
-      {&guppy_restart_btn, 0, 5, TC_WARN}, {&guppy_update_btn, 1, 5, TC_ACCENT},
-    };
-    for (auto &t : tiles) {
-      lv_obj_set_grid_cell(t.bc->get_container(), LV_GRID_ALIGN_STRETCH, t.col, 1, LV_GRID_ALIGN_STRETCH, t.row, 1);
-      t.bc->set_accent(lv_color_hex(t.color));
+    for (auto &it : items) {
+      lv_obj_t *c = it.bc->get_container();
+      lv_obj_set_parent(c, grid);
+      lv_obj_set_grid_cell(c, LV_GRID_ALIGN_STRETCH, it.col, 1, LV_GRID_ALIGN_STRETCH, it.row, 1);
+      it.bc->set_accent(lv_color_hex(it.col32));
+      lv_obj_set_flex_flow(c, LV_FLEX_FLOW_COLUMN);
+      lv_obj_set_flex_align(c, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
+      lv_obj_set_style_pad_all(c, 12, 0);
+      lv_obj_set_style_pad_row(c, 2, 0);
+      lv_obj_set_style_text_align(it.bc->get_label(), LV_TEXT_ALIGN_LEFT, 0);
+      lv_obj_set_style_text_font(it.bc->get_label(), &lv_font_montserrat_14, 0);
+      lv_obj_t *sub = lv_label_create(c);
+      lv_label_set_text(sub, it.sub);
+      lv_obj_set_style_text_font(sub, &lv_font_montserrat_10, 0);
+      lv_obj_set_style_text_color(sub, lv_color_hex(TC_TEXT2), 0);
     }
-    wifi_btn.make_wide("Network", 44);
-    printer_select_btn.make_wide("Select", 44);
-    spoolman_btn.make_wide("Spools", 44);
-    sysinfo_btn.make_wide("Info", 44);
-    restart_klipper_btn.make_wide(NULL, 0);
-    restart_firmware_btn.make_wide(NULL, 0);
-    guppy_restart_btn.make_wide(NULL, 0);
-    guppy_update_btn.make_wide(NULL, 0);
+
+    // Seccion inferior: System & Updates en rejilla 2x2
+    lv_obj_t *sl = lv_label_create(cont);
+    lv_label_set_text(sl, "RESTART & UPDATES");
+    lv_obj_set_style_text_font(sl, &lv_font_montserrat_10, 0);
+    lv_obj_set_style_text_color(sl, lv_color_hex(TC_MUTED), 0);
+    lv_obj_set_style_text_letter_space(sl, 1, 0);
+    lv_obj_set_style_pad_top(sl, 2, 0);
+
+    lv_obj_t *sys_grid = lv_obj_create(cont);
+    lv_obj_set_size(sys_grid, LV_PCT(100), 98);
+    lv_obj_set_style_bg_opa(sys_grid, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_border_width(sys_grid, 0, 0);
+    lv_obj_set_style_pad_all(sys_grid, 0, 0);
+    lv_obj_set_style_pad_row(sys_grid, 8, 0);
+    lv_obj_set_style_pad_column(sys_grid, 8, 0);
+    lv_obj_clear_flag(sys_grid, LV_OBJ_FLAG_SCROLLABLE);
+    static lv_coord_t scol[] = {LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
+    static lv_coord_t srow[] = {LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
+    lv_obj_set_grid_dsc_array(sys_grid, scol, srow);
+
+    struct SysBtn { ButtonContainer *bc; int col, row; bool primary; };
+    SysBtn sbtns[] = {
+      {&restart_klipper_btn,  0, 0, false},
+      {&restart_firmware_btn, 1, 0, false},
+      {&guppy_restart_btn,    0, 1, false},
+      {&guppy_update_btn,     1, 1, true},
+    };
+    for (auto &sb : sbtns) {
+      lv_obj_t *c = sb.bc->get_container();
+      lv_obj_set_parent(c, sys_grid);
+      lv_obj_set_grid_cell(c, LV_GRID_ALIGN_STRETCH, sb.col, 1, LV_GRID_ALIGN_STRETCH, sb.row, 1);
+      sb.bc->set_accent(lv_color_hex(sb.primary ? TC_ACCENT : TC_WARN));
+      sb.bc->make_wide(NULL, 0);
+      lv_obj_set_style_text_font(sb.bc->get_label(), &lv_font_montserrat_12, 0);
+      lv_obj_set_style_radius(c, 12, 0);
+      if (sb.primary) {
+        lv_obj_set_style_bg_color(c, lv_color_hex(TC_BTN_PRIMARY), 0);
+        lv_obj_set_style_border_color(c, lv_color_hex(TC_BTN_PRIMARY), 0);
+        lv_obj_set_style_text_color(sb.bc->get_label(), lv_color_white(), 0);
+      }
+    }
     return;
   }
   // row 1

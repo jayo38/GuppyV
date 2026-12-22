@@ -17,6 +17,7 @@ class ExtruderPanel : public NotifyConsumer {
 
   void foreground();
   void enable_spoolman();
+  void set_cooldown_guard(std::function<bool()> cb) { cooldown_guard_cb = cb; }
   void consume(json &j);
   void handle_callback(lv_event_t *e);
 
@@ -57,6 +58,7 @@ class ExtruderPanel : public NotifyConsumer {
   std::string load_filament_macro;
   std::string unload_filament_macro;
   std::string cooldown_macro;
+  std::function<bool()> cooldown_guard_cb;
 
   // Spoolman "Use this filament?" confirm before a Load (mirrors the print
   // dialog). Only shown when Spoolman is configured; if a spool is selected it

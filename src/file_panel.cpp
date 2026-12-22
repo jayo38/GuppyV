@@ -81,9 +81,10 @@ FilePanel::FilePanel(lv_obj_t *parent)
     lv_obj_clear_flag(col, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_set_parent(fname_label, col);
     lv_obj_set_parent(detail_label, col);
-    lv_obj_set_style_text_font(fname_label, &lv_font_montserrat_16, 0);
-    lv_obj_set_style_text_color(fname_label, lv_color_hex(TC_WHITE), 0);
-    lv_obj_set_style_text_font(detail_label, &lv_font_montserrat_14, 0);
+    lv_label_set_long_mode(fname_label, LV_LABEL_LONG_DOT);
+    lv_obj_set_style_text_font(fname_label, &lv_font_montserrat_14, 0);
+    lv_obj_set_style_text_color(fname_label, lv_color_hex(TC_TITLE), 0);
+    lv_obj_set_style_text_font(detail_label, &lv_font_montserrat_12, 0);
     lv_obj_set_style_text_color(detail_label, lv_color_hex(TC_TEXT2), 0);
   }
 }
@@ -117,11 +118,17 @@ void FilePanel::refresh_view(json &j, const std::string &gcode_path) {
     lv_label_set_text(fname_label, filename.string().c_str());
   }
 
-  std::string detail = fmt::format("Filament Weight: {} g\nPrint Time: {}\nSize: {} MB\nModified: {}",
-    fweight > 0 ? std::to_string(fweight) : "(unknown)",
-    eta > 0 ? KUtils::eta_string(eta) : "(unknown)",
-    KUtils::bytes_to_mb(j["result"]["size"].template get<size_t>()),
-    time_stream.str());
+  std::string detail = KUtils::is_portrait()
+    ? fmt::format("Weight: {} g\nTime: {}\nSize: {} MB\n{}",
+        fweight > 0 ? std::to_string(fweight) : "-",
+        eta > 0 ? KUtils::eta_string(eta) : "-",
+        KUtils::bytes_to_mb(j["result"]["size"].template get<size_t>()),
+        time_stream.str())
+    : fmt::format("Filament Weight: {} g\nPrint Time: {}\nSize: {} MB\nModified: {}",
+        fweight > 0 ? std::to_string(fweight) : "(unknown)",
+        eta > 0 ? KUtils::eta_string(eta) : "(unknown)",
+        KUtils::bytes_to_mb(j["result"]["size"].template get<size_t>()),
+        time_stream.str());
 
   auto thumb_result = KUtils::get_thumbnail(gcode_path, j);
   std::string fullpath = thumb_result.first;

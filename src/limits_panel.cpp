@@ -35,30 +35,50 @@ LimitsPanel::LimitsPanel(KWebSocketClient &c, std::mutex &l)
   lv_obj_align(back_btn.get_container(), LV_ALIGN_BOTTOM_RIGHT, 0, -20);
 
   if (KUtils::is_portrait()) {
-    // Vertical: titulo, 4 tarjetas con deslizador y valor, y abajo "Reset all" + Back anchos.
+    // Vertical: flex column limpio (sin solapar Cruise ratio con Reset all).
+    lv_obj_set_flex_flow(cont, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_style_pad_all(cont, 8, 0);
+    lv_obj_set_style_pad_row(cont, 6, 0);
+
     lv_obj_t *title = lv_label_create(cont);
     lv_label_set_text(title, LV_SYMBOL_SHUFFLE "  Speed Limits");
     lv_obj_set_style_text_font(title, &lv_font_montserrat_18, 0);
     lv_obj_set_style_text_color(title, lv_color_hex(TC_TITLE), 0);
-    lv_obj_align(title, LV_ALIGN_TOP_LEFT, 12, 8);
+    lv_obj_move_to_index(title, 0);
 
-    lv_obj_set_size(limit_cont, LV_PCT(100), 366);
-    lv_obj_align(limit_cont, LV_ALIGN_TOP_MID, 0, 34);
+    lv_obj_set_width(limit_cont, LV_PCT(100));
+    lv_obj_set_height(limit_cont, 10);
+    lv_obj_set_flex_grow(limit_cont, 1);
     lv_obj_set_style_bg_opa(limit_cont, LV_OPA_TRANSP, 0);
     lv_obj_set_style_border_width(limit_cont, 0, 0);
-    lv_obj_set_style_pad_all(limit_cont, 8, 0);
-    lv_obj_set_style_pad_row(limit_cont, 8, 0);
-    lv_obj_clear_flag(limit_cont, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_style_pad_all(limit_cont, 0, 0);
+    lv_obj_set_style_pad_row(limit_cont, 6, 0);
+    lv_obj_add_flag(limit_cont, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_scrollbar_mode(limit_cont, LV_SCROLLBAR_MODE_OFF);
     SliderContainer *ss[] = {&velocity, &acceleration, &square_corner, &accel_to_decel};
-    for (auto *s : ss) lv_obj_add_flag(s->get_off(), LV_OBJ_FLAG_HIDDEN);  // el reset va abajo, uno para todos
+    for (auto *s : ss) {
+      lv_obj_add_flag(s->get_off(), LV_OBJ_FLAG_HIDDEN);
+      lv_obj_set_style_pad_ver(s->get_container(), 6, 0);
+      lv_obj_set_style_pad_hor(s->get_container(), 10, 0);
+      lv_obj_set_style_pad_row(s->get_container(), 4, 0);
+      lv_obj_set_height(lv_obj_get_parent(s->get_slider()), 28);
+      lv_obj_set_height(s->get_slider(), 10);
+      lv_obj_t *hdr = lv_obj_get_child(s->get_container(), 0);
+      if (hdr && lv_obj_get_child_cnt(hdr) > 1) {
+        lv_obj_set_style_text_font(lv_obj_get_child(hdr, 0), &lv_font_montserrat_14, 0);
+        lv_obj_set_style_text_font(lv_obj_get_child(hdr, 1), &lv_font_montserrat_18, 0);
+      }
+    }
 
+    lv_obj_clear_flag(reset_all_btn.get_container(), LV_OBJ_FLAG_FLOATING);
     reset_all_btn.make_wide(NULL, 0);
     reset_all_btn.set_accent(lv_color_hex(TC_WARN));
-    lv_obj_set_size(reset_all_btn.get_container(), LV_PCT(94), 40);
-    lv_obj_align(reset_all_btn.get_container(), LV_ALIGN_BOTTOM_MID, 0, -58);
+    lv_obj_set_size(reset_all_btn.get_container(), LV_PCT(100), 38);
+    lv_obj_move_to_index(reset_all_btn.get_container(), -1);
+    lv_obj_clear_flag(back_btn.get_container(), LV_OBJ_FLAG_FLOATING);
     back_btn.make_wide(NULL, 0);
-    lv_obj_set_size(back_btn.get_container(), LV_PCT(94), 44);
-    lv_obj_align(back_btn.get_container(), LV_ALIGN_BOTTOM_MID, 0, -10);
+    lv_obj_set_size(back_btn.get_container(), LV_PCT(100), 40);
+    lv_obj_move_to_index(back_btn.get_container(), -1);
 #ifdef SIMULATOR
     velocity.set_range(1, 1000);      velocity.update_value(300);
     acceleration.set_range(1, 20000); acceleration.update_value(4000);

@@ -41,8 +41,8 @@ static lv_obj_t *make_row(lv_obj_t *parent, const void *icon, const char *label,
   lv_obj_set_style_pad_column(row, 8, 0);
   lv_obj_set_style_border_side(row, LV_BORDER_SIDE_BOTTOM, LV_PART_MAIN);
   lv_obj_set_style_border_width(row, 1, 0);
-  lv_obj_set_style_border_color(row, lv_palette_darken(LV_PALETTE_GREY, 3), 0);
-  lv_obj_set_style_bg_color(row, lv_palette_lighten(LV_PALETTE_GREY, 1), 0);
+  lv_obj_set_style_border_color(row, lv_color_hex(TC_LINE), 0);
+  lv_obj_set_style_bg_color(row, lv_color_hex(TC_CARD_PRESSED), LV_STATE_PRESSED);
   lv_obj_set_style_bg_opa(row, LV_OPA_TRANSP, 0);
   lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
   lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
@@ -52,6 +52,8 @@ static lv_obj_t *make_row(lv_obj_t *parent, const void *icon, const char *label,
   if (icon != nullptr) {
     lv_obj_t *img = lv_img_create(row);
     lv_img_set_src(img, icon);
+    lv_obj_set_style_img_recolor(img, lv_color_hex(TC_ACCENT), 0);
+    lv_obj_set_style_img_recolor_opa(img, LV_OPA_COVER, 0);
   }
 
   if (number != nullptr) {
@@ -87,7 +89,9 @@ static lv_obj_t *make_row(lv_obj_t *parent, const void *icon, const char *label,
   lv_obj_t *chip = lv_obj_create(row);
   lv_obj_set_size(chip, 22, 22);
   lv_obj_set_style_radius(chip, 4, 0);
-  lv_obj_set_style_bg_color(chip, lv_palette_darken(LV_PALETTE_GREY, 3), 0);
+  lv_obj_set_style_bg_color(chip, lv_color_hex(TC_BTN_NEUTRAL), 0);
+  lv_obj_set_style_border_width(chip, 1, 0);
+  lv_obj_set_style_border_color(chip, lv_color_hex(TC_BORDER), 0);
   lv_obj_set_style_border_width(chip, 0, 0);
   lv_obj_clear_flag(chip, LV_OBJ_FLAG_SCROLLABLE);
   lv_obj_clear_flag(chip, LV_OBJ_FLAG_CLICKABLE);
@@ -146,7 +150,7 @@ CalibrationMenuPanel::CalibrationMenuPanel(KWebSocketClient &websocket_client, s
 
   back_btn = lv_btn_create(panel_cont);
   lv_obj_set_grid_cell(back_btn, LV_GRID_ALIGN_STRETCH, 1, 1, LV_GRID_ALIGN_STRETCH, 0, 1);
-  lv_obj_set_style_bg_color(back_btn, lv_palette_darken(LV_PALETTE_GREY, 2), LV_PART_MAIN);
+  lv_obj_set_style_bg_color(back_btn, lv_color_hex(TC_BACK_BG), LV_PART_MAIN);
   lv_obj_t *back_lbl = lv_label_create(back_btn);
   lv_label_set_text(back_lbl, LV_SYMBOL_LEFT);
   lv_obj_set_style_text_font(back_lbl, &lv_font_montserrat_18, LV_PART_MAIN);
@@ -225,7 +229,7 @@ CalibrationMenuPanel::CalibrationMenuPanel(KWebSocketClient &websocket_client, s
 
   auto style_nav_btn = [](lv_obj_t *btn, int row) {
     lv_obj_set_grid_cell(btn, LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, row, 1);
-    lv_obj_set_style_bg_color(btn, lv_palette_darken(LV_PALETTE_GREY, 2), LV_PART_MAIN);
+    lv_obj_set_style_bg_color(btn, lv_color_hex(TC_BACK_BG), LV_PART_MAIN);
   };
 
   up_btn = lv_btn_create(nav_cont);

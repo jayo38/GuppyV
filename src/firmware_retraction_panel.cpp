@@ -102,16 +102,23 @@ FirmwareRetractionPanel::FirmwareRetractionPanel(KWebSocketClient &websocket_cli
     lv_obj_set_style_bg_opa(list_area, LV_OPA_TRANSP, 0);
     lv_obj_set_style_bg_opa(step_row, LV_OPA_TRANSP, 0);
     lv_obj_set_style_bg_opa(bottom_row, LV_OPA_TRANSP, 0);
-    lv_obj_set_height(reset_all_btn, 44);
-    lv_obj_set_height(back_btn, 44);
+    lv_obj_set_height(reset_all_btn, 42);
+    lv_obj_set_height(back_btn, 42);
     lv_obj_set_style_radius(reset_all_btn, 14, 0);
     lv_obj_set_style_radius(back_btn, 14, 0);
     lv_obj_set_style_bg_color(reset_all_btn, lv_color_hex(TC_WARN_BG), LV_PART_MAIN);
-    lv_obj_set_style_border_width(reset_all_btn, 0, 0);
+    lv_obj_set_style_border_width(reset_all_btn, 1, 0);
+    lv_obj_set_style_border_color(reset_all_btn, lv_color_hex(TC_WARN), 0);
+    lv_obj_set_style_text_color(ra_lbl, lv_color_hex(TC_WARN), 0);
     lv_obj_set_style_bg_color(back_btn, lv_color_hex(TC_BACK_BG), LV_PART_MAIN);
-    lv_obj_set_style_border_width(back_btn, 0, 0);
+    lv_obj_set_style_border_width(back_btn, 1, 0);
+    lv_obj_set_style_border_color(back_btn, lv_color_hex(TC_BORDER), 0);
+    lv_obj_set_style_text_color(bk_lbl, lv_color_hex(TC_TITLE), 0);
     lv_obj_set_style_shadow_width(reset_all_btn, 0, 0);
     lv_obj_set_style_shadow_width(back_btn, 0, 0);
+    // Etiquetas cortas en vertical para las capsulas de pildoras
+    lv_label_set_text(length_step_selector.get_label(), "Len step (mm)");
+    lv_label_set_text(speed_step_selector.get_label(), "Spd step (mm/s)");
   }
 
   // ---- empty state ----

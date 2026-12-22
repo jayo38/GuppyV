@@ -84,8 +84,8 @@ void make_octet_row(lv_obj_t *parent, const char *label_text, lv_obj_t *out[4]) 
 
   lv_obj_t *lbl = lv_label_create(row);
   lv_label_set_text(lbl, label_text);
-  lv_obj_set_width(lbl, 60);
-  lv_obj_set_style_text_font(lbl, &lv_font_montserrat_14, 0);
+  lv_obj_set_width(lbl, 62);
+  lv_obj_set_style_text_font(lbl, &lv_font_montserrat_12, 0);
 
   for (int i = 0; i < 4; i++) {
     if (i > 0) {
@@ -130,7 +130,7 @@ void set_octets(lv_obj_t *const octets[4], const std::string &dotted) {
 void clear_octet_error(lv_obj_t *ta) {
   lv_obj_set_style_border_color(ta, lv_theme_get_color_primary(ta), LV_PART_MAIN | LV_STATE_FOCUSED);
   lv_obj_set_style_border_width(ta, 1, LV_PART_MAIN);
-  lv_obj_set_style_border_color(ta, lv_palette_darken(LV_PALETTE_GREY, 2), LV_PART_MAIN);
+  lv_obj_set_style_border_color(ta, lv_color_hex(TC_BACK_BG), LV_PART_MAIN);
 }
 
 void mark_octet_error(lv_obj_t *ta) {
@@ -349,10 +349,10 @@ void StaticIpPanel::set_manual_mode(bool manual) {
   // restart). Unselected button: explicit grey override.
   if (manual) {
     lv_obj_remove_local_style_prop(manual_mode_btn, LV_STYLE_BG_COLOR, LV_PART_MAIN);
-    lv_obj_set_style_bg_color(dhcp_mode_btn, lv_palette_darken(LV_PALETTE_GREY, 2), LV_PART_MAIN);
+    lv_obj_set_style_bg_color(dhcp_mode_btn, lv_color_hex(TC_BACK_BG), LV_PART_MAIN);
   } else {
     lv_obj_remove_local_style_prop(dhcp_mode_btn, LV_STYLE_BG_COLOR, LV_PART_MAIN);
-    lv_obj_set_style_bg_color(manual_mode_btn, lv_palette_darken(LV_PALETTE_GREY, 2), LV_PART_MAIN);
+    lv_obj_set_style_bg_color(manual_mode_btn, lv_color_hex(TC_BACK_BG), LV_PART_MAIN);
   }
 
   for (lv_obj_t *const *group : {ip_octets, netmask_octets, gateway_octets, dns_octets}) {

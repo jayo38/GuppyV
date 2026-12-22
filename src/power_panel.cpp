@@ -67,9 +67,9 @@ void PowerPanel::build_recovery_section() {
   recovery_status = lv_label_create(recovery_cont);
   lv_obj_set_width(recovery_status, LV_PCT(100));
   lv_label_set_long_mode(recovery_status, LV_LABEL_LONG_WRAP);
-  lv_label_set_text(recovery_status, "");
+  lv_label_set_text(recovery_status, "No interrupted print");
   if (portrait) {
-    lv_obj_set_style_text_font(recovery_status, &lv_font_montserrat_14, 0);
+    lv_obj_set_style_text_font(recovery_status, &lv_font_montserrat_12, 0);
     lv_obj_set_style_text_color(recovery_status, lv_color_hex(TC_TEXT2), 0);
   }
 

@@ -1,3 +1,4 @@
+#include "theme_colors.h"
 #include "init_panel.h"
 #include "utils.h"
 #include "state.h"
@@ -19,7 +20,7 @@ InitPanel::InitPanel(MainPanel &mp, BedMeshPanel &bmp, FilamentRunoutPanel &frp,
   lv_obj_align(cont, LV_ALIGN_TOP_MID, 0, 15);  
   
   lv_obj_clear_flag(cont, LV_OBJ_FLAG_SCROLLABLE);
-  lv_obj_set_style_bg_color(cont, lv_palette_darken(LV_PALETTE_GREY, 1), 0);
+  lv_obj_set_style_bg_color(cont, lv_color_hex(TC_CARD), 0);
   
   lv_obj_set_size(label, LV_PCT(100), LV_SIZE_CONTENT);
 

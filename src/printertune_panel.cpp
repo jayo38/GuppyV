@@ -63,6 +63,9 @@ PrinterTunePanel::PrinterTunePanel(KWebSocketClient &c, std::mutex &l, lv_obj_t 
     static lv_coord_t p_row[] = {LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
     static lv_coord_t p_col[] = {LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
     lv_obj_set_grid_dsc_array(cont, p_col, p_row);
+    lv_obj_set_style_pad_all(cont, 8, 0);
+    lv_obj_set_style_pad_row(cont, 8, 0);
+    lv_obj_set_style_pad_column(cont, 8, 0);
     lv_obj_t *b[] = {finetune_btn.get_container(), zoffset_btn.get_container(), bedmesh_btn.get_container(),
       limits_btn.get_container(), retraction_btn.get_container(), calibration_btn.get_container(),
       tmc_status_btn.get_container(), power_devices_btn.get_container()};
@@ -72,9 +75,9 @@ PrinterTunePanel::PrinterTunePanel(KWebSocketClient &c, std::mutex &l, lv_obj_t 
       &retraction_btn, &calibration_btn, &tmc_status_btn, &power_devices_btn};
     for (int i = 0; i < 8; i++) {
       lv_obj_set_grid_cell(b[i], LV_GRID_ALIGN_STRETCH, i % 2, 1, LV_GRID_ALIGN_STRETCH, i / 2, 1);
+      bc[i]->make_compact(44, 185);
       bc[i]->set_accent(lv_color_hex(accent[i]));
     }
-    lv_obj_set_style_pad_row(cont, 6, 0);
     return;
   }
   // row 1 - live / per-print tuning

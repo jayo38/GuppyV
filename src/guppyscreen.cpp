@@ -19,6 +19,39 @@
 #include "theme.h"
 #include "utils.h"
 
+/* Estilo global 2026 para modales lv_msgbox (backdrop oscuro + tarjeta con borde fino). */
+static void guppy_theme_apply_cb(lv_theme_t *th, lv_obj_t *obj) {
+  LV_UNUSED(th);
+  if (lv_obj_check_type(obj, &lv_msgbox_backdrop_class)) {
+    lv_obj_set_style_bg_color(obj, lv_color_black(), 0);
+    lv_obj_set_style_bg_opa(obj, LV_OPA_70, 0);
+  } else if (lv_obj_check_type(obj, &lv_msgbox_class)) {
+    lv_obj_set_style_bg_color(obj, lv_color_hex(TC_CARD), 0);
+    lv_obj_set_style_bg_opa(obj, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_width(obj, 1, 0);
+    lv_obj_set_style_border_color(obj, lv_color_hex(TC_BORDER), 0);
+    lv_obj_set_style_radius(obj, 16, 0);
+    lv_obj_set_style_pad_all(obj, 14, 0);
+    lv_obj_set_style_pad_row(obj, 10, 0);
+    lv_obj_set_style_text_color(obj, lv_color_hex(TC_TITLE), 0);
+    lv_obj_set_style_shadow_width(obj, 0, 0);
+  } else if (lv_obj_check_type(obj, &lv_btnmatrix_class)) {
+    lv_obj_t *par = lv_obj_get_parent(obj);
+    if (par && lv_obj_check_type(par, &lv_msgbox_class)) {
+      lv_obj_set_style_bg_opa(obj, LV_OPA_TRANSP, LV_PART_MAIN);
+      lv_obj_set_style_border_width(obj, 0, LV_PART_MAIN);
+      lv_obj_set_style_pad_all(obj, 0, LV_PART_MAIN);
+      lv_obj_set_style_pad_column(obj, 8, LV_PART_MAIN);
+      lv_obj_set_style_bg_color(obj, lv_color_hex(TC_BTN_PRIMARY), LV_PART_ITEMS);
+      lv_obj_set_style_bg_opa(obj, LV_OPA_COVER, LV_PART_ITEMS);
+      lv_obj_set_style_border_width(obj, 0, LV_PART_ITEMS);
+      lv_obj_set_style_radius(obj, 10, LV_PART_ITEMS);
+      lv_obj_set_style_text_color(obj, lv_color_white(), LV_PART_ITEMS);
+    }
+  }
+}
+static lv_theme_t guppy_modal_theme;
+
 GuppyScreen *GuppyScreen::instance = NULL;
 lv_style_t GuppyScreen::style_container;
 lv_style_t GuppyScreen::style_imgbtn_default;
@@ -71,7 +104,7 @@ GuppyScreen *GuppyScreen::init(std::function<void(lv_color_t, lv_color_t)> hal_i
   ThemeConfig *theme_conf = ThemeConfig::get_instance();
   theme_conf->init(theme_config);
 
-  tc_apply(conf->get_json("/ui_theme").empty() ? "medio" : conf->get<std::string>("/ui_theme"),
+  tc_apply(conf->get_json("/ui_theme").empty() ? "oscuro" : conf->get<std::string>("/ui_theme"),
            conf->get_json("/theme").empty() ? "blue" : conf->get<std::string>("/theme"));
   auto primary_color = lv_color_hex(TC_ACCENT);
 
@@ -173,7 +206,10 @@ GuppyScreen *GuppyScreen::init(std::function<void(lv_color_t, lv_color_t)> hal_i
   lv_theme_set_apply_cb(&th_new, &GuppyScreen::new_theme_apply_cb);
 
   /*Assign the new theme to the current display*/
-  lv_disp_set_theme(NULL, &th_new);
+  guppy_modal_theme = *&th_new;
+  lv_theme_set_parent(&guppy_modal_theme, &th_new);
+  lv_theme_set_apply_cb(&guppy_modal_theme, guppy_theme_apply_cb);
+  lv_disp_set_theme(NULL, &guppy_modal_theme);
 
   ws.register_notify_update(State::get_instance());
 

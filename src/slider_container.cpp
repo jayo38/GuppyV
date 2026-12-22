@@ -102,6 +102,7 @@ SliderContainer::SliderContainer(lv_obj_t *parent,
 
   lv_obj_align(slider, LV_ALIGN_CENTER, 0, 0);
   lv_obj_set_width(slider, LV_PCT(100));
+  lv_label_set_text(slider_value, fmt::format("0{}", unit).c_str());
   lv_obj_align_to(slider_value, slider, LV_ALIGN_OUT_BOTTOM_MID, 0, 10);
 
   if (max_text == NULL) {
@@ -123,7 +124,8 @@ SliderContainer::SliderContainer(lv_obj_t *parent,
     lv_obj_set_style_bg_opa(cont, LV_OPA_COVER, 0);
     lv_obj_set_style_radius(cont, 14, 0);
     lv_obj_set_style_border_side(cont, LV_BORDER_SIDE_FULL, 0);
-    lv_obj_set_style_border_width(cont, 0, 0);
+    lv_obj_set_style_border_width(cont, 1, 0);
+    lv_obj_set_style_border_color(cont, lv_color_hex(TC_BORDER), 0);
     lv_obj_set_style_pad_all(cont, 10, 0);
     lv_obj_set_style_pad_row(cont, 8, 0);
 
@@ -150,9 +152,19 @@ SliderContainer::SliderContainer(lv_obj_t *parent,
     lv_obj_set_flex_align(control_cont, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_width(slider_cont, LV_PCT(100));
     // margen para que el circulo del deslizador no se recorte al 0% / 100%
-    lv_obj_set_height(slider_cont, 36);
-    lv_obj_set_height(slider, 14);
-    lv_obj_set_style_pad_hor(slider_cont, 20, 0);
+    lv_obj_set_height(slider_cont, 30);
+    lv_obj_set_height(slider, 6);
+    lv_obj_set_style_bg_color(slider, lv_color_hex(TC_DEEP), LV_PART_MAIN);
+    lv_obj_set_style_bg_opa(slider, LV_OPA_COVER, LV_PART_MAIN);
+    lv_obj_set_style_border_width(slider, 1, LV_PART_MAIN);
+    lv_obj_set_style_border_color(slider, lv_color_hex(TC_BORDER), LV_PART_MAIN);
+    lv_obj_set_style_bg_color(slider, lv_color_hex(TC_ACCENT), LV_PART_INDICATOR);
+    lv_obj_set_style_bg_color(slider, lv_color_white(), LV_PART_KNOB);
+    lv_obj_set_style_border_color(slider, lv_color_hex(TC_ACCENT), LV_PART_KNOB);
+    lv_obj_set_style_border_width(slider, 2, LV_PART_KNOB);
+    lv_obj_set_style_pad_all(slider, 5, LV_PART_KNOB);
+    lv_obj_set_ext_click_area(slider, 12);
+    lv_obj_set_style_pad_hor(slider_cont, 14, 0);
     lv_obj_add_flag(slider_cont, LV_OBJ_FLAG_OVERFLOW_VISIBLE);
     lv_obj_set_flex_grow(slider_cont, 0);
     lv_obj_align(slider, LV_ALIGN_CENTER, 0, 0);
@@ -164,7 +176,7 @@ SliderContainer::SliderContainer(lv_obj_t *parent,
     lv_obj_set_style_border_width(slider_cont, 0, 0);
     if (max_text == NULL) lv_obj_add_flag(max_btn.get_container(), LV_OBJ_FLAG_HIDDEN);
     off_btn.make_wide(NULL, 0);
-    off_btn.set_accent(lv_color_hex(TC_MUTED));
+    off_btn.set_accent(lv_color_hex(TC_TEXT2));
     lv_obj_set_size(off_btn.get_container(), LV_PCT(48), 40);
     if (max_text != NULL) {
       max_btn.make_wide(NULL, 0);

@@ -80,8 +80,51 @@ SpoolmanPanel::SpoolmanPanel(KWebSocketClient &c, std::mutex &l)
     lv_obj_set_style_pad_all(cont, 8, 0);
     lv_obj_set_style_pad_row(cont, 8, 0);
     lv_obj_set_style_border_width(cont, 0, 0);
-    lv_obj_t *t = pui_title(cont, LV_SYMBOL_LIST "  Spoolman");
-    lv_obj_move_to_index(t, 0);
+    lv_obj_t *hdr = pui_row(cont);
+    lv_obj_move_to_index(hdr, 0);
+    pui_title(hdr, LV_SYMBOL_LIST "  Spoolman");
+    lv_obj_t *sort_btn = lv_btn_create(hdr);
+    lv_obj_set_height(sort_btn, 28);
+    lv_obj_set_style_radius(sort_btn, 10, 0);
+    lv_obj_set_style_shadow_width(sort_btn, 0, 0);
+    lv_obj_set_style_pad_hor(sort_btn, 10, 0);
+    lv_obj_set_style_bg_color(sort_btn, lv_color_hex(TC_BTN_NEUTRAL), 0);
+    lv_obj_set_style_border_width(sort_btn, 1, 0);
+    lv_obj_set_style_border_color(sort_btn, lv_color_hex(TC_BORDER), 0);
+    lv_obj_t *sort_lbl = lv_label_create(sort_btn);
+    lv_label_set_text(sort_lbl, LV_SYMBOL_SHUFFLE " ID");
+    lv_obj_set_style_text_font(sort_lbl, &lv_font_montserrat_12, 0);
+    lv_obj_set_style_text_color(sort_lbl, lv_color_hex(TC_TITLE), 0);
+    lv_obj_center(sort_lbl);
+    lv_obj_add_event_cb(sort_btn, [](lv_event_t *e) {
+      auto *self = static_cast<SpoolmanPanel *>(lv_event_get_user_data(e));
+      lv_obj_t *lbl = lv_obj_get_child(lv_event_get_current_target(e), 0);
+      std::vector<json> sorted;
+      if (self->sorted_by & SORTED_BY_ID) {
+        self->sorted_by = SORTED_BY_NAME;
+        lv_label_set_text(lbl, LV_SYMBOL_SHUFFLE " Name");
+        KUtils::sort_map_values<uint32_t, json>(self->spools, sorted, [](json &a, json &b) {
+          auto na = a["/filament/name"_json_pointer];
+          auto nb = b["/filament/name"_json_pointer];
+          return (na.is_string() ? na.get<std::string>() : "") < (nb.is_string() ? nb.get<std::string>() : "");
+        });
+      } else if (self->sorted_by & SORTED_BY_NAME) {
+        self->sorted_by = SORTED_BY_WT;
+        lv_label_set_text(lbl, LV_SYMBOL_SHUFFLE " Left");
+        KUtils::sort_map_values<uint32_t, json>(self->spools, sorted, [](json &a, json &b) {
+          auto wa = a["/remaining_weight"_json_pointer];
+          auto wb = b["/remaining_weight"_json_pointer];
+          return (wa.is_number() ? wa.get<double>() : 0.0) > (wb.is_number() ? wb.get<double>() : 0.0);
+        });
+      } else {
+        self->sorted_by = SORTED_BY_ID;
+        lv_label_set_text(lbl, LV_SYMBOL_SHUFFLE " ID");
+        KUtils::sort_map_values<uint32_t, json>(self->spools, sorted, [](json &a, json &b) {
+          return a["id"].template get<uint32_t>() < b["id"].template get<uint32_t>();
+        });
+      }
+      self->populate_spools(sorted);
+    }, LV_EVENT_CLICKED, this);
 
     // lista de tarjetas en vez de tabla (la tabla queda oculta para la logica heredada)
     lv_obj_add_flag(spool_table, LV_OBJ_FLAG_HIDDEN | LV_OBJ_FLAG_FLOATING);
@@ -318,11 +361,12 @@ void SpoolmanPanel::populate_cards(std::vector<json> &sorted_spools) {
     lv_obj_set_size(card, LV_PCT(100), 62);
     lv_obj_clear_flag(card, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_add_flag(card, LV_OBJ_FLAG_SCROLL_CHAIN);
-    lv_obj_set_style_bg_color(card, lv_color_hex(TC_CARD), 0);
+    lv_obj_set_style_bg_color(card, lv_color_hex(is_active ? TC_CARD_HI : TC_CARD), 0);
     lv_obj_set_style_bg_color(card, lv_color_hex(TC_CARD_PRESSED), LV_STATE_PRESSED);
     lv_obj_set_style_bg_opa(card, LV_OPA_COVER, 0);
     lv_obj_set_style_radius(card, 14, 0);
-    lv_obj_set_style_border_width(card, 0, 0);
+    lv_obj_set_style_border_width(card, 1, 0);
+    lv_obj_set_style_border_color(card, lv_color_hex(is_active ? TC_ACCENT : TC_BORDER), 0);
     lv_obj_set_style_pad_all(card, 8, 0);
     lv_obj_set_style_pad_column(card, 10, 0);
     lv_obj_set_flex_flow(card, LV_FLEX_FLOW_ROW);
@@ -334,7 +378,8 @@ void SpoolmanPanel::populate_cards(std::vector<json> &sorted_spools) {
     lv_obj_clear_flag(dot, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_set_size(dot, 30, 30);
     lv_obj_set_style_radius(dot, LV_RADIUS_CIRCLE, 0);
-    lv_obj_set_style_border_width(dot, 0, 0);
+    lv_obj_set_style_border_width(dot, 1, 0);
+    lv_obj_set_style_border_color(dot, lv_color_hex(TC_BORDER), 0);
     lv_obj_set_style_bg_opa(dot, LV_OPA_COVER, 0);
     uint32_t rgb = TC_BTN_NEUTRAL;
     auto &ch = el["/filament/color_hex"_json_pointer];

@@ -112,7 +112,7 @@ SysInfoPanel::SysInfoPanel()
   // theme + default temp live in the right column to balance the panel
   , ui_theme_cont(lv_obj_create(right_cont))
   , ui_theme_dd(lv_dropdown_create(ui_theme_cont))
-  , ui_theme(1)
+  , ui_theme(0)
   , theme_cont(lv_obj_create(right_cont))
   , theme_dd(lv_dropdown_create(theme_cont))
   , theme(0)
@@ -622,8 +622,13 @@ void SysInfoPanel::show_reset_options() {
   auto make_opt_btn = [&](const char *lbl_text, const char *desc_text) -> lv_obj_t * {
     lv_obj_t *btn = lv_btn_create(box);
     lv_obj_set_size(btn, LV_PCT(100), LV_SIZE_CONTENT);
-    lv_obj_set_style_bg_color(btn, lv_palette_darken(LV_PALETTE_GREY, 2), 0);
-    lv_obj_set_style_pad_all(btn, 8, 0);
+    lv_obj_set_style_bg_color(btn, lv_color_hex(TC_BTN_NEUTRAL), 0);
+    lv_obj_set_style_bg_opa(btn, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_width(btn, 1, 0);
+    lv_obj_set_style_border_color(btn, lv_color_hex(TC_BORDER), 0);
+    lv_obj_set_style_radius(btn, 12, 0);
+    lv_obj_set_style_shadow_width(btn, 0, 0);
+    lv_obj_set_style_pad_all(btn, 10, 0);
     lv_obj_set_flex_flow(btn, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_flex_align(btn, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
     lv_obj_set_style_pad_row(btn, 3, 0);
@@ -631,11 +636,13 @@ void SysInfoPanel::show_reset_options() {
     lv_obj_t *lbl = lv_label_create(btn);
     lv_label_set_text(lbl, lbl_text);
     lv_obj_set_style_text_font(lbl, &lv_font_montserrat_14, 0);
+    lv_obj_set_style_text_color(lbl, lv_color_hex(TC_TITLE), 0);
     lv_obj_set_width(lbl, LV_PCT(100));
 
     lv_obj_t *desc = lv_label_create(btn);
     lv_label_set_text(desc, desc_text);
     lv_obj_set_style_text_font(desc, &lv_font_montserrat_12, 0);
+    lv_obj_set_style_text_color(desc, lv_color_hex(TC_TEXT2), 0);
     lv_obj_set_width(desc, LV_PCT(100));
     lv_label_set_long_mode(desc, LV_LABEL_LONG_WRAP);
 
@@ -643,25 +650,33 @@ void SysInfoPanel::show_reset_options() {
   };
 
   lv_obj_t *btn1 = make_opt_btn(
-    "Reset GuppyScreen settings",
-    "Deletes display config and sensor layout.\nGuppyScreen restarts with defaults."
+    "Reset GuppyV settings",
+    "Deletes display config and sensor layout.\nGuppyV restarts with defaults."
   );
 
-  lv_obj_t *btn2 = make_opt_btn(
-    "Factory Reset Printer",
-    "Wipes OpenKE, Klipper config, gcodes and\ncalibration. Reboots to stock Creality firmware."
-  );
+  lv_obj_t *btn2 = NULL;
+  if (fs::exists("/etc/init.d/S58factoryreset")) {
+    btn2 = make_opt_btn(
+      "Factory Reset Printer",
+      "Wipes OpenKE, Klipper config, gcodes and\ncalibration. Reboots to stock firmware."
+    );
+  }
 
   lv_obj_t *btn3 = make_opt_btn(
     "Reset Touch Calibration",
-    "Clears saved calibration coefficients.\nGuppyScreen restarts and asks you to recalibrate."
+    "Clears saved calibration coefficients.\nGuppyV restarts and asks you to recalibrate."
   );
 
   lv_obj_t *close_btn = lv_btn_create(box);
-  lv_obj_set_size(close_btn, LV_PCT(50), LV_SIZE_CONTENT);
-  lv_obj_set_style_bg_color(close_btn, lv_palette_darken(LV_PALETTE_GREY, 1), 0);
+  lv_obj_set_size(close_btn, LV_PCT(55), 38);
+  lv_obj_set_style_bg_color(close_btn, lv_color_hex(TC_BACK_BG), 0);
+  lv_obj_set_style_border_width(close_btn, 1, 0);
+  lv_obj_set_style_border_color(close_btn, lv_color_hex(TC_BORDER), 0);
+  lv_obj_set_style_radius(close_btn, 10, 0);
+  lv_obj_set_style_shadow_width(close_btn, 0, 0);
   lv_obj_t *close_lbl = lv_label_create(close_btn);
   lv_label_set_text(close_lbl, "Close");
+  lv_obj_set_style_text_color(close_lbl, lv_color_hex(TC_TITLE), 0);
   lv_obj_center(close_lbl);
 
   lv_obj_add_event_cb(close_btn, [](lv_event_t *e) {
@@ -685,7 +700,7 @@ void SysInfoPanel::show_reset_options() {
     );
   }, LV_EVENT_CLICKED, this);
 
-  lv_obj_add_event_cb(btn2, [](lv_event_t *e) {
+  if (btn2) lv_obj_add_event_cb(btn2, [](lv_event_t *e) {
     if (lv_event_get_code(e) != LV_EVENT_CLICKED) return;
     ((SysInfoPanel *)e->user_data)->show_reset_confirm(
       "Factory Reset Printer?",

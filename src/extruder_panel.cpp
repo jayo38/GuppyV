@@ -173,26 +173,41 @@ ExtruderPanel::ExtruderPanel(KWebSocketClient &websocket_client,
   if (KUtils::is_portrait()) {
     /* Vertical: temperatura arriba, 3 selectores a lo ancho y dos filas de
      * botones abajo (Load/Unload/Cooldown y Extrude/Retract/Back). */
-    static lv_coord_t p_row[] = {LV_GRID_FR(2), LV_GRID_FR(4), LV_GRID_FR(4), LV_GRID_FR(4), LV_GRID_FR(4), LV_GRID_FR(4), LV_GRID_TEMPLATE_LAST};
+    static lv_coord_t p_row[] = {42, 54, 54, 54, LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
     static lv_coord_t p_col[] = {LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
     lv_obj_set_grid_dsc_array(panel_cont, p_col, p_row);
+    lv_obj_set_style_pad_all(panel_cont, 10, 0);
+    lv_obj_set_style_pad_row(panel_cont, 8, 0);
+    lv_obj_clear_flag(extruder_temp.get_sensor(), LV_OBJ_FLAG_FLOATING);
+    lv_obj_set_style_bg_color(extruder_temp.get_sensor(), lv_color_hex(TC_CARD), 0);
+    lv_obj_set_style_bg_opa(extruder_temp.get_sensor(), LV_OPA_COVER, 0);
+    lv_obj_set_style_border_width(extruder_temp.get_sensor(), 1, 0);
+    lv_obj_set_style_border_color(extruder_temp.get_sensor(), lv_color_hex(TC_BORDER), 0);
+    lv_obj_set_style_radius(extruder_temp.get_sensor(), 12, 0);
+    lv_obj_set_style_pad_hor(extruder_temp.get_sensor(), 8, 0);
+    lv_obj_set_grid_cell(extruder_temp.get_sensor(), LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, 0, 1);
     lv_obj_set_grid_cell(temp_selector.get_container(), LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, 1, 1);
     lv_obj_set_grid_cell(speed_selector.get_container(), LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, 2, 1);
     lv_obj_set_grid_cell(length_selector.get_container(), LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, 3, 1);
     temp_selector.set_accent(lv_color_hex(TC_ORANGE));
-    lv_obj_set_style_pad_row(panel_cont, 6, 0);
+    speed_selector.set_accent(lv_color_hex(TC_ACCENT));
+    length_selector.set_accent(lv_color_hex(TC_PURPLE));
     lv_obj_set_grid_cell(leftside_btns_cont, LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, 4, 1);
     lv_obj_set_grid_cell(rightside_btns_cont, LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, 5, 1);
     lv_obj_set_flex_flow(leftside_btns_cont, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_flow(rightside_btns_cont, LV_FLEX_FLOW_ROW);
-    lv_obj_set_style_pad_column(leftside_btns_cont, 4, 0);
-    lv_obj_set_style_pad_column(rightside_btns_cont, 4, 0);
+    lv_obj_set_style_pad_column(leftside_btns_cont, 8, 0);
+    lv_obj_set_style_pad_column(rightside_btns_cont, 8, 0);
     lv_obj_add_flag(spoolman_btn.get_container(), LV_OBJ_FLAG_HIDDEN);
     for (auto *b : btns) {
       lv_obj_set_width(b, 10);
       lv_obj_set_height(b, lv_pct(100));
     }
-    lv_obj_align(extruder_temp.get_sensor(), LV_ALIGN_TOP_LEFT, 0, 0);
+    load_btn.set_accent(lv_color_hex(TC_OK));
+    unload_btn.set_accent(lv_color_hex(TC_WARN));
+    cooldown_btn.set_accent(lv_color_hex(TC_CYAN));
+    extrude_btn.set_accent(lv_color_hex(TC_ACCENT));
+    retract_btn.set_accent(lv_color_hex(TC_PURPLE));
   }
 
   // Busy spinner: floating overlay centered on the panel, big enough to be
@@ -718,6 +733,7 @@ void ExtruderPanel::handle_callback(lv_event_t *e) {
       clear_pending();
       action_name = "Cooldown";
       send_action(cooldown_macro);
+      if (cooldown_guard_cb) cooldown_guard_cb();
       return;
     }
 

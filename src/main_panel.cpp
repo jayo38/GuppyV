@@ -18,6 +18,11 @@ LV_IMG_DECLARE(extruder);
 LV_IMG_DECLARE(bed);
 LV_IMG_DECLARE(fan);
 LV_IMG_DECLARE(heater);
+LV_IMG_DECLARE(tab_home_22);
+LV_IMG_DECLARE(tab_macros_22);
+LV_IMG_DECLARE(tab_console_22);
+LV_IMG_DECLARE(tab_tune_22);
+LV_IMG_DECLARE(tab_settings_22);
 
 LV_FONT_DECLARE(materialdesign_font_40);
 #define MACROS_SYMBOL "\xF3\xB1\xB2\x83"
@@ -34,14 +39,14 @@ MainPanel::MainPanel(KWebSocketClient &websocket,
   , homing_panel(ws, lock)
   , fan_panel(ws, lock)
   , led_panel(ws, lock)
-  , tabview(lv_tabview_create(lv_scr_act(), KUtils::is_portrait() ? LV_DIR_BOTTOM : LV_DIR_LEFT, KUtils::is_portrait() ? 66 : 60))
-  , main_tab(lv_tabview_add_tab(tabview, HOME_SYMBOL))
-  , macros_tab(lv_tabview_add_tab(tabview, MACROS_SYMBOL))
+  , tabview(lv_tabview_create(lv_scr_act(), KUtils::is_portrait() ? LV_DIR_BOTTOM : LV_DIR_LEFT, KUtils::is_portrait() ? 52 : 60))
+  , main_tab(lv_tabview_add_tab(tabview, KUtils::is_portrait() ? " " : HOME_SYMBOL))
+  , macros_tab(lv_tabview_add_tab(tabview, KUtils::is_portrait() ? " " : MACROS_SYMBOL))
   , macros_panel(ws, lock, macros_tab, [this]() { show_console(); })
-  , console_tab(lv_tabview_add_tab(tabview, CONSOLE_SYMBOL))
+  , console_tab(lv_tabview_add_tab(tabview, KUtils::is_portrait() ? " " : CONSOLE_SYMBOL))
   , console_panel(ws, lock, console_tab)
-  , printertune_tab(lv_tabview_add_tab(tabview, TUNE_SYMBOL))
-  , setting_tab(lv_tabview_add_tab(tabview, SETTING_SYMBOL))
+  , printertune_tab(lv_tabview_add_tab(tabview, KUtils::is_portrait() ? " " : TUNE_SYMBOL))
+  , setting_tab(lv_tabview_add_tab(tabview, KUtils::is_portrait() ? " " : SETTING_SYMBOL))
   , setting_panel(websocket, lock, setting_tab, sm)
   , main_cont(lv_obj_create(main_tab))
   , print_status_panel(websocket, lock, main_cont)
@@ -69,6 +74,7 @@ MainPanel::MainPanel(KWebSocketClient &websocket,
 
   ws.register_notify_update(this);
   printertune_panel.set_led_cb([this]() { led_panel.foreground(); });
+  extruder_panel.set_cooldown_guard([this]() { return mmu_panel.cooldown_guard(); });
 }
 
 MainPanel::~MainPanel() {
@@ -104,6 +110,9 @@ void MainPanel::init(json &j) {
       int value = temp_value.template get<int>();
       el.second->update_series(value);
       el.second->update_value(value);
+      if (mcu_temp_lbl && el.first.find("extruder") == std::string::npos && el.first.find("heater_bed") == std::string::npos) {
+        lv_label_set_text_fmt(mcu_temp_lbl, "MCU %d°C", value);
+      }
     }
   }
 
@@ -136,6 +145,9 @@ void MainPanel::consume(json &j) {
       int value = temp_value.template get<int>();
       el.second->update_series(value);
       el.second->update_value(value);
+      if (mcu_temp_lbl && el.first.find("extruder") == std::string::npos && el.first.find("heater_bed") == std::string::npos) {
+        lv_label_set_text_fmt(mcu_temp_lbl, "MCU %d°C", value);
+      }
     }
   }
 }
@@ -168,37 +180,62 @@ void MainPanel::create_panel() {
   // catch re-taps of the already-active tab (no VALUE_CHANGED is raised then)
   lv_obj_add_event_cb(tab_btns, &MainPanel::_handle_tab_btn_clicked, LV_EVENT_CLICKED, this);
   lv_obj_set_style_bg_color(tab_btns, lv_color_hex(TC_BAR_BG), LV_PART_MAIN);
-  lv_obj_set_style_bg_grad_color(tab_btns, lv_color_hex(TC_CARD_HI), LV_PART_MAIN);
   lv_obj_set_style_bg_grad_dir(tab_btns, LV_GRAD_DIR_NONE, LV_PART_MAIN);
-  lv_obj_set_style_radius(tab_btns, 18, LV_PART_MAIN);
+  lv_obj_set_style_radius(tab_btns, 0, LV_PART_MAIN);
   for (lv_obj_t *bo : {lv_scr_act(), tabview, lv_tabview_get_content(tabview), main_tab, macros_tab, console_tab, printertune_tab, setting_tab}) { lv_obj_set_style_bg_color(bo, lv_color_hex(TC_BG), 0); lv_obj_set_style_bg_opa(bo, LV_OPA_COVER, 0); }
-  lv_obj_set_style_border_width(tab_btns, 0, LV_PART_MAIN);
-  lv_obj_set_style_bg_opa(tab_btns, LV_OPA_TRANSP, LV_PART_ITEMS);
-  lv_obj_set_style_bg_opa(tab_btns, LV_OPA_COVER, LV_PART_ITEMS | LV_STATE_CHECKED); lv_obj_set_style_bg_color(tab_btns, lv_color_hex(TC_ACCENT_BG), LV_PART_ITEMS | LV_STATE_CHECKED); lv_obj_set_style_radius(tab_btns, 14, LV_PART_ITEMS | LV_STATE_CHECKED);
-  lv_obj_set_style_text_color(tab_btns, lv_color_hex(TC_TEXT2), LV_PART_ITEMS);
-  lv_obj_set_style_text_color(tab_btns, lv_color_hex(TC_ACCENT), LV_PART_ITEMS | LV_STATE_CHECKED);
-  lv_obj_set_style_border_side(tab_btns, LV_BORDER_SIDE_TOP, LV_PART_ITEMS | LV_STATE_CHECKED);
-  lv_obj_set_style_border_width(tab_btns, 0, LV_PART_ITEMS | LV_STATE_CHECKED);
-  lv_obj_set_style_border_color(tab_btns, lv_color_hex(TC_ACCENT), LV_PART_ITEMS | LV_STATE_CHECKED);
-  lv_obj_set_style_outline_width(tab_btns, 0, LV_PART_ITEMS | LV_STATE_FOCUS_KEY);
+  lv_obj_set_style_border_width(tab_btns, KUtils::is_portrait() ? 1 : 0, LV_PART_MAIN);
+  lv_obj_set_style_border_side(tab_btns, LV_BORDER_SIDE_TOP, LV_PART_MAIN);
+  lv_obj_set_style_border_color(tab_btns, lv_color_hex(TC_BORDER), LV_PART_MAIN);
   if (KUtils::is_portrait()) {
-    lv_obj_set_style_pad_bottom(tab_btns, 16, LV_PART_ITEMS);
+    lv_obj_set_style_pad_all(tab_btns, 0, LV_PART_MAIN);
+    lv_obj_set_style_pad_column(tab_btns, 0, LV_PART_MAIN);
+    lv_obj_set_style_bg_opa(tab_btns, LV_OPA_TRANSP, LV_PART_ITEMS);
+    lv_obj_set_style_bg_opa(tab_btns, LV_OPA_TRANSP, LV_PART_ITEMS | LV_STATE_CHECKED);
+    lv_obj_set_style_border_width(tab_btns, 0, LV_PART_ITEMS | LV_STATE_CHECKED);
+    lv_obj_set_style_outline_width(tab_btns, 0, LV_PART_ITEMS | LV_STATE_FOCUS_KEY);
     const char *names[] = {"Home", "Macros", "Console", "Tune", "Settings"};
+    const void *icons[] = {&tab_home_22, &tab_macros_22, &tab_console_22, &tab_tune_22, &tab_settings_22};
     for (int i = 0; i < 5; i++) {
+      int cx = 1 + i * 54;
+      lv_obj_t *bar = lv_obj_create(tab_btns);
+      lv_obj_add_flag(bar, LV_OBJ_FLAG_FLOATING);
+      lv_obj_clear_flag(bar, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
+      lv_obj_set_size(bar, 30, 2);
+      lv_obj_set_style_radius(bar, 1, 0);
+      lv_obj_set_style_border_width(bar, 0, 0);
+      lv_obj_set_style_pad_all(bar, 0, 0);
+      lv_obj_set_style_bg_color(bar, lv_color_hex(TC_ACCENT), 0);
+      lv_obj_set_style_bg_opa(bar, LV_OPA_COVER, 0);
+      lv_obj_align(bar, LV_ALIGN_TOP_LEFT, cx + 12, 0);
+      tab_bars[i] = bar;
+
+      lv_obj_t *ic = lv_img_create(tab_btns);
+      lv_obj_add_flag(ic, LV_OBJ_FLAG_FLOATING);
+      lv_obj_clear_flag(ic, LV_OBJ_FLAG_CLICKABLE);
+      lv_img_set_src(ic, icons[i]);
+      lv_obj_set_style_img_recolor_opa(ic, LV_OPA_COVER, 0);
+      lv_obj_align(ic, LV_ALIGN_TOP_LEFT, cx + 16, 9);
+      tab_icons[i] = ic;
+
       lv_obj_t *l = lv_label_create(tab_btns);
       lv_obj_add_flag(l, LV_OBJ_FLAG_FLOATING);
       lv_obj_clear_flag(l, LV_OBJ_FLAG_CLICKABLE);
       lv_label_set_text(l, names[i]);
       lv_obj_set_width(l, 54);
       lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
-      lv_obj_set_style_text_font(l, &lv_font_montserrat_12, 0);
-      lv_obj_set_style_text_color(l, lv_color_hex(TC_TITLE), 0);
-      lv_obj_align(l, LV_ALIGN_BOTTOM_LEFT, i * 54 + 1, -6);
+      lv_obj_set_style_text_font(l, &lv_font_montserrat_10, 0);
+      lv_obj_align(l, LV_ALIGN_BOTTOM_LEFT, cx, -5);
+      tab_labels[i] = l;
     }
+    update_tab_labels();
+  } else {
+    lv_obj_set_style_bg_opa(tab_btns, LV_OPA_TRANSP, LV_PART_ITEMS);
+    lv_obj_set_style_bg_opa(tab_btns, LV_OPA_COVER, LV_PART_ITEMS | LV_STATE_CHECKED);
+    lv_obj_set_style_bg_color(tab_btns, lv_color_hex(TC_ACCENT_BG), LV_PART_ITEMS | LV_STATE_CHECKED);
+    lv_obj_set_style_text_color(tab_btns, lv_color_hex(TC_MUTED), LV_PART_ITEMS);
+    lv_obj_set_style_text_color(tab_btns, lv_color_hex(TC_ACCENT), LV_PART_ITEMS | LV_STATE_CHECKED);
+    lv_obj_set_style_text_font(tab_btns, &materialdesign_font_40, LV_STATE_DEFAULT);
   }
-  lv_obj_set_style_text_font(tab_btns, &materialdesign_font_40, LV_STATE_DEFAULT);
-
-  // lv_obj_set_style_text_font(lv_scr_act(), LV_FONT_DEFAULT, 0);
 
   lv_obj_set_style_pad_all(main_tab, 0, 0);
   lv_obj_set_style_pad_all(macros_tab, 0, 0);
@@ -208,8 +245,25 @@ void MainPanel::create_panel() {
 
   create_main(main_tab);
   retheme_bg(tabview);
-  lv_obj_set_style_bg_color(temp_cont, lv_color_hex(TC_CARD), 0); lv_obj_set_style_radius(temp_cont, 16, 0);
+  if (!KUtils::is_portrait()) {
+    lv_obj_set_style_bg_color(temp_cont, lv_color_hex(TC_CARD), 0);
+    lv_obj_set_style_radius(temp_cont, 14, 0);
+  }
+}
 
+void MainPanel::update_tab_labels() {
+  uint32_t act = lv_tabview_get_tab_act(tabview);
+  for (int i = 0; i < 5; i++) {
+    bool on = ((uint32_t)i == act);
+    if (tab_labels[i])
+      lv_obj_set_style_text_color(tab_labels[i], lv_color_hex(on ? TC_ACCENT : TC_MUTED), 0);
+    if (tab_icons[i])
+      lv_obj_set_style_img_recolor(tab_icons[i], lv_color_hex(on ? TC_ACCENT : TC_MUTED), 0);
+    if (tab_bars[i]) {
+      if (on) lv_obj_clear_flag(tab_bars[i], LV_OBJ_FLAG_HIDDEN);
+      else    lv_obj_add_flag(tab_bars[i], LV_OBJ_FLAG_HIDDEN);
+    }
+  }
 }
 
 void MainPanel::handle_homing_cb(lv_event_t *event) {
@@ -274,6 +328,7 @@ void MainPanel::handle_print_cb(lv_event_t *event) {
 void MainPanel::handle_tab_changed(lv_event_t *event) {
   if (lv_event_get_code(event) == LV_EVENT_VALUE_CHANGED) {
     uint32_t act = lv_tabview_get_tab_act(tabview);
+    update_tab_labels();
     // macros_tab (index 1) resets to Favorites; console_tab (index 2) to Terminal
     if (act == 1) {
       macros_panel.reset_to_favorites();
@@ -287,6 +342,7 @@ void MainPanel::show_console() {
   // console tab is index 2; switch to it and show the terminal so a macro
   // launched from the Macros screen is visible executing
   lv_tabview_set_act(tabview, 2, LV_ANIM_OFF);
+  update_tab_labels();
   console_panel.reset_to_terminal();
 }
 
@@ -322,42 +378,118 @@ void MainPanel::create_main(lv_obj_t *parent)
   lv_obj_set_flex_grow(main_cont, 1);
   lv_obj_set_grid_dsc_array(main_cont, grid_main_col_dsc, grid_main_row_dsc);
   const bool portrait = KUtils::is_portrait();
+  /* Home Bento 2026 en vertical: status bar + 2 tarjetas termicas + Hero Print + 2x2 + Cooldown */
   if (portrait) {
-    static lv_coord_t p_row[] = {LV_GRID_CONTENT, LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
-    static lv_coord_t p_col[] = {LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
-    lv_obj_set_grid_dsc_array(main_cont, p_col, p_row);
+    lv_obj_set_layout(main_cont, LV_LAYOUT_FLEX);
+    lv_obj_set_flex_flow(main_cont, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_style_pad_all(main_cont, 10, 0);
+    lv_obj_set_style_pad_top(main_cont, 8, 0);
+    lv_obj_set_style_pad_row(main_cont, 8, 0);
+    lv_obj_set_style_pad_column(main_cont, 0, 0);
+
+    status_row = lv_obj_create(main_cont);
+    lv_obj_set_size(status_row, LV_PCT(100), 22);
+    lv_obj_set_style_bg_opa(status_row, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_border_width(status_row, 0, 0);
+    lv_obj_set_style_pad_all(status_row, 0, 0);
+    lv_obj_set_style_pad_column(status_row, 6, 0);
+    lv_obj_clear_flag(status_row, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_flex_flow(status_row, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(status_row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+
+    lv_obj_t *dot = lv_obj_create(status_row);
+    lv_obj_set_size(dot, 8, 8);
+    lv_obj_set_style_radius(dot, LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_bg_color(dot, lv_color_hex(TC_OK), 0);
+    lv_obj_set_style_bg_opa(dot, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_width(dot, 0, 0);
+    lv_obj_clear_flag(dot, LV_OBJ_FLAG_SCROLLABLE);
+
+    lv_obj_t *st_lbl = lv_label_create(status_row);
+    lv_label_set_text(st_lbl, "Ready");
+    lv_obj_set_style_text_font(st_lbl, &lv_font_montserrat_14, 0);
+    lv_obj_set_style_text_color(st_lbl, lv_color_hex(TC_WHITE), 0);
+
+    lv_obj_t *sp = lv_obj_create(status_row);
+    lv_obj_set_size(sp, 1, 1);
+    lv_obj_set_flex_grow(sp, 1);
+    lv_obj_set_style_bg_opa(sp, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_border_width(sp, 0, 0);
+
+    mcu_temp_lbl = lv_label_create(status_row);
+    lv_label_set_text(mcu_temp_lbl, "Kobra 3");
+    lv_obj_set_style_text_font(mcu_temp_lbl, &lv_font_montserrat_12, 0);
+    lv_obj_set_style_text_color(mcu_temp_lbl, lv_color_hex(TC_TEXT2), 0);
   }
 
-  // Wrap all buttons in a container spanning cols 2-3 across all 3 rows so
-  // button heights are uniform and independent of the CONTENT-sized sensor row.
   lv_obj_t *btn_wrapper = lv_obj_create(main_cont);
   lv_obj_clear_flag(btn_wrapper, LV_OBJ_FLAG_SCROLLABLE);
   lv_obj_set_style_pad_all(btn_wrapper, 0, 0);
   lv_obj_set_style_border_width(btn_wrapper, 0, 0);
   lv_obj_set_style_bg_opa(btn_wrapper, LV_OPA_TRANSP, 0);
-  if (portrait)
-    lv_obj_set_grid_cell(btn_wrapper, LV_GRID_ALIGN_STRETCH, 0, 2, LV_GRID_ALIGN_STRETCH, 1, 1);
-  else
+
+  if (portrait) {
+    lv_obj_set_width(btn_wrapper, LV_PCT(100));
+    lv_obj_set_height(btn_wrapper, 10);
+    lv_obj_set_flex_grow(btn_wrapper, 1);
+    lv_obj_set_style_pad_row(btn_wrapper, 8, 0);
+    lv_obj_set_style_pad_column(btn_wrapper, 8, 0);
+
+    static lv_coord_t p_btn_col[] = {LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
+    static lv_coord_t p_btn_row[] = {44, LV_GRID_FR(1), LV_GRID_FR(1), 38, LV_GRID_TEMPLATE_LAST};
+    lv_obj_set_grid_dsc_array(btn_wrapper, p_btn_col, p_btn_row);
+
+    lv_obj_set_parent(print_btn.get_container(), btn_wrapper);
+    lv_obj_set_parent(homing_btn.get_container(), btn_wrapper);
+    lv_obj_set_parent(extrude_btn.get_container(), btn_wrapper);
+    lv_obj_set_parent(action_btn.get_container(), btn_wrapper);
+    lv_obj_set_parent(led_btn.get_container(), btn_wrapper);
+    lv_obj_set_parent(cooldown_btn.get_container(), btn_wrapper);
+
+    homing_btn.set_text("Move");
+    print_btn.set_text("Print G-code  " LV_SYMBOL_RIGHT);
+    print_btn.make_wide(NULL, 26);
+    lv_obj_set_style_bg_color(print_btn.get_container(), lv_color_hex(TC_BTN_PRIMARY), 0);
+    lv_obj_set_style_border_color(print_btn.get_container(), lv_color_hex(TC_BTN_PRIMARY), 0);
+    lv_obj_set_style_img_recolor(print_btn.get_button(), lv_color_white(), 0);
+    lv_obj_set_style_text_color(print_btn.get_label(), lv_color_white(), 0);
+    lv_obj_set_flex_align(print_btn.get_container(), LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+
+    homing_btn.set_accent(lv_color_hex(TC_ACCENT));
+    extrude_btn.set_accent(lv_color_hex(TC_PURPLE));
+    action_btn.set_accent(lv_color_hex(TC_TEAL));
+    led_btn.set_accent(lv_color_hex(TC_WARN));
+
+    cooldown_btn.set_accent(lv_color_hex(TC_CYAN));
+    cooldown_btn.make_wide(NULL, 24);
+    lv_obj_set_flex_align(cooldown_btn.get_container(), LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_text_color(cooldown_btn.get_label(), lv_color_hex(TC_TEXT2), 0);
+
+    lv_obj_set_grid_cell(print_btn.get_container(),    LV_GRID_ALIGN_STRETCH, 0, 2, LV_GRID_ALIGN_STRETCH, 0, 1);
+    lv_obj_set_grid_cell(homing_btn.get_container(),   LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, 1, 1);
+    lv_obj_set_grid_cell(extrude_btn.get_container(),  LV_GRID_ALIGN_STRETCH, 1, 1, LV_GRID_ALIGN_STRETCH, 1, 1);
+    lv_obj_set_grid_cell(action_btn.get_container(),   LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, 2, 1);
+    lv_obj_set_grid_cell(led_btn.get_container(),      LV_GRID_ALIGN_STRETCH, 1, 1, LV_GRID_ALIGN_STRETCH, 2, 1);
+    lv_obj_set_grid_cell(cooldown_btn.get_container(), LV_GRID_ALIGN_STRETCH, 0, 2, LV_GRID_ALIGN_STRETCH, 3, 1);
+  } else {
     lv_obj_set_grid_cell(btn_wrapper, LV_GRID_ALIGN_STRETCH, 2, 2, LV_GRID_ALIGN_STRETCH, 0, 2);
-
-  static lv_coord_t btn_col_dsc[] = {LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
-  static lv_coord_t btn_row_dsc[] = {LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
-  lv_obj_set_grid_dsc_array(btn_wrapper, btn_col_dsc, btn_row_dsc);
-
-  lv_obj_set_parent(homing_btn.get_container(), btn_wrapper);
-  lv_obj_set_parent(extrude_btn.get_container(), btn_wrapper);
-  lv_obj_set_parent(action_btn.get_container(), btn_wrapper);
-  lv_obj_set_parent(led_btn.get_container(), btn_wrapper);
-  lv_obj_set_parent(print_btn.get_container(), btn_wrapper);
-  lv_obj_set_parent(cooldown_btn.get_container(), btn_wrapper);
-  homing_btn.set_accent(lv_color_hex(TC_ACCENT)); extrude_btn.set_accent(lv_color_hex(TC_PURPLE)); action_btn.set_accent(lv_color_hex(TC_TEAL)); led_btn.set_accent(lv_color_hex(TC_WARN)); print_btn.set_accent(lv_color_hex(TC_ACCENT)); cooldown_btn.set_accent(lv_color_hex(TC_CYAN));
-
-  lv_obj_set_grid_cell(homing_btn.get_container(), LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, 0, 1);
-  lv_obj_set_grid_cell(extrude_btn.get_container(), LV_GRID_ALIGN_STRETCH, 1, 1, LV_GRID_ALIGN_STRETCH, 0, 1);
-  lv_obj_set_grid_cell(action_btn.get_container(), LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, 1, 1);
-  lv_obj_set_grid_cell(led_btn.get_container(), LV_GRID_ALIGN_STRETCH, 1, 1, LV_GRID_ALIGN_STRETCH, 1, 1);
-  lv_obj_set_grid_cell(print_btn.get_container(), LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, 2, 1);
-  lv_obj_set_grid_cell(cooldown_btn.get_container(), LV_GRID_ALIGN_STRETCH, 1, 1, LV_GRID_ALIGN_STRETCH, 2, 1);
+    static lv_coord_t btn_col_dsc[] = {LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
+    static lv_coord_t btn_row_dsc[] = {LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
+    lv_obj_set_grid_dsc_array(btn_wrapper, btn_col_dsc, btn_row_dsc);
+    lv_obj_set_parent(homing_btn.get_container(), btn_wrapper);
+    lv_obj_set_parent(extrude_btn.get_container(), btn_wrapper);
+    lv_obj_set_parent(action_btn.get_container(), btn_wrapper);
+    lv_obj_set_parent(led_btn.get_container(), btn_wrapper);
+    lv_obj_set_parent(print_btn.get_container(), btn_wrapper);
+    lv_obj_set_parent(cooldown_btn.get_container(), btn_wrapper);
+    homing_btn.set_accent(lv_color_hex(TC_ACCENT)); extrude_btn.set_accent(lv_color_hex(TC_PURPLE)); action_btn.set_accent(lv_color_hex(TC_TEAL)); led_btn.set_accent(lv_color_hex(TC_WARN)); print_btn.set_accent(lv_color_hex(TC_ACCENT)); cooldown_btn.set_accent(lv_color_hex(TC_CYAN));
+    lv_obj_set_grid_cell(homing_btn.get_container(), LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, 0, 1);
+    lv_obj_set_grid_cell(extrude_btn.get_container(), LV_GRID_ALIGN_STRETCH, 1, 1, LV_GRID_ALIGN_STRETCH, 0, 1);
+    lv_obj_set_grid_cell(action_btn.get_container(), LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, 1, 1);
+    lv_obj_set_grid_cell(led_btn.get_container(), LV_GRID_ALIGN_STRETCH, 1, 1, LV_GRID_ALIGN_STRETCH, 1, 1);
+    lv_obj_set_grid_cell(print_btn.get_container(), LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, 2, 1);
+    lv_obj_set_grid_cell(cooldown_btn.get_container(), LV_GRID_ALIGN_STRETCH, 1, 1, LV_GRID_ALIGN_STRETCH, 2, 1);
+  }
 
   // The print overlay (shown only while printing, when Homing/Extrude are
   // locked) lives in the button cluster, left-aligned with the Homing box.
@@ -377,13 +509,25 @@ void MainPanel::create_main(lv_obj_t *parent)
    * fits visually. */
   lv_obj_clear_flag(temp_cont, LV_OBJ_FLAG_SCROLLABLE);
   lv_obj_set_scrollbar_mode(temp_cont, LV_SCROLLBAR_MODE_OFF);
-  lv_obj_set_style_pad_all(temp_cont, 0, 0);
-  /* Zero row gap so sensor rows stack flush - default flex pad_row eats vertical space. */
-  lv_obj_set_style_pad_row(temp_cont, 0, 0);
-
-  lv_obj_set_flex_flow(temp_cont, LV_FLEX_FLOW_COLUMN);
-  /* Row 0 is CONTENT-sized - it shrinks to fit only the sensor rows. */
-  lv_obj_set_grid_cell(temp_cont, LV_GRID_ALIGN_STRETCH, 0, 2, LV_GRID_ALIGN_STRETCH, 0, 1);
+  if (portrait) {
+    lv_obj_set_width(temp_cont, LV_PCT(100));
+    lv_obj_set_height(temp_cont, 92);
+    lv_obj_set_style_bg_opa(temp_cont, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_border_width(temp_cont, 0, 0);
+    lv_obj_set_style_pad_all(temp_cont, 0, 0);
+    lv_obj_set_style_pad_column(temp_cont, 8, 0);
+    lv_obj_set_flex_flow(temp_cont, LV_FLEX_FLOW_ROW);
+    if (status_row) lv_obj_move_to_index(status_row, 0);
+    lv_obj_move_to_index(temp_cont, 1);
+  } else {
+    lv_obj_set_style_pad_all(temp_cont, 0, 0);
+    lv_obj_set_style_pad_row(temp_cont, 0, 0);
+    lv_obj_set_flex_flow(temp_cont, LV_FLEX_FLOW_COLUMN);
+  }
+  if (!portrait) {
+    /* Row 0 is CONTENT-sized - it shrinks to fit only the sensor rows. */
+    lv_obj_set_grid_cell(temp_cont, LV_GRID_ALIGN_STRETCH, 0, 2, LV_GRID_ALIGN_STRETCH, 0, 1);
+  }
 
   lv_obj_align(temp_chart, LV_ALIGN_CENTER, 0, 0);
   lv_obj_set_width(temp_chart, LV_PCT(45));
@@ -419,7 +563,7 @@ void MainPanel::create_sensors(json &temp_sensors) {
     if (!sensor.value()["color"].is_number()) {
       std::string color = sensor.value()["color"].template get<std::string>();
       if (color == "red") {
-        color_code = lv_color_hex(TC_DANGER);
+        color_code = lv_color_hex(TC_ORANGE);
       } else if (color == "purple") {
         color_code = lv_color_hex(TC_PURPLE);
       } else if (color == "blue") {
@@ -469,13 +613,19 @@ void MainPanel::create_sensors(json &temp_sensors) {
       sc->set_target_series(target_series);
     }
 
+    /* En Home vertical: solo las 2 tarjetas termicas controlables (Nozzle + Bed)
+     * van en el bloque Bento; los sensores extra (MCU Temp) van en la barra superior. */
+    if (KUtils::is_portrait() && !controllable && type == SensorType::Sensor) {
+      lv_obj_add_flag(sc->get_sensor(), LV_OBJ_FLAG_HIDDEN);
+    }
     sensors.insert({key, sc});
   }
 
-  /* Layout is now stable (sensors added to temp_cont, CONTENT row resolved).
-   * Scroll chart to show the newest data (right end of the ring buffer). */
-  /* Force main_cont grid to recalculate: row 0 was LV_GRID_CONTENT but temp_cont
-   * was empty when create_main() ran, so its height was 0. Now sensors are present. */
+  if (KUtils::is_portrait()) {
+    lv_obj_set_height(temp_cont, 92);
+    if (status_row) lv_obj_move_to_index(status_row, 0);
+    lv_obj_move_to_index(temp_cont, 1);
+  }
   lv_obj_update_layout(main_cont);
   lv_obj_scroll_to_x(temp_chart, LV_COORD_MAX, LV_ANIM_OFF);
 }
@@ -524,7 +674,8 @@ void MainPanel::sim_setup_mock_data() {
     } else if (key.find("heater_bed") != std::string::npos) {
       s->update_value(24); s->update_target(0);
     } else {
-      s->update_value(30);
+      s->update_value(31);
+      if (mcu_temp_lbl) lv_label_set_text(mcu_temp_lbl, "MCU 31°C");
     }
   }
 
@@ -567,6 +718,17 @@ void MainPanel::sim_setup_mock_data() {
     json editable;
     editable["output_pin fan0"] = {{"id", "output_pin fan0"}, {"display_name", "Part Cooling Fan"}};
     create_fans(editable);
+
+    json leds;
+    leds["output_pin nozzle_light"] = {{"id", "output_pin nozzle_light"}, {"display_name", "Nozzle Light"}};
+    leds["output_pin logo_light"] = {{"id", "output_pin logo_light"}, {"display_name", "Logo Light"}};
+    json lps;
+    lps["params"][0]["configfile"]["settings"]["output_pin logo_light"]["pwm"] = true;
+    lps["params"][0]["output_pin logo_light"]["value"] = 0.6;
+    lps["params"][0]["output_pin nozzle_light"]["value"] = 1.0;
+    State::get_instance()->set_data("printer_state", lps, "/params/0");
+    create_leds(leds);
+    led_panel.consume(lps);
   }
 
   /* Seed a handful of gcode_macros into printer_state so the Macros panel
@@ -681,9 +843,16 @@ void MainPanel::sim_setup_mock_data() {
     console_panel.handle_macro_response(resp);
   }
 
-  /* Drive the print status panel so its new widgets (filename label,
-   * dynamic ETA, spinner-on-extruder etc.) render with sensible values. */
-  // print_status_panel.sim_setup_mock_data();  // sim: sin impresion (descomentar para ver Print Status)
+  /* Drive the print status panel when requested by env var for visual QA. */
+  if (getenv("GUPPY_SIM_PRINT_STATUS")) {
+    print_status_panel.sim_setup_mock_data();
+  }
+  {
+    json ej;
+    ej["params"][0]["extruder"]["temperature"] = 25;
+    ej["params"][0]["extruder"]["target"] = 0;
+    extruder_panel.consume(ej);
+  }
 
   /* Then bring the extruder panel up in its busy state so #48's spinner is
    * visible at startup. Foregrounded *after* the print status panel so the
@@ -723,7 +892,8 @@ void MainPanel::sim_setup_mock_data() {
       } else if (key.find("heater_bed") != std::string::npos) {
         v = 24 + (n % 2);
       } else {
-        v = 30 + (n % 2);
+        v = 31 + (n % 2);
+        if (self->mcu_temp_lbl) lv_label_set_text_fmt(self->mcu_temp_lbl, "MCU %d°C", v);
       }
       s->update_value(v);
       s->update_series(v);

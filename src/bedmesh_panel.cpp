@@ -133,8 +133,7 @@ BedMeshPanel::BedMeshPanel(KWebSocketClient &c, std::mutex &l)
   lv_obj_set_flex_grow(mesh_canvas, 1);
   lv_obj_set_align(mesh_canvas, LV_ALIGN_CENTER);
 
-  // Fill canvas with dark slate gray background initially
-  lv_canvas_fill_bg(mesh_canvas, lv_color_make(40, 40, 40), LV_OPA_COVER);
+  lv_canvas_fill_bg(mesh_canvas, lv_color_hex(TC_CARD), LV_OPA_COVER);
 
   spdlog::debug("Initial canvas size: {}x{}", canvas_width, canvas_height);
 
@@ -296,29 +295,48 @@ BedMeshPanel::BedMeshPanel(KWebSocketClient &c, std::mutex &l)
 
   lv_textarea_set_one_line(input, true);
   lv_obj_set_width(input, LV_PCT(100));
+  lv_obj_set_style_bg_color(input, lv_color_hex(TC_DEEP), 0);
+  lv_obj_set_style_border_width(input, 1, 0);
+  lv_obj_set_style_border_color(input, lv_color_hex(TC_BORDER), 0);
+  lv_obj_set_style_radius(input, 10, 0);
+  lv_obj_set_style_text_color(input, lv_color_hex(TC_TITLE), 0);
 
   KUtils::style_dialog_box(msgbox);
-  // lv_obj_add_flag(kb, LV_OBJ_FLAG_HIDDEN);
+  lv_obj_set_style_radius(msgbox, 16, 0);
   lv_obj_set_flex_flow(msgbox, LV_FLEX_FLOW_ROW_WRAP);
-  lv_obj_set_flex_align(msgbox, LV_FLEX_ALIGN_SPACE_EVENLY, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER);
-  lv_obj_set_style_pad_row(msgbox, 25, 0);
-  lv_obj_set_size(msgbox, LV_PCT(60), LV_PCT(40));
-  lv_obj_align(msgbox, LV_ALIGN_TOP_MID, 0, 20);
+  lv_obj_set_flex_align(msgbox, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER);
+  lv_obj_set_style_pad_row(msgbox, 12, 0);
+  lv_obj_set_size(msgbox, KUtils::is_portrait() ? LV_PCT(88) : LV_PCT(60), LV_SIZE_CONTENT);
+  lv_obj_align(msgbox, LV_ALIGN_TOP_MID, 0, 18);
 
   lv_obj_t *label = NULL;
 
   label = lv_label_create(msgbox);
   lv_obj_set_width(label, LV_PCT(100));
   lv_label_set_text(label, "Saving the profile will restart the printer.");
+  lv_obj_set_style_text_color(label, lv_color_hex(TC_TEXT2), 0);
 
   lv_obj_t *prompt_save_btn = lv_btn_create(msgbox);
   lv_obj_t *prompt_cancel_btn = lv_btn_create(msgbox);
+  lv_obj_set_size(prompt_save_btn, LV_PCT(47), 38);
+  lv_obj_set_style_bg_color(prompt_save_btn, lv_color_hex(TC_BTN_PRIMARY), 0);
+  lv_obj_set_style_radius(prompt_save_btn, 10, 0);
+  lv_obj_set_style_shadow_width(prompt_save_btn, 0, 0);
+  lv_obj_set_size(prompt_cancel_btn, LV_PCT(47), 38);
+  lv_obj_set_style_bg_color(prompt_cancel_btn, lv_color_hex(TC_BTN_NEUTRAL), 0);
+  lv_obj_set_style_border_width(prompt_cancel_btn, 1, 0);
+  lv_obj_set_style_border_color(prompt_cancel_btn, lv_color_hex(TC_BORDER), 0);
+  lv_obj_set_style_radius(prompt_cancel_btn, 10, 0);
+  lv_obj_set_style_shadow_width(prompt_cancel_btn, 0, 0);
 
   label = lv_label_create(prompt_save_btn);
   lv_label_set_text(label, "Save");
+  lv_obj_set_style_text_color(label, lv_color_white(), 0);
+  lv_obj_center(label);
 
   label = lv_label_create(prompt_cancel_btn);
   lv_label_set_text(label, "Cancel");
+  lv_obj_set_style_text_color(label, lv_color_hex(TC_TITLE), 0);
   lv_obj_center(label);
 
   lv_obj_add_event_cb(prompt_save_btn, &BedMeshPanel::_handle_prompt_save, LV_EVENT_CLICKED, this);
@@ -367,9 +385,14 @@ void BedMeshPanel::apply_portrait_table_layout() {
   lv_obj_set_flex_align(cont, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
   lv_obj_clear_flag(portrait_title, LV_OBJ_FLAG_HIDDEN);
 
+  /* Altura fija determinista (190 + 6 + 88 = 284): evita que volver de 3D View
+   * deje a top_cont sobredimensionado y empuje los botones y Back fuera de pantalla. */
   lv_obj_set_flex_grow(top_cont, 0);
-  lv_obj_set_size(top_cont, LV_PCT(100), LV_SIZE_CONTENT);
+  lv_obj_set_style_max_height(top_cont, 284, 0);
+  lv_obj_set_size(top_cont, LV_PCT(100), 284);
+  lv_obj_refr_size(top_cont);
   lv_obj_set_flex_flow(top_cont, LV_FLEX_FLOW_COLUMN);
+  lv_obj_set_style_pad_all(top_cont, 0, 0);
   lv_obj_set_style_pad_row(top_cont, 6, 0);
   lv_obj_set_style_bg_opa(top_cont, LV_OPA_TRANSP, 0);
   lv_obj_set_style_border_width(top_cont, 0, 0);
@@ -405,9 +428,11 @@ void BedMeshPanel::apply_portrait_table_layout() {
   lv_obj_set_style_text_color(profile_table, lv_color_hex(TC_TITLE), LV_PART_ITEMS);
   lv_obj_add_flag(profile_info, LV_OBJ_FLAG_HIDDEN);
 
-  lv_obj_set_size(controls_cont, LV_PCT(100), LV_SIZE_CONTENT);
+  lv_obj_set_flex_grow(controls_cont, 0);
+  lv_obj_set_size(controls_cont, LV_PCT(100), 140);
   lv_obj_set_flex_flow(controls_cont, LV_FLEX_FLOW_ROW_WRAP);
   lv_obj_set_flex_align(controls_cont, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
+  lv_obj_set_style_pad_all(controls_cont, 0, 0);
   lv_obj_set_style_pad_row(controls_cont, 6, 0);
   lv_obj_set_style_bg_opa(controls_cont, LV_OPA_TRANSP, 0);
   lv_obj_set_style_border_width(controls_cont, 0, 0);
@@ -423,6 +448,7 @@ void BedMeshPanel::apply_portrait_table_layout() {
   wide_done = true;
   lv_obj_set_flex_grow(back_btn.get_container(), 0);
   lv_obj_set_size(back_btn.get_container(), LV_PCT(100), 40);
+  lv_obj_update_layout(cont);
 }
 
 BedMeshPanel::~BedMeshPanel() {
@@ -848,8 +874,7 @@ void BedMeshPanel::resize_canvas()
     lv_canvas_set_buffer(mesh_canvas, canvas_draw_buf, canvas_width, canvas_height, LV_IMG_CF_TRUE_COLOR);
     lv_obj_set_size(mesh_canvas, canvas_width, canvas_height);
 
-    // Fill with dark slate gray background
-    lv_canvas_fill_bg(mesh_canvas, lv_color_make(40, 40, 40), LV_OPA_COVER);
+    lv_canvas_fill_bg(mesh_canvas, lv_color_hex(TC_CARD), LV_OPA_COVER);
 
     spdlog::debug("Resized canvas from {}x{} to {}x{}", current_width, current_height, canvas_width, canvas_height);
 
@@ -1676,7 +1701,7 @@ void BedMeshPanel::draw_3d_mesh()
   spdlog::debug("Drawing proper 3D mesh: canvas {}x{}, mesh {}x{}", canvas_width, canvas_height, mesh_rows, mesh_cols);
 
   // Clear canvas with dark slate gray background
-  lv_canvas_fill_bg(mesh_canvas, lv_color_make(40, 40, 40), LV_OPA_COVER);
+  lv_canvas_fill_bg(mesh_canvas, lv_color_hex(TC_CARD), LV_OPA_COVER);
 
   // Find min/max Z values for color mapping
   double min_z = mesh[0][0], max_z = mesh[0][0];
@@ -2428,11 +2453,14 @@ void BedMeshPanel::show_3d_fullscreen() {
   lv_obj_add_flag(toggle_view_btn.get_container(), LV_OBJ_FLAG_HIDDEN);
 
   if (KUtils::is_portrait()) {
-    // Vertical: lienzo arriba a todo el ancho, abajo zoom (si hace falta) + Back.
+    // Vertical: lienzo arriba con altura exacta (sin flex_grow para evitar bug LVGL 8 al volver a tabla)
+    lv_coord_t ver = lv_disp_get_ver_res(NULL);
+    lv_coord_t top_h = ver - 110;  // deja hueco fijo para controles de zoom + Back abajo
     lv_obj_set_flex_flow(cont, LV_FLEX_FLOW_COLUMN);
     lv_obj_add_flag(portrait_title, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_set_size(top_cont, LV_PCT(100), LV_SIZE_CONTENT);
-    lv_obj_set_flex_grow(top_cont, 1);
+    lv_obj_set_flex_grow(top_cont, 0);
+    lv_obj_set_style_max_height(top_cont, LV_COORD_MAX, 0);
+    lv_obj_set_size(top_cont, LV_PCT(100), top_h);
     lv_obj_set_flex_flow(top_cont, LV_FLEX_FLOW_ROW);
     lv_obj_set_size(display_cont, LV_PCT(100), LV_PCT(100));
     lv_obj_set_flex_grow(mesh_canvas, 0);

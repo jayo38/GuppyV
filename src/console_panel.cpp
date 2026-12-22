@@ -172,45 +172,44 @@ ConsolePanel::ConsolePanel(KWebSocketClient &websocket_client, std::mutex &lock,
   lv_obj_add_event_cb(send_btn, &ConsolePanel::_handle_send, LV_EVENT_CLICKED, this);
 
   if (KUtils::is_portrait()) {
-    // log: dark card with thin border, small mono text; input bar: pills + blue Send
     lv_obj_set_style_bg_color(output, lv_color_hex(TC_CONSOLE_BG), 0);
     lv_obj_set_style_bg_opa(output, LV_OPA_COVER, 0);
     lv_obj_set_style_radius(output, 12, 0);
     lv_obj_set_style_border_width(output, 1, 0);
     lv_obj_set_style_border_color(output, lv_color_hex(TC_BORDER), 0);
     lv_obj_set_style_pad_all(output, 8, 0);
-    lv_obj_set_style_text_font(output, &lv_font_montserrat_12, 0);
+    lv_obj_set_style_text_font(output, &dejavusans_mono_14, 0);
     lv_obj_set_style_text_color(output, lv_color_hex(TC_CONSOLE_TEXT), 0);
-    lv_obj_set_style_pad_all(term_view, 6, 0);
+    lv_obj_set_style_pad_all(term_view, 8, 0);
     lv_obj_set_style_pad_row(term_view, 8, 0);
     lv_obj_set_style_pad_all(input_bar, 0, 0);
     lv_obj_set_style_bg_opa(input_bar, LV_OPA_TRANSP, 0);
-    lv_obj_set_style_pad_column(input_bar, 5, 0);
+    lv_obj_set_style_pad_column(input_bar, 6, 0);
 
-    auto pill = [](lv_obj_t *b, uint32_t col) {
+    auto pill = [](lv_obj_t *b, uint32_t col, uint32_t bd) {
       lv_obj_set_style_radius(b, 12, 0);
       lv_obj_set_style_shadow_width(b, 0, 0);
       lv_obj_set_style_bg_color(b, lv_color_hex(col), 0);
+      lv_obj_set_style_border_width(b, 1, 0);
+      lv_obj_set_style_border_color(b, lv_color_hex(bd), 0);
     };
-    pill(cmds_btn, TC_PILL);
-    pill(clear_btn, TC_PILL);
-    pill(send_btn, TC_BTN_PRIMARY);
-    lv_obj_set_size(cmds_btn, 40, BAR_H);
-    lv_obj_set_size(clear_btn, 40, BAR_H);
-    lv_obj_set_size(send_btn, 64, BAR_H);
-    lv_obj_set_style_text_font(cmds_lbl, &lv_font_montserrat_18, 0);
-    lv_obj_set_style_text_font(clear_lbl, &lv_font_montserrat_16, 0);
-    lv_obj_set_style_text_font(send_lbl, &lv_font_montserrat_16, 0);
-    lv_label_set_text(send_lbl, "Send");
+    pill(cmds_btn, TC_BTN_NEUTRAL, TC_BORDER);
+    pill(clear_btn, TC_DANGER_DARK, TC_DANGER);
+    pill(send_btn, TC_BTN_PRIMARY, TC_BTN_PRIMARY);
     lv_obj_set_style_radius(input, 12, 0);
     lv_obj_set_style_bg_color(input, lv_color_hex(TC_CARD), 0);
+    lv_obj_set_style_border_width(input, 1, 0);
     lv_obj_set_style_border_color(input, lv_color_hex(TC_BORDER), 0);
+    lv_obj_set_style_pad_hor(input, 10, 0);
     lv_obj_set_style_text_font(input, &lv_font_montserrat_16, LV_PART_MAIN);
+    lv_obj_set_style_text_color(input, lv_color_hex(TC_TITLE), LV_PART_MAIN);
+    lv_obj_set_style_text_color(input, lv_color_hex(TC_TEXT2), LV_PART_TEXTAREA_PLACEHOLDER);
+    lv_obj_set_style_text_opa(input, LV_OPA_80, LV_PART_TEXTAREA_PLACEHOLDER);
+    lv_obj_set_height(input, 42);
 
-    /* 5d: log en monoespaciada; escritura a todo el ancho y botones en su propia fila */
-    lv_obj_set_style_text_font(output, &dejavusans_mono_14, 0);
+    /* Fila propia para botones de consola */
     lv_obj_t *btn_row = lv_obj_create(term_view);
-    lv_obj_set_size(btn_row, LV_PCT(100), 50);
+    lv_obj_set_size(btn_row, LV_PCT(100), 44);
     lv_obj_set_style_pad_all(btn_row, 0, 0);
     lv_obj_set_style_border_width(btn_row, 0, 0);
     lv_obj_set_style_bg_opa(btn_row, LV_OPA_TRANSP, 0);
@@ -220,20 +219,20 @@ ConsolePanel::ConsolePanel(KWebSocketClient &websocket_client, std::mutex &lock,
     lv_obj_set_parent(cmds_btn, btn_row);
     lv_obj_set_parent(clear_btn, btn_row);
     lv_obj_set_parent(send_btn, btn_row);
-    lv_label_set_text(cmds_lbl, LV_SYMBOL_LIST " Command");
-    lv_obj_set_style_text_font(cmds_lbl, &lv_font_montserrat_18, 0);
-    lv_obj_set_style_pad_hor(cmds_btn, 0, 0);
+    lv_label_set_text(cmds_lbl, LV_SYMBOL_LIST "  Commands");
+    lv_obj_set_style_text_font(cmds_lbl, &lv_font_montserrat_14, 0);
+    lv_obj_set_style_text_color(cmds_lbl, lv_color_hex(TC_TITLE), 0);
+    lv_obj_set_style_pad_hor(cmds_btn, 4, 0);
     lv_obj_center(cmds_lbl);
-    // borrar en rojo para que se distinga
-    lv_obj_set_style_bg_color(clear_btn, lv_color_hex(TC_DANGER), 0);
     lv_obj_set_style_text_color(clear_lbl, lv_color_white(), 0);
     lv_label_set_text(clear_lbl, LV_SYMBOL_CLOSE);
-    lv_obj_set_style_text_font(clear_lbl, &lv_font_montserrat_18, 0);
+    lv_obj_set_style_text_font(clear_lbl, &lv_font_montserrat_16, 0);
     lv_label_set_text(send_lbl, LV_SYMBOL_NEW_LINE " Send");
-    lv_obj_set_style_text_font(send_lbl, &lv_font_montserrat_18, 0);
-    lv_obj_set_size(cmds_btn, 10, 50);
-    lv_obj_set_size(clear_btn, 10, 50);
-    lv_obj_set_size(send_btn, 10, 50);
+    lv_obj_set_style_text_font(send_lbl, &lv_font_montserrat_16, 0);
+    lv_obj_set_style_text_color(send_lbl, lv_color_white(), 0);
+    lv_obj_set_size(cmds_btn, 10, 44);
+    lv_obj_set_size(clear_btn, 10, 44);
+    lv_obj_set_size(send_btn, 10, 44);
     lv_obj_set_flex_grow(cmds_btn, 6);
     lv_obj_set_flex_grow(clear_btn, 2);
     lv_obj_set_flex_grow(send_btn, 4);
@@ -828,8 +827,8 @@ void ConsolePanel::set_highlight(int idx) {
 
   lv_obj_t *obj = nav_obj(idx);
   if (level == CATEGORY) {
-    lv_obj_set_style_bg_color(obj, lv_palette_lighten(LV_PALETTE_GREY, 1), LV_PART_MAIN);
-    lv_obj_set_style_bg_opa(obj, LV_OPA_30, LV_PART_MAIN);
+    lv_obj_set_style_bg_color(obj, lv_color_hex(TC_CARD_HI), LV_PART_MAIN);
+    lv_obj_set_style_bg_opa(obj, LV_OPA_COVER, LV_PART_MAIN);
   } else {
     visible_items[idx]->set_highlight(true);
   }

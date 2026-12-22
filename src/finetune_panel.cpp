@@ -73,8 +73,9 @@ FineTunePanel::FineTunePanel(KWebSocketClient &websocket_client, std::mutex &l)
       lv_obj_set_grid_cell(minus[c]->get_container(), LV_GRID_ALIGN_STRETCH, c, 1, LV_GRID_ALIGN_STRETCH, 2, 1);
       plus[c]->set_accent(lv_color_hex(accent[c]));
       minus[c]->set_accent(lv_color_hex(accent[c]));
-      plus[c]->make_flat(70);
-      minus[c]->make_flat(70);
+      /* Tarjetas 2026 coherentes con el resto de paneles */
+      lv_obj_set_style_radius(plus[c]->get_container(), 14, 0);
+      lv_obj_set_style_radius(minus[c]->get_container(), 14, 0);
       /* chip de valor = boton Reset */
       lv_obj_t *vc = vals[c]->get_container();
       lv_obj_set_parent(vc, panel_cont);
