@@ -180,7 +180,7 @@ GuppyScreen *GuppyScreen::init(std::function<void(lv_color_t, lv_color_t)> hal_i
    * doesn't reach plain lv_label children of lv_btn etc.; setting text_font
    * on style_container (applied to every obj via theme_apply_cb) propagates
    * via LV_STYLE_PROP_INHERIT to descendant labels too. */
-  if (lv_disp_get_physical_hor_res(NULL) <= 480) {
+  {   // en todos los tamanos: ui:: la escala
     lv_style_set_text_font(&style_container, &lv_font_montserrat_12);
   }
 
