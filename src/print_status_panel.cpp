@@ -294,15 +294,23 @@ PrintStatusPanel::PrintStatusPanel(KWebSocketClient &websocket_client,
   }
 
   if (ui::landscape()) {
-    /* Horizontal: progreso a la izquierda; datos y botones a la derecha */
+    /* Horizontal: progreso y datos lado a lado; todos los botones en una fila abajo */
     static lv_coord_t l_col[] = {LV_GRID_FR(4), LV_GRID_FR(5), LV_GRID_TEMPLATE_LAST};
-    static lv_coord_t l_row[] = {LV_GRID_FR(1), 2 * 44 + 6, LV_GRID_TEMPLATE_LAST};
+    static lv_coord_t l_row[] = {LV_GRID_FR(1), 54, LV_GRID_TEMPLATE_LAST};
     lv_obj_set_grid_dsc_array(status_cont, l_col, l_row);
     lv_obj_set_style_pad_all(status_cont, 8, 0);
     lv_obj_set_style_pad_gap(status_cont, 8, 0);
-    lv_obj_set_grid_cell(thumbnail_cont, LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, 0, 2);
+    lv_obj_set_grid_cell(thumbnail_cont, LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, 0, 1);
     lv_obj_set_grid_cell(detail_cont, LV_GRID_ALIGN_STRETCH, 1, 1, LV_GRID_ALIGN_STRETCH, 0, 1);
-    lv_obj_set_grid_cell(buttons_cont, LV_GRID_ALIGN_STRETCH, 1, 1, LV_GRID_ALIGN_STRETCH, 1, 1);
+    lv_obj_set_grid_cell(buttons_cont, LV_GRID_ALIGN_STRETCH, 0, 2, LV_GRID_ALIGN_STRETCH, 1, 1);
+    lv_obj_set_flex_flow(buttons_cont, LV_FLEX_FLOW_ROW);
+    lv_obj_set_style_pad_column(buttons_cont, 6, 0);
+    lv_obj_t *r1 = lv_obj_get_parent(pause_btn.get_container()), *r2 = lv_obj_get_parent(back_btn.get_container());
+    lv_obj_set_size(r1, LV_PCT(41), 54);
+    lv_obj_set_size(r2, 10, 54);
+    lv_obj_set_flex_grow(r2, 1);
+    for (ButtonContainer *b : {&pause_btn, &resume_btn, &cancel_btn, &finetune_btn, &objects_btn, &emergency_btn, &back_btn})
+      lv_obj_set_height(b->get_container(), 54);
     lv_obj_set_flex_align(thumbnail_cont, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_row(thumbnail_cont, 12, 0);
     lv_obj_set_size(progress_arc, 170, 170);

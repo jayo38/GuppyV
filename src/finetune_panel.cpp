@@ -117,16 +117,22 @@ FineTunePanel::FineTunePanel(KWebSocketClient &websocket_client, std::mutex &l)
     lv_obj_set_grid_cell(back_btn.get_container(), LV_GRID_ALIGN_STRETCH, 0, 3, LV_GRID_ALIGN_STRETCH, 5, 1);
     back_btn.make_wide(NULL, 0);
     if (ui::landscape()) {
-      /* Horizontal: + y - a la izquierda; pasos y Back a la derecha */
-      static lv_coord_t l_row[] = {58, LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
-      static lv_coord_t l_col[] = {LV_GRID_FR(5), LV_GRID_FR(5), LV_GRID_FR(5), LV_GRID_FR(11), LV_GRID_TEMPLATE_LAST};
+      /* Horizontal: + y - a todo el ancho; pasos y Back en la fila de abajo */
+      static lv_coord_t l_row[] = {50, LV_GRID_FR(1), LV_GRID_FR(1), 56, LV_GRID_TEMPLATE_LAST};
+      static lv_coord_t l_col[13];
+      for (int i = 0; i < 12; i++) l_col[i] = LV_GRID_FR(1);
+      l_col[12] = LV_GRID_TEMPLATE_LAST;
       lv_obj_set_grid_dsc_array(panel_cont, l_col, l_row);
       lv_obj_set_style_pad_all(panel_cont, 8, 0);
       lv_obj_set_style_pad_gap(panel_cont, 8, 0);
-      lv_obj_set_grid_cell(zoffset_selector.get_container(), LV_GRID_ALIGN_STRETCH, 3, 1, LV_GRID_ALIGN_START, 0, 1);
-      lv_obj_set_grid_cell(multipler_selector.get_container(), LV_GRID_ALIGN_STRETCH, 3, 1, LV_GRID_ALIGN_START, 1, 1);
-      lv_obj_set_grid_cell(back_btn.get_container(), LV_GRID_ALIGN_STRETCH, 3, 1, LV_GRID_ALIGN_END, 2, 1);
-      lv_obj_set_height(back_btn.get_container(), 44);
+      for (int c = 0; c < 3; c++) {
+        lv_obj_set_grid_cell(vals[c]->get_container(), LV_GRID_ALIGN_STRETCH, c * 4, 4, LV_GRID_ALIGN_STRETCH, 0, 1);
+        lv_obj_set_grid_cell(plus[c]->get_container(), LV_GRID_ALIGN_STRETCH, c * 4, 4, LV_GRID_ALIGN_STRETCH, 1, 1);
+        lv_obj_set_grid_cell(minus[c]->get_container(), LV_GRID_ALIGN_STRETCH, c * 4, 4, LV_GRID_ALIGN_STRETCH, 2, 1);
+      }
+      lv_obj_set_grid_cell(zoffset_selector.get_container(), LV_GRID_ALIGN_STRETCH, 0, 4, LV_GRID_ALIGN_END, 3, 1);
+      lv_obj_set_grid_cell(multipler_selector.get_container(), LV_GRID_ALIGN_STRETCH, 4, 5, LV_GRID_ALIGN_END, 3, 1);
+      lv_obj_set_grid_cell(back_btn.get_container(), LV_GRID_ALIGN_STRETCH, 9, 3, LV_GRID_ALIGN_STRETCH, 3, 1);
     }
     ws.register_notify_update(this);
     return;

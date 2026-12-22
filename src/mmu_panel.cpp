@@ -177,22 +177,27 @@ MmuPanel::MmuPanel(KWebSocketClient &websocket, std::mutex &lock, ExtruderPanel 
   build_strip_and_pause();
 
   if (ui::landscape()) {
-    /* Horizontal: bobinas a la izquierda, acciones a la derecha */
-    static lv_coord_t l_cols[] = {LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
-    static lv_coord_t l_rows[] = {LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
+    /* Horizontal: bobinas a todo el ancho; debajo, 2 filas de 3 acciones y Back al lado */
+    static lv_coord_t l_cols[] = {LV_GRID_FR(5), LV_GRID_FR(5), LV_GRID_FR(5), LV_GRID_FR(4), LV_GRID_TEMPLATE_LAST};
+    static lv_coord_t l_rows[] = {LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
     lv_obj_set_grid_dsc_array(btn_grid, l_cols, l_rows);
-    for (int i = 0; i < 6; i++)
-      lv_obj_set_grid_cell(btns[i]->get_container(), LV_GRID_ALIGN_STRETCH, i / 3, 1, LV_GRID_ALIGN_STRETCH, i % 3, 1);
-    lv_obj_set_size(btn_grid, lv_pct(41), ui::height() - 16 - 46 - 48);
-    lv_obj_align(btn_grid, LV_ALIGN_TOP_RIGHT, 0, 46);
-    lv_obj_set_width(back_btn.get_container(), lv_pct(41));
-    lv_obj_align(back_btn.get_container(), LV_ALIGN_BOTTOM_RIGHT, 0, 0);
-    for (lv_obj_t *o : {strip, gates_cont, bypass_card, pause_card, sensors_cont}) lv_obj_set_width(o, lv_pct(57));
-    lv_obj_align(strip, LV_ALIGN_TOP_LEFT, 0, 48);
-    lv_obj_align(gates_cont, LV_ALIGN_TOP_LEFT, 0, 74);
-    lv_obj_align(edit_hint, LV_ALIGN_TOP_LEFT, 2, 220);
-    lv_obj_align(pause_card, LV_ALIGN_BOTTOM_LEFT, 0, 0);
-    lv_obj_align(sensors_cont, LV_ALIGN_BOTTOM_LEFT, 0, 0);
+    lv_obj_set_parent(back_btn.get_container(), btn_grid);
+    lv_obj_set_grid_cell(back_btn.get_container(), LV_GRID_ALIGN_STRETCH, 3, 1, LV_GRID_ALIGN_STRETCH, 0, 2);
+    for (int i = 0; i < 6; i++) {   // icono al lado del texto: caben en poca altura
+      lv_obj_set_flex_flow(btns[i]->get_container(), LV_FLEX_FLOW_ROW);
+      lv_obj_set_style_pad_column(btns[i]->get_container(), 6, 0);
+      lv_obj_set_width(btns[i]->get_label(), LV_SIZE_CONTENT);
+    }
+    lv_obj_set_size(btn_grid, lv_pct(100), ui::height() - 16 - 196);
+    lv_obj_align(btn_grid, LV_ALIGN_BOTTOM_MID, 0, 0);
+    lv_obj_align(gates_cont, LV_ALIGN_TOP_MID, 0, 70);
+    // sensores y aviso en el centro de la cabecera
+    lv_obj_set_width(sensors_cont, LV_SIZE_CONTENT);
+    lv_obj_align(sensors_cont, LV_ALIGN_TOP_MID, 0, 4);
+    lv_obj_align(edit_hint, LV_ALIGN_TOP_MID, 0, 30);
+    // la pausa tapa la cabecera, no las bobinas ni los botones
+    lv_obj_set_width(pause_card, ui::width() - 16 - 46);
+    lv_obj_align(pause_card, LV_ALIGN_TOP_LEFT, 0, 0);
   }
 
   ws.register_notify_update(this);
@@ -220,11 +225,12 @@ void MmuPanel::build_gates() {
   if ((int)gates.size() == n) return;
   lv_obj_clean(gates_cont);
   gates.clear();
-  int per_row = n <= 4 ? std::max(n, 1) : 4;
+  const int max_row = ui::landscape() ? 8 : 4;
+  int per_row = n <= max_row ? std::max(n, 1) : max_row;
   for (int i = 0; i < n; i++) {
     Gate g;
     g.card = lv_obj_create(gates_cont);
-    lv_obj_set_size(g.card, lv_pct(100 / per_row - 3), ui::landscape() && n > 4 ? 88 : 104);
+    lv_obj_set_size(g.card, lv_pct(100 / per_row - (ui::landscape() ? 1 : 3)), ui::landscape() ? 88 : 104);
     lv_obj_set_style_radius(g.card, 10, 0);
     lv_obj_set_style_pad_all(g.card, 4, 0);
     lv_obj_set_style_bg_color(g.card, lv_color_hex(TC_CARD), 0);
@@ -283,10 +289,7 @@ void MmuPanel::build_gates() {
   }
   lv_obj_update_layout(cont);
   lv_obj_align(bypass_card, LV_ALIGN_TOP_MID, 0, 176);
-  if (ui::landscape()) {
-    lv_obj_align(bypass_card, LV_ALIGN_TOP_LEFT, 0, n > 4 ? 256 : 184);
-    if (n > 4) lv_label_set_text(edit_hint, "");
-  }
+  if (ui::landscape()) lv_obj_align(bypass_card, LV_ALIGN_TOP_MID, 0, 162);
 }
 
 // Dialogo con botones; cb recibe el indice del boton pulsado.
@@ -420,10 +423,12 @@ void MmuPanel::refresh_pause(bool enabled) {
     lv_obj_clear_flag(pause_card, LV_OBJ_FLAG_HIDDEN);
     lv_obj_add_flag(edit_hint, LV_OBJ_FLAG_HIDDEN);
     lv_obj_add_flag(sensors_cont, LV_OBJ_FLAG_HIDDEN);
+    if (ui::landscape()) lv_obj_add_flag(strip, LV_OBJ_FLAG_HIDDEN);   // la tapa el aviso
   } else {
     lv_obj_add_flag(pause_card, LV_OBJ_FLAG_HIDDEN);
     lv_obj_clear_flag(edit_hint, LV_OBJ_FLAG_HIDDEN);
     lv_obj_clear_flag(sensors_cont, LV_OBJ_FLAG_HIDDEN);
+    if (ui::landscape()) lv_obj_clear_flag(strip, LV_OBJ_FLAG_HIDDEN);
   }
 }
 

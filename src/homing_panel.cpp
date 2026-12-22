@@ -76,11 +76,11 @@ HomingPanel::HomingPanel(KWebSocketClient &websocket_client, std::mutex &lock)
     /* 02 MOVEMENT 2026: titulo, 2 pildoras, cruceta XY + capsula Z, rejilla 2x2 tintada abajo */
     static lv_coord_t p_row[] = {24, 52, 52, LV_GRID_FR(1), 42, 42, LV_GRID_TEMPLATE_LAST};
     static lv_coord_t p_col[] = {LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
-    /* Horizontal: mandos a la izquierda; pasos y botones a la derecha */
+    /* Horizontal: mandos a la izquierda, pasos a la derecha y los 4 botones en fila abajo */
     const bool land = ui::landscape();
     const lv_coord_t joy_d = land && ui::width() >= 560 ? 200 : 168;
     const lv_coord_t third = (joy_d + 16) / 3;
-    static lv_coord_t l_row[] = {54, 54, LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
+    static lv_coord_t l_row[] = {LV_GRID_FR(1), LV_GRID_FR(1), 54, LV_GRID_TEMPLATE_LAST};
     static lv_coord_t l_col[] = {third, third, third, 64, LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
     lv_obj_set_grid_dsc_array(homing_cont, land ? l_col : p_col, land ? l_row : p_row);
     lv_obj_set_style_pad_all(homing_cont, 10, 0);
@@ -93,13 +93,13 @@ HomingPanel::HomingPanel(KWebSocketClient &websocket_client, std::mutex &lock)
     lv_obj_set_style_text_color(mtitle, lv_color_hex(TC_WHITE), 0);
     lv_obj_set_grid_cell(mtitle, LV_GRID_ALIGN_START, 0, 4, land ? LV_GRID_ALIGN_START : LV_GRID_ALIGN_CENTER, 0, 1);
 
-    lv_obj_set_grid_cell(speed_selector.get_container(), LV_GRID_ALIGN_STRETCH, land ? 4 : 0, land ? 2 : 4, LV_GRID_ALIGN_STRETCH, land ? 0 : 1, 1);
-    lv_obj_set_grid_cell(distance_selector.get_container(), LV_GRID_ALIGN_STRETCH, land ? 4 : 0, land ? 2 : 4, LV_GRID_ALIGN_STRETCH, land ? 1 : 2, 1);
+    lv_obj_set_grid_cell(speed_selector.get_container(), LV_GRID_ALIGN_STRETCH, land ? 4 : 0, land ? 2 : 4, land ? LV_GRID_ALIGN_END : LV_GRID_ALIGN_STRETCH, land ? 0 : 1, 1);
+    lv_obj_set_grid_cell(distance_selector.get_container(), LV_GRID_ALIGN_STRETCH, land ? 4 : 0, land ? 2 : 4, land ? LV_GRID_ALIGN_START : LV_GRID_ALIGN_STRETCH, land ? 1 : 2, 1);
 
     /* Joystick circular XY */
     lv_obj_t *joy = lv_obj_create(homing_cont);
     lv_obj_set_size(joy, joy_d, joy_d);
-    lv_obj_set_grid_cell(joy, LV_GRID_ALIGN_CENTER, 0, 3, LV_GRID_ALIGN_CENTER, land ? 0 : 3, land ? 4 : 1);
+    lv_obj_set_grid_cell(joy, LV_GRID_ALIGN_CENTER, 0, 3, land ? LV_GRID_ALIGN_END : LV_GRID_ALIGN_CENTER, land ? 0 : 3, land ? 2 : 1);
     lv_obj_clear_flag(joy, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_set_style_pad_all(joy, 0, 0);
     lv_obj_set_style_radius(joy, LV_RADIUS_CIRCLE, 0);
@@ -111,7 +111,7 @@ HomingPanel::HomingPanel(KWebSocketClient &websocket_client, std::mutex &lock)
     /* Capsula Z */
     lv_obj_t *zcap = lv_obj_create(homing_cont);
     lv_obj_set_size(zcap, 56, joy_d);
-    lv_obj_set_grid_cell(zcap, LV_GRID_ALIGN_CENTER, 3, 1, LV_GRID_ALIGN_CENTER, land ? 0 : 3, land ? 4 : 1);
+    lv_obj_set_grid_cell(zcap, LV_GRID_ALIGN_CENTER, 3, 1, land ? LV_GRID_ALIGN_END : LV_GRID_ALIGN_CENTER, land ? 0 : 3, land ? 2 : 1);
     lv_obj_clear_flag(zcap, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_set_style_pad_all(zcap, 0, 0);
     lv_obj_set_style_radius(zcap, 28, 0);
@@ -121,12 +121,15 @@ HomingPanel::HomingPanel(KWebSocketClient &websocket_client, std::mutex &lock)
     lv_obj_set_style_border_color(zcap, lv_color_hex(TC_BORDER), 0);
 
     /* Etiquetas de eje encima de cada control */
-    auto axis_label = [this, land](const char *txt, int col, int span) {
+    // justo encima de cada mando
+    const lv_coord_t joy_top = ui::height() - 20 - 54 - 6 - joy_d - 22;
+    auto axis_label = [this, land, joy_top](const char *txt, int col, int span) {
       lv_obj_t *l = lv_label_create(homing_cont);
       lv_label_set_text(l, txt);
       lv_obj_set_style_text_font(l, &lv_font_montserrat_14, 0);
       lv_obj_set_style_text_color(l, lv_color_hex(TC_TEXT2), 0);
-      lv_obj_set_grid_cell(l, LV_GRID_ALIGN_CENTER, col, span, land ? LV_GRID_ALIGN_END : LV_GRID_ALIGN_START, land ? 0 : 3, 1);
+      lv_obj_set_grid_cell(l, LV_GRID_ALIGN_CENTER, col, span, LV_GRID_ALIGN_START, land ? 0 : 3, 1);
+      if (land) lv_obj_set_style_translate_y(l, ui::px(joy_top), 0);
     };
     axis_label("XY", 0, 3);
     axis_label("Z", 3, 1);
@@ -194,9 +197,18 @@ HomingPanel::HomingPanel(KWebSocketClient &websocket_client, std::mutex &lock)
     lv_obj_set_grid_cell(emergency_btn.get_container(), LV_GRID_ALIGN_STRETCH, c0, cs, LV_GRID_ALIGN_STRETCH, r0 + 1, 1);
     lv_obj_set_grid_cell(back_btn.get_container(),      LV_GRID_ALIGN_STRETCH, c1, cs, LV_GRID_ALIGN_STRETCH, r0 + 1, 1);
     lv_obj_set_style_border_width(home_z_btn.get_container(), 0, 0);
-    if (land)   // botones altos: icono encima del texto
-      for (ButtonContainer *b : {&home_all_btn, &motoroff_btn, &emergency_btn, &back_btn})
-        lv_obj_set_flex_flow(b->get_container(), LV_FLEX_FLOW_COLUMN);
+    if (land) {   // los cuatro en una fila propia, a todo el ancho
+      lv_obj_t *bar = lv_obj_create(homing_cont);
+      lv_obj_remove_style_all(bar);
+      lv_obj_set_grid_cell(bar, LV_GRID_ALIGN_STRETCH, 0, 6, LV_GRID_ALIGN_STRETCH, 2, 1);
+      lv_obj_set_flex_flow(bar, LV_FLEX_FLOW_ROW);
+      lv_obj_set_style_pad_column(bar, 8, 0);
+      for (ButtonContainer *b : {&home_all_btn, &motoroff_btn, &emergency_btn, &back_btn}) {
+        lv_obj_set_parent(b->get_container(), bar);
+        lv_obj_set_size(b->get_container(), 10, LV_PCT(100));
+        lv_obj_set_flex_grow(b->get_container(), 1);
+      }
+    }
   } else {
     lv_obj_add_flag(home_z_btn.get_container(), LV_OBJ_FLAG_HIDDEN);
     lv_obj_add_flag(back_btn.get_container(), LV_OBJ_FLAG_FLOATING);

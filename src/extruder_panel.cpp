@@ -209,21 +209,17 @@ ExtruderPanel::ExtruderPanel(KWebSocketClient &websocket_client,
     extrude_btn.set_accent(lv_color_hex(TC_ACCENT));
     retract_btn.set_accent(lv_color_hex(TC_PURPLE));
     if (ui::landscape()) {
-      /* Horizontal: ajustes a la izquierda y dos columnas de botones a la derecha */
-      static lv_coord_t l_row[] = {42, LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
-      static lv_coord_t l_col[] = {LV_GRID_FR(5), LV_GRID_FR(2), LV_GRID_FR(2), LV_GRID_TEMPLATE_LAST};
+      /* Horizontal: ajustes en 2x2 arriba y las dos filas de botones abajo */
+      static lv_coord_t l_row[] = {54, 54, LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
+      static lv_coord_t l_col[] = {LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
       lv_obj_set_grid_dsc_array(panel_cont, l_col, l_row);
-      lv_obj_set_style_pad_column(panel_cont, 8, 0);
-      Selector *sel[] = {&temp_selector, &speed_selector, &length_selector};
-      for (int i = 0; i < 3; i++)
-        lv_obj_set_grid_cell(sel[i]->get_container(), LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_CENTER, i + 1, 1);
-      int col = 1;
-      for (lv_obj_t *c : {leftside_btns_cont, rightside_btns_cont}) {
-        lv_obj_set_grid_cell(c, LV_GRID_ALIGN_STRETCH, col++, 1, LV_GRID_ALIGN_STRETCH, 0, 4);
-        lv_obj_set_flex_flow(c, LV_FLEX_FLOW_COLUMN);
-        lv_obj_set_style_pad_row(c, 8, 0);
-      }
-      for (auto *b : btns) lv_obj_set_size(b, lv_pct(100), 10);
+      lv_obj_set_style_pad_column(panel_cont, 12, 0);
+      lv_obj_set_grid_cell(extruder_temp.get_sensor(), LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, 0, 1);
+      lv_obj_set_grid_cell(temp_selector.get_container(), LV_GRID_ALIGN_STRETCH, 1, 1, LV_GRID_ALIGN_STRETCH, 0, 1);
+      lv_obj_set_grid_cell(speed_selector.get_container(), LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, 1, 1);
+      lv_obj_set_grid_cell(length_selector.get_container(), LV_GRID_ALIGN_STRETCH, 1, 1, LV_GRID_ALIGN_STRETCH, 1, 1);
+      lv_obj_set_grid_cell(leftside_btns_cont, LV_GRID_ALIGN_STRETCH, 0, 2, LV_GRID_ALIGN_STRETCH, 2, 1);
+      lv_obj_set_grid_cell(rightside_btns_cont, LV_GRID_ALIGN_STRETCH, 0, 2, LV_GRID_ALIGN_STRETCH, 3, 1);
     }
   }
 
