@@ -119,6 +119,9 @@ class MainPanel : public NotifyConsumer {
   lv_obj_t *tab_bars[5]   = {NULL, NULL, NULL, NULL, NULL};
   lv_obj_t *mcu_temp_lbl  = NULL;
   lv_obj_t *status_row    = NULL;
+  lv_obj_t *status_dot    = NULL;
+  lv_obj_t *status_lbl    = NULL;
+  void update_status_row();
   KWebSocketClient &ws;
   HomingPanel homing_panel;
   FanPanel fan_panel;

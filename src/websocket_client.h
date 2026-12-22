@@ -8,6 +8,7 @@
 #include <map>
 #include <vector>
 #include <atomic>
+#include <cstdlib>
 #include <functional>
 
 using json = nlohmann::json;
@@ -38,7 +39,18 @@ class KWebSocketClient : public hv::WebSocketClient {
 				std::string handler_name,
 				std::function<void(json&)> cb);
   
+  // Estado real de la conexion, para los textos de Home y Settings.
+  bool is_online() const { return online; }              // websocket con Moonraker
+  bool is_klippy_connected() const { return klippy; }    // Moonraker <-> Klipper
+
  private:
+#ifdef SIMULATOR
+  std::atomic_bool online{getenv("GUPPY_SIM_OFFLINE") == NULL};
+  std::atomic_bool klippy{true};
+#else
+  std::atomic_bool online{false};
+  std::atomic_bool klippy{false};
+#endif
   std::map<uint32_t, std::function<void(json&)>> callbacks;
   std::map<uint32_t, NotifyConsumer*> consumers;
   std::vector<NotifyConsumer*> notify_consumers;

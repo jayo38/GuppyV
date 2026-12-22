@@ -1,3 +1,4 @@
+#include <cstring>
 #include "config.h"
 #include "theme_colors.h"
 #include "main_panel.h"
@@ -251,6 +252,37 @@ void MainPanel::create_panel() {
   }
 }
 
+/* Estado real de la impresora en la cabecera de Home. */
+void MainPanel::update_status_row() {
+  if (status_lbl == NULL) return;
+  const char *txt = "Ready";
+  uint32_t col = TC_OK;
+  const bool paused = KUtils::is_paused();
+  if (!ws.is_online()) {
+    txt = "Offline"; col = TC_DANGER;
+  } else if (!ws.is_klippy_connected()) {
+    txt = "Klipper offline"; col = TC_DANGER;
+  } else {
+    json hook = State::get_instance()->get_data("/printer_state/webhooks/state"_json_pointer);
+    const std::string st = hook.is_string() ? hook.template get<std::string>() : "";
+    if (st == "shutdown")      { txt = "Shutdown";   col = TC_DANGER; }
+    else if (st == "error")    { txt = "Error";      col = TC_DANGER; }
+    else if (st != "ready")    { txt = "Connecting"; col = TC_WARN; }
+    else if (paused)           { txt = "Paused";     col = TC_WARN; }
+    else if (KUtils::is_printing()) { txt = "Printing"; col = TC_ACCENT; }
+  }
+  // solo se toca si cambia: cada set_text redibuja la fila
+  if (strcmp(lv_label_get_text(status_lbl), txt) != 0) lv_label_set_text(status_lbl, txt);
+  lv_color_t c = lv_color_hex(col);
+  if (lv_obj_get_style_bg_color(status_dot, 0).full != c.full)
+    lv_obj_set_style_bg_color(status_dot, c, 0);
+  // en pausa, la pastilla "Paused" ocupa el sitio de la temperatura del MCU
+  if (paused != lv_obj_has_flag(mcu_temp_lbl, LV_OBJ_FLAG_HIDDEN)) {
+    if (paused) lv_obj_add_flag(mcu_temp_lbl, LV_OBJ_FLAG_HIDDEN);
+    else        lv_obj_clear_flag(mcu_temp_lbl, LV_OBJ_FLAG_HIDDEN);
+  }
+}
+
 void MainPanel::update_tab_labels() {
   uint32_t act = lv_tabview_get_tab_act(tabview);
   for (int i = 0; i < 5; i++) {
@@ -404,9 +436,11 @@ void MainPanel::create_main(lv_obj_t *parent)
     lv_obj_set_style_bg_opa(dot, LV_OPA_COVER, 0);
     lv_obj_set_style_border_width(dot, 0, 0);
     lv_obj_clear_flag(dot, LV_OBJ_FLAG_SCROLLABLE);
+    status_dot = dot;
 
     lv_obj_t *st_lbl = lv_label_create(status_row);
-    lv_label_set_text(st_lbl, "Ready");
+    lv_label_set_text(st_lbl, "Connecting");
+    status_lbl = st_lbl;
     lv_obj_set_style_text_font(st_lbl, &lv_font_montserrat_14, 0);
     lv_obj_set_style_text_color(st_lbl, lv_color_hex(TC_WHITE), 0);
 
@@ -420,6 +454,11 @@ void MainPanel::create_main(lv_obj_t *parent)
     lv_label_set_text(mcu_temp_lbl, "Kobra 3");
     lv_obj_set_style_text_font(mcu_temp_lbl, &lv_font_montserrat_12, 0);
     lv_obj_set_style_text_color(mcu_temp_lbl, lv_color_hex(TC_TEXT2), 0);
+
+    // el timer corre dentro de lv_timer_handler, que ya tiene lv_lock
+    lv_timer_create([](lv_timer_t *t) {
+      ((MainPanel *)t->user_data)->update_status_row();
+    }, 500, this);
   }
 
   lv_obj_t *btn_wrapper = lv_obj_create(main_cont);
@@ -495,14 +534,25 @@ void MainPanel::create_main(lv_obj_t *parent)
   // locked) lives in the button cluster, left-aligned with the Homing box.
   lv_obj_t *mini = print_status_panel.get_mini_container();
   lv_obj_set_parent(mini, btn_wrapper);
-  lv_obj_align(mini, LV_ALIGN_TOP_LEFT, 0, 0);
+  if (portrait) {
+    // tarjeta a todo el ancho sobre Move/Extrude (fila 1), bloqueados al imprimir
+    lv_obj_clear_flag(mini, LV_OBJ_FLAG_FLOATING);
+    lv_obj_set_grid_cell(mini, LV_GRID_ALIGN_STRETCH, 0, 2, LV_GRID_ALIGN_STRETCH, 1, 1);
+    lv_obj_set_style_bg_color(mini, lv_color_hex(TC_CARD), 0);
+    lv_obj_set_style_border_width(mini, 1, 0);
+    lv_obj_set_style_border_color(mini, lv_color_hex(TC_ACCENT), 0);
+    lv_obj_set_style_radius(mini, 14, 0);
+    lv_obj_set_style_pad_column(mini, 12, 0);
+  } else {
+    lv_obj_align(mini, LV_ALIGN_TOP_LEFT, 0, 0);
+  }
 
   // The "Paused" chip (shown only while paused, when the buttons are live)
   // parks in the top-right corner. It's small enough to leave the buttons
   // underneath it tappable while staying clearly visible.
   lv_obj_t *paused_chip = print_status_panel.get_mini_chip();
   lv_obj_set_parent(paused_chip, main_cont);
-  lv_obj_align(paused_chip, LV_ALIGN_TOP_RIGHT, -4, 4);
+  lv_obj_align(paused_chip, LV_ALIGN_TOP_RIGHT, portrait ? 0 : -4, portrait ? -1 : 4);
 
   /* Disable scrolling on the sensor container - the 5px left border on each
    * sensor row was tripping the horizontal scrollbar even though everything
@@ -649,6 +699,11 @@ void MainPanel::enable_spoolman() {
 #include "config.h"
 
 void MainPanel::sim_setup_mock_data() {
+  {
+    json hook;
+    hook["params"][0]["webhooks"]["state"] = getenv("GUPPY_SIM_KLIPPY") ? getenv("GUPPY_SIM_KLIPPY") : "ready";
+    State::get_instance()->set_data("printer_state", hook, "/params/0");
+  }
   Config *conf = Config::get_instance();
   json &user_sensors = conf->get_json(conf->df() + "monitored_sensors");
   if (user_sensors.is_null()) {

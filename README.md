@@ -14,6 +14,10 @@ GuppyV convierte la pantalla de 4,3" de la Kobra 3 (480x272) en una interfaz **v
   <img src="docs/guppyv/calibracion.png" width="200">
   <img src="docs/guppyv/macros.png" width="200">
 </p>
+<p align="center">
+  <img src="docs/guppyv/impresion.png" width="200">
+  <img src="docs/guppyv/mmu.png" width="200">
+</p>
 
 ## Instalación rápida
 
@@ -27,8 +31,8 @@ Descarga la última versión de [Releases](https://github.com/jayo38/GuppyV/rele
 
 ## Qué tiene
 
-- Interfaz **vertical** completa: inicio con temperaturas y botones grandes, Mover con joystick XY y barra Z, Extruir, Fine Tune, Z-Offset, ventiladores/LED, Consola con teclado, Macros, Archivos, estado de impresión y Ajustes.
-- **Temas** Dark / Medium / Light y color de acento en Ajustes.
+- Interfaz **vertical** completa: inicio con el estado real de la impresora (Ready, Printing, Paused, Offline…), temperaturas y botones grandes, aviso con progreso y ETA al imprimir, Mover con joystick XY y barra Z, Extruir, Fine Tune, Z-Offset, ventiladores/LED, Consola con teclado, Macros, Archivos, estado de impresión y Ajustes.
+- **Temas** Dark (por defecto) / Medium / Light y color de acento en Ajustes.
 - **Pitido** al tocar usando el zumbador de la placa.
 - **Update GuppyV** en Ajustes: baja la última versión de este repo y se reinicia sola.
 - **Panel MMU (Happy Hare)**: ver más abajo. Solo aparece si la impresora tiene MMU.
@@ -39,8 +43,8 @@ Descarga la última versión de [Releases](https://github.com/jayo38/GuppyV/rele
 
 Hay **una sola descarga** para las dos opciones. Al arrancar, GuppyV pregunta a Moonraker si existe Happy Hare (`mmu`):
 
-- **Sin MMU**: el botón de inicio es **Extrude** y no verás nada del MMU.
-- **Con MMU** (Happy Hare instalado): aparece el botón **MMU** con:
+- **Sin MMU**: el cuarto botón de inicio es el de **LED** y no verás nada del MMU.
+- **Con MMU** (Happy Hare instalado): ese botón pasa a ser **MMU** (los LED siguen en la pestaña Tune), con:
   - Gates en tarjetas: tocar = seleccionar; mantener pulsado = editar material, color, estado y bobina de Spoolman.
   - Bypass (también editable con pulsación larga).
   - Cargar / descargar / expulsar / home / recover.

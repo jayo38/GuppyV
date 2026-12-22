@@ -35,6 +35,11 @@ class SettingPanel {
  private:
   KWebSocketClient &ws;
   lv_obj_t *cont;
+  lv_obj_t *net_pill = NULL;  // vertical: Online / Offline (conexion con Moonraker)
+  lv_obj_t *net_dot  = NULL;
+  lv_obj_t *net_lbl  = NULL;
+  int net_shown = -1;
+  void update_online();
 
 #ifndef OS_ANDROID
   WifiPanel wifi_panel;

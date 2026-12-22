@@ -35,6 +35,8 @@ int KWebSocketClient::connect(const char* url,
   onopen = [this, connected]() {
     const HttpResponsePtr& resp = getHttpResponse();
     spdlog::debug("onopen {}", resp->body.c_str());
+    online = true;
+    klippy = true;  // si no lo esta, el estado queda en "Connecting" hasta klippy_ready
     connected();
   };
   onmessage = [this, connected, disconnected](const std::string &msg) {
@@ -71,8 +73,10 @@ int KWebSocketClient::connect(const char* url,
       // 	}
       // }
       else if ("notify_klippy_disconnected" == method) {
+        klippy = false;
         disconnected();
       } else if ("notify_klippy_ready" == method) {
+        klippy = true;
         connected();
       }
 
@@ -86,8 +90,10 @@ int KWebSocketClient::connect(const char* url,
     }
   };
 
-  onclose = [disconnected]() {
+  onclose = [this, disconnected]() {
     spdlog::debug("onclose");
+    online = false;
+    klippy = false;
     disconnected();
   };
 

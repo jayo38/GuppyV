@@ -977,10 +977,13 @@ void PrintStatusPanel::sim_setup_mock_data() {
   // Mid-print snapshot: 20% in, 10 minutes elapsed.
   // To preview the auto-dismiss (#94) on this build, change "printing" to
   // "complete" and rebuild - the panel should NOT foreground.
+  // GUPPY_SIM_PRINT_STATUS=paused simula la pausa; otro valor, imprimiendo.
+  const char *sim_env = getenv("GUPPY_SIM_PRINT_STATUS");
+  const std::string sim_state = sim_env && std::string(sim_env) == "paused" ? "paused" : "printing";
   json mock = {{"params", {{
     {"print_stats", {
       {"filename", "BunnyHighResLongFilenameTest_v3.gcode"},
-      {"state", "standby"},
+      {"state", sim_state},
       {"print_duration", 600.0},
       {"filament_used", 1234.5},
       {"info", {{"current_layer", 12}, {"total_layer", 60}}}

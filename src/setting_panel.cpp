@@ -107,9 +107,12 @@ SettingPanel::SettingPanel(KWebSocketClient &c, std::mutex &l, lv_obj_t *parent,
     lv_obj_set_style_bg_opa(pdot, LV_OPA_COVER, 0);
     lv_obj_set_style_border_width(pdot, 0, 0);
     lv_obj_t *plbl = lv_label_create(pill);
-    lv_label_set_text(plbl, "Online");
     lv_obj_set_style_text_font(plbl, &lv_font_montserrat_10, 0);
-    lv_obj_set_style_text_color(plbl, lv_color_hex(TC_OK), 0);
+    net_pill = pill; net_dot = pdot; net_lbl = plbl;
+    update_online();
+    lv_timer_create([](lv_timer_t *t) {
+      ((SettingPanel *)t->user_data)->update_online();
+    }, 1000, this);
 
     // 2x2 Bento Grid (amplio y comodo para el dedo)
     lv_obj_t *grid = lv_obj_create(cont);
@@ -205,6 +208,18 @@ SettingPanel::SettingPanel(KWebSocketClient &c, std::mutex &l, lv_obj_t *parent,
   lv_obj_set_grid_cell(spoolman_btn.get_container(), LV_GRID_ALIGN_STRETCH, 2, 1, LV_GRID_ALIGN_STRETCH, 2, 1);
   lv_obj_set_grid_cell(sysinfo_btn.get_container(), LV_GRID_ALIGN_STRETCH, 3, 1, LV_GRID_ALIGN_STRETCH, 2, 1);
 
+}
+
+void SettingPanel::update_online() {
+  const int on = ws.is_online() ? 1 : 0;
+  if (net_lbl == NULL || on == net_shown) return;
+  net_shown = on;
+  const uint32_t col = on ? TC_OK : TC_DANGER;
+  lv_label_set_text(net_lbl, on ? "Online" : "Offline");
+  lv_obj_set_style_text_color(net_lbl, lv_color_hex(col), 0);
+  lv_obj_set_style_bg_color(net_dot, lv_color_hex(col), 0);
+  lv_obj_set_style_bg_color(net_pill, lv_color_mix(lv_color_hex(col), lv_color_hex(TC_CARD), 56), 0);
+  lv_obj_set_style_border_color(net_pill, lv_color_mix(lv_color_hex(col), lv_color_hex(TC_CARD), 140), 0);
 }
 
 SettingPanel::~SettingPanel() {
