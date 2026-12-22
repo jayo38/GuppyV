@@ -1,4 +1,5 @@
 #include "bedmesh_panel.h"
+#include "fb_window.h"
 #include "theme_colors.h"
 #include "state.h"
 #include "utils.h"
@@ -2510,7 +2511,7 @@ bool BedMeshPanel::detect_multitouch_support()
   return false;  // Simulation mode doesn't support multi-touch
 #else
   // Check if evdev device supports multi-touch
-  int fd = open("/dev/input/event0", O_RDONLY);
+  int fd = open(FbWindow::touch_device().c_str(), O_RDONLY);
   if (fd < 0) {
     spdlog::debug("Cannot open input device for multi-touch detection");
     return false;

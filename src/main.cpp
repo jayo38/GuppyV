@@ -30,6 +30,7 @@ static void hal_init(lv_color_t p, lv_color_t s);
 #include "hv/hlog.h"
 #include "config.h"
 #include "touch_beep.h"
+#include "fb_window.h"
 
 #include <algorithm>
 
@@ -65,8 +66,16 @@ static void exe_watch_cb(lv_timer_t *) {
   last_size = st.st_size;
 }
 
-int main(void)
+int main(int argc, char **argv)
 {
+    // sirve para comprobar que el binario funciona en esta placa sin abrir la pantalla
+    if (argc > 1 && std::string(argv[1]) == "--version") {
+#ifdef GUPPYSCREEN_VERSION
+      puts(GUPPYSCREEN_VERSION);
+#endif
+      return 0;
+    }
+
     // config
     spdlog::debug("current path {}", std::string(fs::canonical("/proc/self/exe").parent_path()));
 
@@ -89,9 +98,11 @@ int main(void)
 // across the in-between frames. Snap on a fresh press so taps land precisely
 // and a new touch doesn't slide in from the previous location.
 static void (*s_base_read_cb)(lv_indev_drv_t *, lv_indev_data_t *) = NULL;
+static bool s_window = false;
 
 static void evdev_read_smoothed(lv_indev_drv_t *drv, lv_indev_data_t *data) {
     s_base_read_cb(drv, data);
+    if (s_window) FbWindow::confine(data);
 
     static int32_t sx = 0, sy = 0;
     static bool was_pressed = false;
@@ -132,6 +143,21 @@ static void hal_init(lv_color_t primary, lv_color_t secondary) {
     uint32_t height;
     uint32_t dpi;
     fbdev_get_sizes(&width, &height, &dpi);
+
+    s_window = FbWindow::wanted();
+    if (s_window) {
+      Config *c = Config::get_instance();
+      width = c->get<uint32_t>("/window_width");
+      height = c->get<uint32_t>("/window_height");
+      auto r = c->get_json("/display_rotate");
+      // con 90/270 grados el lado largo de la ventana va tumbado en la pantalla
+      if (r.is_number_integer() && (r.template get<int>() == 1 || r.template get<int>() == 3)) std::swap(width, height);
+      if (!FbWindow::init(width, height)) {
+        spdlog::default_logger()->flush();
+        _exit(1);
+      }
+      disp_drv.flush_cb = FbWindow::flush;
+    }
     
     disp_drv.hor_res    = width;
     disp_drv.ver_res    = height;
@@ -152,10 +178,11 @@ static void hal_init(lv_color_t primary, lv_color_t secondary) {
       : lv_theme_default_init(NULL, primary, secondary, tc_pal.dark, &lv_font_montserrat_22);
     lv_disp_set_theme(disp, th);
 
-    evdev_init();
+    auto touch_read = s_window ? FbWindow::read_touch : evdev_read;
+    if (!s_window) evdev_init();
     static lv_indev_drv_t indev_drv_1;
     lv_indev_drv_init(&indev_drv_1);
-    indev_drv_1.read_cb = evdev_read; // no calibration
+    indev_drv_1.read_cb = touch_read; // no calibration
     indev_drv_1.type = LV_INDEV_TYPE_POINTER;
 
     auto touch_calibrated = conf->get_json("/touch_calibrated");
@@ -163,7 +190,7 @@ static void hal_init(lv_color_t primary, lv_color_t secondary) {
       auto is_calibrated = touch_calibrated.template get<bool>();
       if (is_calibrated) {
         spdlog::info("using touch calibration");
-        lv_tc_indev_drv_init(&indev_drv_1, evdev_read);
+        lv_tc_indev_drv_init(&indev_drv_1, touch_read);
       }
     }
 
