@@ -388,6 +388,8 @@ void GuppyScreen::new_theme_apply_cb(lv_theme_t *th, lv_obj_t *obj) {
 void GuppyScreen::handle_calibrated(lv_event_t *event) {
   spdlog::info("finished calibration");
   lv_obj_t *main_screen = (lv_obj_t *)event->user_data;
+  // el toque que cierra la calibracion no debe pulsar lo que hay debajo
+  for (lv_indev_t *i = lv_indev_get_next(NULL); i != NULL; i = lv_indev_get_next(i)) lv_indev_wait_release(i);
   lv_disp_load_scr(main_screen);
 }
 

@@ -29,6 +29,8 @@ class PowerPanel {
 
     // Power-loss recovery section (rendered at the top of the panel).
     void build_recovery_section();
+  void build_host_section();
+  void host_action(bool shutdown);
     void refresh_recovery();
 
     KWebSocketClient &ws;

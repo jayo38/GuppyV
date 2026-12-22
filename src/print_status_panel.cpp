@@ -196,7 +196,7 @@ PrintStatusPanel::PrintStatusPanel(KWebSocketClient &websocket_client,
     lv_obj_add_flag(thumbnail, LV_OBJ_FLAG_HIDDEN);
     lv_obj_add_flag(pbar_cont, LV_OBJ_FLAG_HIDDEN);
 
-    lv_obj_t *printing_lbl = lv_label_create(thumbnail_cont);
+    printing_lbl = lv_label_create(thumbnail_cont);
     lv_label_set_text(printing_lbl, "Printing:");
     lv_obj_set_style_text_font(printing_lbl, &lv_font_montserrat_12, 0);
     lv_obj_set_style_text_color(printing_lbl, lv_color_hex(TC_MUTED), 0);
@@ -471,7 +471,9 @@ void PrintStatusPanel::populate() {
   }
 
   auto pstate = s->get_data("/printer_state/print_stats/state"_json_pointer);
-  if (!pstate.is_null() && pstate.template get<std::string>() == "paused") {
+  const bool paused_now = !pstate.is_null() && pstate.template get<std::string>() == "paused";
+  if (printing_lbl) lv_label_set_text(printing_lbl, paused_now ? "Paused:" : "Printing:");
+  if (paused_now) {
     lv_obj_clear_flag(resume_btn.get_container(), LV_OBJ_FLAG_HIDDEN);
     lv_obj_add_flag(pause_btn.get_container(), LV_OBJ_FLAG_HIDDEN);
   } else {
@@ -752,6 +754,7 @@ void PrintStatusPanel::consume(json &j) {
     bool is_paused = v.template get<bool>();
     if (is_paused) {
       resume_btn.enable();
+      if (printing_lbl) lv_label_set_text(printing_lbl, "Paused:");
       lv_obj_clear_flag(resume_btn.get_container(), LV_OBJ_FLAG_HIDDEN);
 
       pause_btn.disable();
@@ -762,6 +765,7 @@ void PrintStatusPanel::consume(json &j) {
       lv_obj_clear_flag(pause_btn.get_container(), LV_OBJ_FLAG_HIDDEN);
 
       resume_btn.disable();
+      if (printing_lbl) lv_label_set_text(printing_lbl, "Printing:");
       lv_obj_add_flag(resume_btn.get_container(), LV_OBJ_FLAG_HIDDEN);
     }
   }

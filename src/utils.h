@@ -37,6 +37,7 @@ namespace KUtils {
   void notify_toast(const std::string &msg, uint32_t timeout_ms = 1800);
   // Runs cb immediately when idle; while printing, shows a Confirm/Cancel modal
   // and only runs cb if the user confirms the override.
+  void confirm(const std::string &msg, const std::function<void()> &cb);  // pregunta siempre
   void confirm_if_printing(const std::string &msg, const std::function<void()> &cb);
   bool is_running_local();
   // Nombre de la impresora: el de Mainsail o Fluidd, si no el del equipo y si

@@ -29,6 +29,7 @@ PowerPanel::PowerPanel(KWebSocketClient &websocket_client, std::mutex &l)
     list = pui_list(cont);
     lv_obj_add_flag(list, LV_OBJ_FLAG_SCROLLABLE);
     build_recovery_section();
+    build_host_section();
     pui_back(back_btn);
 #ifdef SIMULATOR
     { json d1 = {{"device", "Printer PSU"}, {"status", "on"}};
@@ -40,6 +41,7 @@ PowerPanel::PowerPanel(KWebSocketClient &websocket_client, std::mutex &l)
 
   // Power-loss recovery sits at the top, above the power-device toggles.
   build_recovery_section();
+  build_host_section();
 
   lv_obj_add_flag(back_btn.get_container(), LV_OBJ_FLAG_FLOATING);
   lv_obj_align(back_btn.get_container(), LV_ALIGN_BOTTOM_RIGHT, 0, 0);
@@ -104,6 +106,37 @@ void PowerPanel::build_recovery_section() {
   // Hidden until refresh_recovery() finds a recoverable print.
   lv_obj_add_flag(recovery_resume_btn, LV_OBJ_FLAG_HIDDEN);
   lv_obj_add_flag(recovery_dismiss_btn, LV_OBJ_FLAG_HIDDEN);
+}
+
+/* Reiniciar o apagar la placa (no la impresora entera) como es debido: cortar
+ * la corriente sin apagar puede estropear la tarjeta o el pendrive. */
+void PowerPanel::build_host_section() {
+  lv_obj_t *card = pui_card(KUtils::is_portrait() ? list : cont);
+  pui_label(card, LV_SYMBOL_POWER "  Printer Computer", &lv_font_montserrat_16, TC_WHITE);
+  lv_obj_t *row = pui_row(card);
+  for (int off = 0; off < 2; off++) {
+    lv_obj_t *b = lv_btn_create(row);
+    lv_obj_set_height(b, 42);
+    lv_obj_set_flex_grow(b, 1);
+    lv_obj_set_style_radius(b, 12, 0);
+    lv_obj_set_style_bg_color(b, lv_color_hex(off ? TC_DANGER_DARK : TC_BTN_NEUTRAL), 0);
+    lv_obj_t *l = pui_label(b, off ? "Shut down" : "Reboot", &lv_font_montserrat_14, TC_TITLE);
+    if (off) lv_obj_set_style_text_color(l, lv_color_white(), 0);
+    lv_obj_center(l);
+    lv_obj_add_event_cb(b, off
+      ? [](lv_event_t *e) { ((PowerPanel *)lv_event_get_user_data(e))->host_action(true); }
+      : [](lv_event_t *e) { ((PowerPanel *)lv_event_get_user_data(e))->host_action(false); },
+      LV_EVENT_CLICKED, this);
+  }
+}
+
+void PowerPanel::host_action(bool shutdown) {
+  std::string msg = shutdown ? "Shut down the printer's computer?" : "Reboot the printer's computer?";
+  if (KUtils::is_printing()) msg += "\n\nThis will stop the print!";
+  KUtils::confirm(msg, [this, shutdown]() {
+    ws.send_jsonrpc(shutdown ? "machine.shutdown" : "machine.reboot");
+    KUtils::notify_toast(shutdown ? "Shutting down..." : "Rebooting...", 4000);
+  });
 }
 
 void PowerPanel::refresh_recovery() {

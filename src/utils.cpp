@@ -211,11 +211,11 @@ namespace KUtils {
   }
 
   void confirm_if_printing(const std::string &msg, const std::function<void()> &cb) {
-    if (!is_printing()) {
-      cb();
-      return;
-    }
+    if (is_printing()) confirm(msg, cb);
+    else cb();
+  }
 
+  void confirm(const std::string &msg, const std::function<void()> &cb) {
     auto *heap_cb = new std::function<void()>(cb);
     static const char *btns[] = {"Confirm", "Cancel", ""};
     lv_obj_t *mbox = lv_msgbox_create(NULL, NULL, msg.c_str(), btns, false);

@@ -70,6 +70,7 @@ class PrintStatusPanel : public NotifyConsumer {
   ButtonContainer objects_btn;
   ButtonContainer pause_btn;
   ButtonContainer resume_btn;
+  lv_obj_t *printing_lbl = NULL;
   ButtonContainer cancel_btn;
   ButtonContainer emergency_btn;
   ButtonContainer back_btn;

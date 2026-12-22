@@ -259,10 +259,12 @@ void SettingPanel::handle_callback(lv_event_t *event) {
       sysinfo_panel.foreground();
     } else if (btn == restart_klipper_btn.get_container()) {
       spdlog::trace("setting restart klipper pressed");
-      ws.send_jsonrpc("printer.restart");
+      KUtils::confirm_if_printing("Printer is printing.\nThis will stop the print. Restart anyway?",
+        [this]() { ws.send_jsonrpc("printer.restart"); });
     } else if (btn == restart_firmware_btn.get_container()) {
       spdlog::trace("setting restart klipper pressed");
-      ws.send_jsonrpc("printer.firmware_restart");
+      KUtils::confirm_if_printing("Printer is printing.\nThis will stop the print. Restart anyway?",
+        [this]() { ws.send_jsonrpc("printer.firmware_restart"); });
     } else if (btn == spoolman_btn.get_container()) {
       spdlog::trace("setting spoolman pressed");
       spoolman_panel.foreground();
@@ -275,6 +277,7 @@ void SettingPanel::handle_callback(lv_event_t *event) {
         sp::call({init_script, "restart"});
       } else {
         spdlog::warn("Failed to restart Guppy Screen. Did not find restart script.");
+        KUtils::notify_toast("Restart script not found:\n" + init_script, 3000);
       }
     } else if (btn == guppy_update_btn.get_container()) {
       spdlog::trace("update guppy pressed");
@@ -327,6 +330,7 @@ void SettingPanel::handle_callback(lv_event_t *event) {
         (void)txt;
       } else {
         spdlog::warn("Failed to update GuppyV. Did not find update script.");
+        KUtils::notify_toast("This installation can't update itself (update.sh is missing).", 3000);
       }
     } else if (btn == printer_select_btn.get_container()) {
       spdlog::trace("setting printers pressed");
