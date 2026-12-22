@@ -29,27 +29,6 @@ curl -fsSL https://raw.githubusercontent.com/jayo38/GuppyV/guppyv/kobra3/install
 
 Descarga la última versión de [Releases](https://github.com/jayo38/GuppyV/releases/latest), la instala en `/root/guppyscreen/` con su arranque automático y la lanza. La primera vez pide calibrar el táctil (3 cruces).
 
-## Probarlo en otra impresora con KlipperScreen (experimental)
-
-Para placas ARM (CB1, Raspberry Pi...) con systemd, Klipper y Moonraker. **No borra KlipperScreen**: lo para mientras pruebas. GuppyV se ve a 272x480, centrado y con marco negro alrededor.
-
-```sh
-curl -fsSL https://raw.githubusercontent.com/jayo38/GuppyV/guppyv/universal/probar.sh -o probar.sh
-sudo sh probar.sh
-```
-
-La primera vez pide calibrar el táctil: 3 cruces, 3 toques en cada una. Para volver a KlipperScreen:
-
-```sh
-sudo sh probar.sh volver
-```
-
-- Si reinicias la placa o GuppyV falla, vuelve KlipperScreen solo.
-- `sudo sh probar.sh borrar` elimina la prueba; `sudo sh probar.sh log` enseña por qué no arranca.
-- La pantalla tiene que medir al menos 272x480 (800x480 y 1024x600 valen). En una de 480x320: `sudo GIRAR=1 sh probar.sh`.
-- Para actualizar, vuelve a lanzar `sudo sh probar.sh`; el botón Update de Ajustes es solo para la Kobra 3 con pendrive.
-- Comprobado con pantallas simuladas; todavía no en una placa real.
-
 ## Qué tiene
 
 - Interfaz **vertical** completa: inicio con el estado real de la impresora (Ready, Printing, Paused, Offline…), temperaturas y botones grandes, aviso con progreso y ETA al imprimir, Mover con joystick XY y barra Z, Extruir, Fine Tune, Z-Offset, ventiladores/LED, Consola con teclado, Macros, Archivos, estado de impresión y Ajustes.
