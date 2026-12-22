@@ -280,12 +280,13 @@ PrintStatusPanel::PrintStatusPanel(KWebSocketClient &websocket_client,
       lv_obj_set_size(b->get_container(), LV_PCT(48), 44);
       lv_obj_set_flex_grow(b->get_container(), 0);
     }
-    lv_obj_set_style_text_color(cancel_btn.get_label(),
-      tc_pal.dark ? lv_color_hex(0xFCA5A5) : lv_color_hex(TC_DANGER), 0);
     ButtonContainer *rest[] = {&finetune_btn, &objects_btn, &emergency_btn, &back_btn};
     for (ButtonContainer *b : rest) {
       b->make_wide(NULL, 0);
       lv_obj_set_parent(b->get_container(), row2);
+      // misma letra en los cuatro: "Objects" solo cabe a 12
+      lv_obj_add_flag(b->get_container(), LV_OBJ_FLAG_USER_1);
+      lv_obj_set_style_pad_hor(b->get_container(), 2, 0);
       lv_obj_set_size(b->get_container(), 56, 44);
       lv_obj_set_flex_grow(b->get_container(), 1);
       lv_obj_set_style_text_font(b->get_label(), &lv_font_montserrat_12, 0);

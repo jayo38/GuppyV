@@ -69,6 +69,8 @@ static bool matches_keys(const std::string &cmd, const char *keys) {
   return false;
 }
 
+static const lv_font_t *console_font();
+
 ConsolePanel::ConsolePanel(KWebSocketClient &websocket_client, std::mutex &lock, lv_obj_t *parent)
   : ws(websocket_client)
   , lv_lock(lock)
@@ -178,7 +180,7 @@ ConsolePanel::ConsolePanel(KWebSocketClient &websocket_client, std::mutex &lock,
     lv_obj_set_style_border_width(output, 1, 0);
     lv_obj_set_style_border_color(output, lv_color_hex(TC_BORDER), 0);
     lv_obj_set_style_pad_all(output, 8, 0);
-    lv_obj_set_style_text_font(output, &dejavusans_mono_14, 0);
+    lv_obj_set_style_text_font(output, console_font(), 0);
     lv_obj_set_style_text_color(output, lv_color_hex(TC_CONSOLE_TEXT), 0);
     lv_obj_set_style_pad_all(term_view, 8, 0);
     lv_obj_set_style_pad_row(term_view, 8, 0);
@@ -442,6 +444,25 @@ void ConsolePanel::handle_macro_response(json &j) {
   }
 }
 
+/* LVGL no admite un '#' literal dentro de un tramo con recolor (lo cierra).
+ * Se guarda U+E023 (uso privado) y esta copia de la fuente lo dibuja como '#'. */
+#define HASH_CP   0xE023
+#define HASH_UTF8 "\xEE\x80\xA3"
+
+static const lv_font_t *console_font() {
+  static lv_font_t font = [] {
+    lv_font_t f = dejavusans_mono_14;
+    f.get_glyph_dsc = [](const lv_font_t *fn, lv_font_glyph_dsc_t *d, uint32_t c, uint32_t next) {
+      return dejavusans_mono_14.get_glyph_dsc(fn, d, c == HASH_CP ? '#' : c, next);
+    };
+    f.get_glyph_bitmap = [](const lv_font_t *fn, uint32_t c) {
+      return dejavusans_mono_14.get_glyph_bitmap(fn, c == HASH_CP ? '#' : c);
+    };
+    return f;
+  }();
+  return &font;
+}
+
 void ConsolePanel::append_output(const std::string &line) {
   // Color segun el tipo: comando enviado azul, error rojo, aviso ambar, resto texto normal.
   std::string low;
@@ -459,7 +480,7 @@ void ConsolePanel::append_output(const std::string &line) {
     snprintf(hex, sizeof(hex), "#%06X ", (unsigned)col);
     out = hex;
     for (char ch : line) {
-      if (ch == '#') { out += "###"; out += hex; }  // cierra, # literal (##) y reabre
+      if (ch == '#') out += HASH_UTF8;
       else out += ch;
     }
     out += "#";

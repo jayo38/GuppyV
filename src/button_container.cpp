@@ -118,6 +118,7 @@ ButtonContainer::ButtonContainer(lv_obj_t *parent,
     lv_obj_set_style_text_font(label, &lv_font_montserrat_16, 0);
     lv_obj_add_event_cb(btn_cont, [](lv_event_t *e) {
       lv_obj_t *c = lv_event_get_target(e);
+      if (lv_obj_has_flag(c, LV_OBJ_FLAG_USER_1)) return;  // letra fijada por el panel
       lv_obj_t *l = (lv_obj_t *)lv_event_get_user_data(e);
       lv_coord_t avail = lv_obj_get_content_width(c) - 4;
       bool wide_icon = (lv_obj_get_style_flex_flow(c, 0) == LV_FLEX_FLOW_ROW)

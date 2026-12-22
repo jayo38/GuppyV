@@ -114,6 +114,17 @@ HomingPanel::HomingPanel(KWebSocketClient &websocket_client, std::mutex &lock)
     lv_obj_set_style_border_width(zcap, 1, 0);
     lv_obj_set_style_border_color(zcap, lv_color_hex(TC_BORDER), 0);
 
+    /* Etiquetas de eje encima de cada control */
+    auto axis_label = [this](const char *txt, int col, int span) {
+      lv_obj_t *l = lv_label_create(homing_cont);
+      lv_label_set_text(l, txt);
+      lv_obj_set_style_text_font(l, &lv_font_montserrat_14, 0);
+      lv_obj_set_style_text_color(l, lv_color_hex(TC_TEXT2), 0);
+      lv_obj_set_grid_cell(l, LV_GRID_ALIGN_CENTER, col, span, LV_GRID_ALIGN_START, 3, 1);
+    };
+    axis_label("XY", 0, 3);
+    axis_label("Z", 3, 1);
+
     auto flat = [](ButtonContainer &b, lv_obj_t *parent, lv_align_t al, int dx, int dy, lv_color_t ic_col) {
       lv_obj_t *c = b.get_container();
       lv_obj_set_parent(c, parent);

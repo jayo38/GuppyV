@@ -8,7 +8,7 @@
  * Uso: add_left_scrollbar(lista); */
 #define LSB_W 10
 
-struct LeftScrollbar { lv_obj_t *list, *track, *thumb; };
+struct LeftScrollbar { lv_obj_t *list, *track, *thumb; lv_coord_t pad0; };
 
 static inline void left_scrollbar_update(LeftScrollbar *sb) {
   lv_obj_t *l = sb->list;
@@ -18,7 +18,14 @@ static inline void left_scrollbar_update(LeftScrollbar *sb) {
   if (top < 0) top = 0;
   if (bottom < 0) bottom = 0;
   lv_coord_t total = h + top + bottom;
-  bool hide = h <= 0 || total <= h + 2 || lv_obj_has_flag(l, LV_OBJ_FLAG_HIDDEN);
+  bool fits = total <= h + 2;
+  bool hidden = h <= 0 || lv_obj_has_flag(l, LV_OBJ_FLAG_HIDDEN);
+  bool hide = hidden || fits;
+  if (!hidden) {
+    /* el carril solo reserva sitio cuando hay algo que desplazar */
+    lv_coord_t pad = fits ? sb->pad0 : LSB_W + 8;
+    if (lv_obj_get_style_pad_left(l, 0) != pad) lv_obj_set_style_pad_left(l, pad, 0);
+  }
   if (hide) {
     lv_obj_add_flag(sb->track, LV_OBJ_FLAG_HIDDEN);
     lv_obj_add_flag(sb->thumb, LV_OBJ_FLAG_HIDDEN);
@@ -52,9 +59,10 @@ static inline lv_obj_t *left_scrollbar_part(lv_obj_t *parent, lv_color_t c) {
 
 static inline void add_left_scrollbar(lv_obj_t *list) {
   lv_obj_set_scrollbar_mode(list, LV_SCROLLBAR_MODE_OFF);
-  lv_obj_set_style_pad_left(list, LSB_W + 8, 0);
   lv_obj_t *parent = lv_obj_get_parent(list);
   LeftScrollbar *sb = new LeftScrollbar;
+  sb->pad0 = lv_obj_get_style_pad_left(list, 0);
+  lv_obj_set_style_pad_left(list, LSB_W + 8, 0);
   sb->list = list;
   sb->track = left_scrollbar_part(parent, lv_color_hex(TC_SCROLL_TRACK));
   sb->thumb = left_scrollbar_part(parent, lv_theme_get_color_primary(list));
