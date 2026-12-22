@@ -76,7 +76,7 @@ SpoolmanPanel::SpoolmanPanel(KWebSocketClient &c, std::mutex &l)
   lv_obj_add_event_cb(spool_table, &SpoolmanPanel::_handle_spoolman_action, LV_EVENT_VALUE_CHANGED, this);
   lv_obj_add_event_cb(spool_table, &SpoolmanPanel::_handle_spoolman_action, LV_EVENT_DRAW_PART_BEGIN, this);
 
-  if (KUtils::is_portrait()) {
+  if (ui::modern()) {
     lv_obj_set_style_pad_all(cont, 8, 0);
     lv_obj_set_style_pad_row(cont, 8, 0);
     lv_obj_set_style_border_width(cont, 0, 0);
@@ -437,12 +437,12 @@ void SpoolmanPanel::populate_cards(std::vector<json> &sorted_spools) {
 }
 
 void SpoolmanPanel::populate_spools(std::vector<json> &sorted_spools) {
-  if (KUtils::is_portrait()) {
+  if (ui::modern()) {
     if (!spools.empty()) populate_cards(sorted_spools);
     return;
   }
   if (!spools.empty()) {
-    const bool portrait = KUtils::is_portrait();
+    const bool portrait = ui::modern();
     lv_table_set_cell_value(spool_table, 0, 0, portrait ? "#" : "ID");
     lv_table_set_cell_value(spool_table, 0, 1, "Name");
     lv_table_set_cell_value(spool_table, 0, 2, portrait ? "Mat" : "MAT");
@@ -780,7 +780,7 @@ void SpoolmanPanel::handle_spoolman_action(lv_event_t *e) {
       uint32_t row = dsc->id /  lv_table_get_col_cnt(spool_table);
       uint32_t col = dsc->id - row * lv_table_get_col_cnt(spool_table);
 
-      if (KUtils::is_portrait()) {
+      if (ui::modern()) {
 	if (row == 0) {
 	  dsc->label_dsc->align = LV_TEXT_ALIGN_CENTER;
 	  dsc->label_dsc->color = lv_color_hex(TC_TEXT2);

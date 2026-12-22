@@ -25,6 +25,7 @@ static int tick_thread(void *data);
 #endif // SIMUALTOR
 
 static void hal_init(lv_color_t p, lv_color_t s);
+static void ui_init(lv_disp_drv_t &drv, lv_color_t primary, lv_color_t secondary);
 
 #include "guppyscreen.h"
 #include "hv/hlog.h"
@@ -90,6 +91,15 @@ int main(int argc, char **argv)
     lv_timer_create(exe_watch_cb, 5000, NULL);
     GuppyScreen::loop();
     return 0;
+}
+
+/* Escala segun el tamano ya girado, registro de la pantalla y tema */
+static void ui_init(lv_disp_drv_t &drv, lv_color_t primary, lv_color_t secondary) {
+    const bool turned = drv.sw_rotate && (drv.rotated == LV_DISP_ROT_90 || drv.rotated == LV_DISP_ROT_270);
+    ui::set_screen(turned ? drv.ver_res : drv.hor_res, turned ? drv.hor_res : drv.ver_res);
+    drv.dpi = LV_DPI_DEF * ui::scale();
+    lv_disp_t *disp = lv_disp_drv_register(&drv);
+    lv_disp_set_theme(disp, lv_theme_default_init(NULL, primary, secondary, tc_pal.dark, ui::font(&lv_font_montserrat_12)));
 }
 
 #ifndef SIMULATOR
@@ -180,11 +190,7 @@ static void hal_init(lv_color_t primary, lv_color_t secondary) {
     }
 
     spdlog::debug("resolution {} x {}", width, height);
-    lv_disp_t * disp = lv_disp_drv_register(&disp_drv);
-    lv_theme_t * th = height <= 480
-      ? lv_theme_default_init(NULL, primary, secondary, tc_pal.dark, &lv_font_montserrat_12)
-      : lv_theme_default_init(NULL, primary, secondary, tc_pal.dark, &lv_font_montserrat_22);
-    lv_disp_set_theme(disp, th);
+    ui_init(disp_drv, primary, secondary);
 
     auto touch_read = s_window ? FbWindow::read_touch : evdev_read;
     if (!s_window) evdev_init();
@@ -216,12 +222,20 @@ static void hal_init(lv_color_t primary, lv_color_t secondary) {
 
 #else // SIMULATOR
 
+extern "C" { int guppy_sim_w = 272, guppy_sim_h = 480, guppy_sim_zoom = 2; }
+
 /**
  * Initialize the Hardware Abstraction Layer (HAL) for the LVGL graphics
  * library
  */
 static void hal_init(lv_color_t primary, lv_color_t secondary)
 {
+  if (const char *s = getenv("GUPPY_SIM_SIZE")) {   // tamano real de la ventana, p. ej. 800x480
+    int w = 0, h = 0;
+    if (sscanf(s, "%dx%d", &w, &h) == 2 && w >= 240 && h >= 240) {
+      guppy_sim_w = w; guppy_sim_h = h; guppy_sim_zoom = 1;
+    }
+  }
   /* Use the 'monitor' driver which creates window on PC's monitor to simulate a display*/
   sdl_init();
   /* Tick init.
@@ -236,8 +250,8 @@ static void hal_init(lv_color_t primary, lv_color_t secondary)
   }
   /*Create a display buffer*/
   static lv_disp_draw_buf_t disp_buf1;
-  static lv_color_t buf1_1[MONITOR_HOR_RES * 100];
-  static lv_color_t buf1_2[MONITOR_HOR_RES * 100];
+  static lv_color_t buf1_1[1920 * 100];
+  static lv_color_t buf1_2[1920 * 100];
   lv_disp_draw_buf_init(&disp_buf1, buf1_1, buf1_2, MONITOR_HOR_RES * 100);
 
   /*Create a display*/
@@ -252,11 +266,7 @@ static void hal_init(lv_color_t primary, lv_color_t secondary)
   // disp_drv.rotated = LV_DISP_ROT_270;
   disp_drv.antialiasing = 1;
 
-  lv_disp_t * disp = lv_disp_drv_register(&disp_drv);
-  lv_theme_t * th = MONITOR_HOR_RES <= 480
-    ? lv_theme_default_init(NULL, primary, secondary, tc_pal.dark, &lv_font_montserrat_12)
-    : lv_theme_default_init(NULL, primary, secondary, tc_pal.dark, &lv_font_montserrat_18);
-  lv_disp_set_theme(disp, th);
+  ui_init(disp_drv, primary, secondary);
  
   lv_group_t * g = lv_group_create();
   lv_group_set_default(g);

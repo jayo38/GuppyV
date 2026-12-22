@@ -23,7 +23,7 @@ Numpad::Numpad(lv_obj_t *parent)
   lv_obj_set_flex_align(edit_cont, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
   lv_obj_align(edit_cont, LV_ALIGN_RIGHT_MID, 0, 0);
 
-  if (KUtils::is_portrait()) {
+  if (ui::modern()) {
     lv_obj_add_flag(edit_cont, LV_OBJ_FLAG_FLOATING);
     lv_obj_set_size(edit_cont, LV_PCT(100), LV_PCT(80));
     lv_obj_align(edit_cont, LV_ALIGN_BOTTOM_MID, 0, 0);
@@ -34,8 +34,8 @@ Numpad::Numpad(lv_obj_t *parent)
     lv_obj_set_style_border_color(edit_cont, lv_color_hex(TC_BORDER), 0);
   }
   lv_obj_set_flex_flow(edit_cont, LV_FLEX_FLOW_COLUMN);
-  lv_obj_set_style_pad_all(edit_cont, KUtils::is_portrait() ? 8 : 0, 0);
-  lv_obj_set_style_pad_row(edit_cont, KUtils::is_portrait() ? 8 : 0, 0);
+  lv_obj_set_style_pad_all(edit_cont, ui::modern() ? 8 : 0, 0);
+  lv_obj_set_style_pad_row(edit_cont, ui::modern() ? 8 : 0, 0);
 
   {
     // fila superior: [ valor ] [ X ]  (X = salir sin cambiar nada)
@@ -83,7 +83,7 @@ Numpad::Numpad(lv_obj_t *parent)
   
   lv_keyboard_set_mode(kb, LV_KEYBOARD_MODE_USER_1);
   lv_keyboard_set_textarea(kb, input);
-  if (KUtils::is_portrait()) {
+  if (ui::modern()) {
     lv_obj_set_flex_grow(kb, 1);
     lv_obj_set_style_bg_opa(kb, LV_OPA_TRANSP, LV_PART_MAIN);
     lv_obj_set_style_border_width(kb, 0, LV_PART_MAIN);

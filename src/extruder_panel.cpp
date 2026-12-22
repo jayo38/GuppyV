@@ -170,7 +170,7 @@ ExtruderPanel::ExtruderPanel(KWebSocketClient &websocket_client,
   // lv_obj_set_grid_cell(back_btn.get_container(), LV_GRID_ALIGN_END, 2, 1, LV_GRID_ALIGN_END, 2, 2);
 
 
-  if (KUtils::is_portrait()) {
+  if (ui::modern()) {
     /* Vertical: temperatura arriba, 3 selectores a lo ancho y dos filas de
      * botones abajo (Load/Unload/Cooldown y Extrude/Retract/Back). */
     static lv_coord_t p_row[] = {42, 54, 54, 54, LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};

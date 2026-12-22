@@ -92,7 +92,8 @@ LDLIBS += -lSDL2
 endif
 
 COMPILE_CC				= $(CC) $(CFLAGS) $(INC) $(DEFINES)
-COMPILE_CXX				= $(CC) $(CFLAGS) $(INC) $(DEFINES)
+# ui_scale.h: medidas, letras e iconos se escalan solos en todas las pantallas
+COMPILE_CXX				= $(CC) $(CFLAGS) $(INC) $(DEFINES) -include $(LVGL_DIR)/src/ui_scale.h
 
 ## MAINOBJ -> OBJFILES
 

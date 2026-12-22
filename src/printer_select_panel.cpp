@@ -30,7 +30,7 @@ PrinterSelectContainer::PrinterSelectContainer(PrinterSelectPanel &ps,
   lv_obj_set_flex_align(cont, LV_FLEX_ALIGN_SPACE_EVENLY, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);  
   lv_obj_set_style_border_width(cont, 2, 0);
 
-  const bool portrait = KUtils::is_portrait();
+  const bool portrait = ui::modern();
   lv_obj_t *l;
   if (portrait) {
     bool active = false;
@@ -275,7 +275,7 @@ PrinterSelectPanel::PrinterSelectPanel()
       p->add_printer(pname, ip, port);
 
       lv_obj_add_flag(p->kb, LV_OBJ_FLAG_HIDDEN);
-      if (KUtils::is_portrait()) lv_obj_clear_flag(p->back_btn.get_container(), LV_OBJ_FLAG_HIDDEN);
+      if (ui::modern()) lv_obj_clear_flag(p->back_btn.get_container(), LV_OBJ_FLAG_HIDDEN);
 
       if (conf->get_json("/default_printer").is_null()) {
         // connect to the one and only added printer
@@ -292,7 +292,7 @@ PrinterSelectPanel::PrinterSelectPanel()
   lv_obj_set_height(right, LV_PCT(100));
   lv_obj_set_flex_flow(right, LV_FLEX_FLOW_ROW_WRAP);
 
-  if (KUtils::is_portrait()) {
+  if (ui::modern()) {
     lv_obj_set_style_pad_all(cont, 8, 0);
     lv_obj_set_style_pad_row(cont, 8, 0);
     lv_obj_set_style_border_width(cont, 0, 0);
@@ -359,7 +359,7 @@ PrinterSelectPanel::PrinterSelectPanel()
 
   lv_obj_add_flag(kb, LV_OBJ_FLAG_HIDDEN);
 
-  if (KUtils::is_portrait()) {
+  if (ui::modern()) {
     pui_back(back_btn);
 #ifdef SIMULATOR
     if (printers.empty()) {
@@ -393,12 +393,12 @@ void PrinterSelectPanel::handle_input(lv_event_t *e) {
 
     lv_keyboard_set_textarea(kb, ta);
     lv_obj_clear_flag(kb, LV_OBJ_FLAG_HIDDEN);
-    if (KUtils::is_portrait()) lv_obj_add_flag(back_btn.get_container(), LV_OBJ_FLAG_HIDDEN);
+    if (ui::modern()) lv_obj_add_flag(back_btn.get_container(), LV_OBJ_FLAG_HIDDEN);
   }
 
-  if (code == LV_EVENT_CANCEL || (code == LV_EVENT_READY && KUtils::is_portrait())) {
+  if (code == LV_EVENT_CANCEL || (code == LV_EVENT_READY && ui::modern())) {
     lv_obj_add_flag(kb, LV_OBJ_FLAG_HIDDEN);
-    if (KUtils::is_portrait()) lv_obj_clear_flag(back_btn.get_container(), LV_OBJ_FLAG_HIDDEN);
+    if (ui::modern()) lv_obj_clear_flag(back_btn.get_container(), LV_OBJ_FLAG_HIDDEN);
   }
 
 }

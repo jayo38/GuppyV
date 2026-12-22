@@ -36,7 +36,7 @@ Selector::Selector(lv_obj_t *parent,
    * alongside the button matrix in tight grid rows (e.g. 480x272). */
   double min_height = small_screen ? 28.0 : 50.0;
   if (height < min_height) height = min_height;
-  bool portrait = lv_disp_get_ver_res(NULL) > lv_disp_get_hor_res(NULL);
+  const bool portrait = ui::modern();
   if (portrait) height = 40;  // vertical: fila de numeros mas alta y facil de pulsar
   lv_obj_set_size(btnm, LV_PCT(100), height);
   lv_label_set_text(label, label_text);

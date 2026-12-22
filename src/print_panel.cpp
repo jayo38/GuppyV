@@ -121,7 +121,7 @@ PrintPanel::PrintPanel(KWebSocketClient &websocket, std::mutex &lock, PrintStatu
   lv_obj_set_grid_cell(print_btn.get_container(), LV_GRID_ALIGN_STRETCH, 1, 1, LV_GRID_ALIGN_STRETCH, 1, 1);
   lv_obj_set_grid_cell(back_btn.get_container(), LV_GRID_ALIGN_STRETCH, 2, 1, LV_GRID_ALIGN_STRETCH, 1, 1);
 
-  if (KUtils::is_portrait()) {
+  if (ui::modern()) {
     /* Vertical: lista de archivos arriba a lo ancho, vista previa y botones debajo. */
     lv_obj_set_flex_flow(files_cont, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_width(left_cont, LV_PCT(100));

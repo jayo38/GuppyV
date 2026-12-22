@@ -55,7 +55,7 @@ SensorContainer::SensorContainer(KWebSocketClient &c,
 
   /* Modo Bento 2026 para Home vertical (cuando chart != NULL):
    * Tarjeta cuadrada/vertical lado a lado con icono arriba, temperatura 24pt, barra y nombre. */
-  const bool bento = KUtils::is_portrait() && chart_chart != NULL;
+  const bool bento = ui::modern() && chart_chart != NULL;
   if (bento) {
     lv_obj_set_size(sensor_cont, 10, 92);
     lv_obj_set_flex_grow(sensor_cont, 1);
@@ -117,7 +117,7 @@ SensorContainer::SensorContainer(KWebSocketClient &c,
 
   /* Horizontal / Extruder bar */
   const lv_font_t *row_font = (width_scale < 0.8) ? &lv_font_montserrat_12 : &lv_font_montserrat_16;
-  if (KUtils::is_portrait()) {
+  if (ui::modern()) {
     lv_obj_set_size(sensor_cont, LV_PCT(100), 38);
     lv_obj_set_style_bg_opa(sensor_cont, LV_OPA_TRANSP, LV_PART_MAIN);
     lv_obj_set_style_radius(sensor_cont, 10, LV_PART_MAIN);
@@ -125,11 +125,11 @@ SensorContainer::SensorContainer(KWebSocketClient &c,
   }
 
   lv_img_set_src(sensor_img, img);
-  if (KUtils::is_portrait()) {
+  if (ui::modern()) {
     lv_obj_set_style_img_recolor(sensor_img, color, 0);
     lv_obj_set_style_img_recolor_opa(sensor_img, LV_OPA_COVER, 0);
   }
-  lv_obj_align(sensor_img, LV_ALIGN_LEFT_MID, KUtils::is_portrait() ? 2 : 6, KUtils::is_portrait() ? -2 : 0);
+  lv_obj_align(sensor_img, LV_ALIGN_LEFT_MID, ui::modern() ? 2 : 6, ui::modern() ? -2 : 0);
   bar = lv_bar_create(sensor_cont);
   lv_obj_add_flag(bar, LV_OBJ_FLAG_FLOATING);
   lv_obj_clear_flag(bar, LV_OBJ_FLAG_CLICKABLE);
@@ -145,9 +145,9 @@ SensorContainer::SensorContainer(KWebSocketClient &c,
   lv_bar_set_range(bar, 0, id == "extruder" ? 300 : (id == "heater_bed" ? 110 : 100));
 
   lv_label_set_text(sensor_label, text);
-  lv_obj_align_to(sensor_label, sensor_img, LV_ALIGN_OUT_RIGHT_MID, KUtils::is_portrait() ? 6 : -7 * width_scale, 0);
+  lv_obj_align_to(sensor_label, sensor_img, LV_ALIGN_OUT_RIGHT_MID, ui::modern() ? 6 : -7 * width_scale, 0);
   lv_obj_set_style_text_font(sensor_label, row_font, 0);
-  if (KUtils::is_portrait()) lv_obj_set_style_text_color(sensor_label, lv_color_hex(TC_TEXT2), 0);
+  if (ui::modern()) lv_obj_set_style_text_color(sensor_label, lv_color_hex(TC_TEXT2), 0);
   lv_obj_set_width(sensor_label, 130 * width_scale);
   lv_label_set_long_mode(sensor_label, LV_LABEL_LONG_DOT);
 
@@ -157,7 +157,7 @@ SensorContainer::SensorContainer(KWebSocketClient &c,
   lv_label_set_long_mode(value_label, LV_LABEL_LONG_CLIP);
   lv_obj_set_style_pad_all(value_label, 2 * width_scale, 0);
   lv_obj_set_style_text_font(value_label, &lv_font_montserrat_20, 0);
-  if (KUtils::is_portrait()) {
+  if (ui::modern()) {
     lv_obj_set_style_text_color(value_label, lv_color_hex(TC_TITLE), 0);
     lv_obj_set_style_text_align(value_label, LV_TEXT_ALIGN_RIGHT, 0);
   }
@@ -167,9 +167,9 @@ SensorContainer::SensorContainer(KWebSocketClient &c,
   lv_obj_align(divider_label, LV_ALIGN_RIGHT_MID, -72 * width_scale, 0);
   lv_obj_set_style_pad_all(divider_label, 0, 0);
   lv_obj_set_style_text_font(divider_label, row_font, 0);
-  if (KUtils::is_portrait()) lv_obj_set_style_text_color(divider_label, lv_color_hex(TC_MUTED), 0);
+  if (ui::modern()) lv_obj_set_style_text_color(divider_label, lv_color_hex(TC_MUTED), 0);
 
-  if (KUtils::is_portrait()) {
+  if (ui::modern()) {
     lv_obj_set_width(sensor_label, 96);
     lv_obj_set_width(value_label, 52);
     lv_obj_align(value_label, LV_ALIGN_RIGHT_MID, -68, -2);
@@ -177,20 +177,20 @@ SensorContainer::SensorContainer(KWebSocketClient &c,
   }
   if (show_target || can_edit) {
     lv_label_set_text(target_label, "0°");
-    lv_obj_set_width(target_label, KUtils::is_portrait() ? 50 : 60 * width_scale);
-    lv_obj_align(target_label, LV_ALIGN_RIGHT_MID, KUtils::is_portrait() ? -2 : -5 * width_scale, KUtils::is_portrait() ? -2 : 0);
-    lv_obj_set_style_pad_ver(target_label, KUtils::is_portrait() ? 2 : 2 * width_scale, 0);
-    lv_obj_set_style_pad_hor(target_label, KUtils::is_portrait() ? 4 : 2 * width_scale, 0);
+    lv_obj_set_width(target_label, ui::modern() ? 50 : 60 * width_scale);
+    lv_obj_align(target_label, LV_ALIGN_RIGHT_MID, ui::modern() ? -2 : -5 * width_scale, ui::modern() ? -2 : 0);
+    lv_obj_set_style_pad_ver(target_label, ui::modern() ? 2 : 2 * width_scale, 0);
+    lv_obj_set_style_pad_hor(target_label, ui::modern() ? 4 : 2 * width_scale, 0);
     lv_obj_set_style_text_font(target_label, row_font, 0);
     lv_label_set_long_mode(target_label, LV_LABEL_LONG_CLIP);
-    if (KUtils::is_portrait()) {
+    if (ui::modern()) {
       lv_obj_set_style_text_align(target_label, LV_TEXT_ALIGN_CENTER, 0);
       lv_obj_set_style_text_color(target_label, lv_color_hex(TC_TEXT2), 0);
     }
   } else {
     lv_obj_add_flag(target_label, LV_OBJ_FLAG_HIDDEN);
     lv_obj_add_flag(divider_label, LV_OBJ_FLAG_HIDDEN);
-    if (KUtils::is_portrait()) lv_obj_align(value_label, LV_ALIGN_RIGHT_MID, -4, -2);
+    if (ui::modern()) lv_obj_align(value_label, LV_ALIGN_RIGHT_MID, -4, -2);
   }
 
   if (can_edit) {
@@ -219,7 +219,7 @@ SensorContainer::SensorContainer(KWebSocketClient &c,
   : SensorContainer(c, parent, img, text, color, can_edit, show_target, np, name, chart, chart_series, type)
 {
   /* En portrait nuestros iconos outline ya son 30px nativos (escalar a 150 los deja borrosos). */
-  lv_img_set_zoom(sensor_img, KUtils::is_portrait() ? 200 : img_scale);
+  lv_img_set_zoom(sensor_img, ui::modern() ? 200 : img_scale);
 }
 
 SensorContainer::~SensorContainer() {
@@ -247,8 +247,8 @@ lv_obj_t *SensorContainer::get_sensor() {
 void SensorContainer::update_target(int new_target) {
   if (new_target >= 0) {
     target = new_target;
-    lv_label_set_text(target_label, fmt::format(KUtils::is_portrait() ? "{}°" : "{}", new_target).c_str());
-    if (KUtils::is_portrait()) {
+    lv_label_set_text(target_label, fmt::format(ui::modern() ? "{}°" : "{}", new_target).c_str());
+    if (ui::modern()) {
       lv_obj_set_style_text_color(target_label,
         lv_color_hex(new_target > 0 ? TC_TITLE : TC_TEXT2), 0);
       if (chart == NULL) {
@@ -277,7 +277,7 @@ void SensorContainer::set_target_series(lv_chart_series_t *ts) {
 void SensorContainer::update_value(int new_value) {
   if (value != new_value) {
     value = new_value;
-    lv_label_set_text(value_label, fmt::format(KUtils::is_portrait() ? "{}°" : "{}", new_value).c_str());
+    lv_label_set_text(value_label, fmt::format(ui::modern() ? "{}°" : "{}", new_value).c_str());
     if (bar) lv_bar_set_value(bar, new_value, LV_ANIM_OFF);
   }
 }

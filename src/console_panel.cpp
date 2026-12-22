@@ -173,7 +173,7 @@ ConsolePanel::ConsolePanel(KWebSocketClient &websocket_client, std::mutex &lock,
   lv_obj_center(send_lbl);
   lv_obj_add_event_cb(send_btn, &ConsolePanel::_handle_send, LV_EVENT_CLICKED, this);
 
-  if (KUtils::is_portrait()) {
+  if (ui::modern()) {
     lv_obj_set_style_bg_color(output, lv_color_hex(TC_CONSOLE_BG), 0);
     lv_obj_set_style_bg_opa(output, LV_OPA_COVER, 0);
     lv_obj_set_style_radius(output, 12, 0);

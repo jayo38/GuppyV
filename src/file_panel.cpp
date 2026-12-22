@@ -54,7 +54,7 @@ FilePanel::FilePanel(lv_obj_t *parent)
   lv_obj_set_style_pad_all(detail_label, 0, 0);
   lv_obj_set_style_text_font(detail_label, &lv_font_montserrat_12, 0);
 
-  if (KUtils::is_portrait()) {
+  if (ui::modern()) {
     /* Vertical: tarjeta con la miniatura a la izquierda y nombre + datos a la derecha. */
     lv_obj_set_style_bg_color(file_cont, lv_color_hex(TC_CARD), 0);
     lv_obj_set_style_bg_opa(file_cont, LV_OPA_COVER, 0);
@@ -118,7 +118,7 @@ void FilePanel::refresh_view(json &j, const std::string &gcode_path) {
     lv_label_set_text(fname_label, filename.string().c_str());
   }
 
-  std::string detail = KUtils::is_portrait()
+  std::string detail = ui::modern()
     ? fmt::format("Weight: {} g\nTime: {}\nSize: {} MB\n{}",
         fweight > 0 ? std::to_string(fweight) : "-",
         eta > 0 ? KUtils::eta_string(eta) : "-",
@@ -148,7 +148,7 @@ void FilePanel::refresh_view(json &j, const std::string &gcode_path) {
     float scale_w = raw_thumb_w ? (float)cont_w / raw_thumb_w : 1.0f;
     float scale_h = raw_thumb_h ? (float)cont_h / raw_thumb_h : 1.0f;
     float scale = std::min(scale_w, scale_h);
-    lv_img_set_zoom(thumbnail, (uint16_t)(scale * (KUtils::is_portrait() ? 256 : 320)));
+    lv_img_set_zoom(thumbnail, (uint16_t)(scale * (ui::modern() ? 256 : 320)));
     lv_obj_align_to(thumbnail, thumbnail_container, LV_ALIGN_CENTER, 0, 0);
     lv_obj_set_style_opa(thumbnail, LV_OPA_COVER, 0);
   } else {

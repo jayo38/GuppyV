@@ -111,7 +111,7 @@ ButtonContainer::ButtonContainer(lv_obj_t *parent,
   /* On small screens (e.g. 480x272 KE) the theme's default m12 truncates 7-8 char
    * button labels like "Spoolman"/"Cooldown"/"Reload"/"Modified". Use m10 globally
    * so all panels get readable, non-wrapping labels without each having to override. */
-  if (KUtils::is_portrait()) {
+  if (ui::modern()) {
     /* GuppyV: letra mas grande en vertical (pantalla de inicio, Tune, etc.).
      * Al conocer el ancho real del boton se elige 16, 14 o 12 para que el texto
      * quepa siempre en una sola linea (nada de "Hom e All"). */
@@ -120,7 +120,7 @@ ButtonContainer::ButtonContainer(lv_obj_t *parent,
       lv_obj_t *c = lv_event_get_target(e);
       if (lv_obj_has_flag(c, LV_OBJ_FLAG_USER_1)) return;  // letra fijada por el panel
       lv_obj_t *l = (lv_obj_t *)lv_event_get_user_data(e);
-      lv_coord_t avail = lv_obj_get_content_width(c) - 4;
+      lv_coord_t avail = lv_obj_get_content_width(c) - ui::px(4);
       bool wide_icon = (lv_obj_get_style_flex_flow(c, 0) == LV_FLEX_FLOW_ROW)
         && lv_obj_get_child_cnt(c) > 0
         && !lv_obj_has_flag(lv_obj_get_child(c, 0), LV_OBJ_FLAG_HIDDEN);
@@ -138,7 +138,7 @@ ButtonContainer::ButtonContainer(lv_obj_t *parent,
         lv_txt_get_size(&sz, txt, fonts[i], 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
         if (sz.x <= avail) { pick = fonts[i]; break; }
       }
-      if (lv_obj_get_style_text_font(l, 0) != pick)
+      if (lv_obj_get_style_text_font(l, 0) != ui::font(pick))
         lv_obj_set_style_text_font(l, pick, 0);
     }, LV_EVENT_SIZE_CHANGED, label);
   } else if (lv_disp_get_physical_hor_res(NULL) <= 480) {

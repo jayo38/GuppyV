@@ -85,7 +85,7 @@ ExcludeObjectPanel::ExcludeObjectPanel(KWebSocketClient &websocket_client, std::
 
   lv_obj_set_width(back_btn.get_container(), LV_PCT(80));
 
-  if (KUtils::is_portrait()) {
+  if (ui::modern()) {
     lv_obj_set_style_pad_all(panel_cont, 10, 0);
     lv_obj_set_style_pad_row(panel_cont, 8, 0);
     lv_obj_set_flex_flow(panel_cont, LV_FLEX_FLOW_COLUMN);
@@ -286,7 +286,7 @@ void ExcludeObjectPanel::redraw() {
     idx++;
   }
 
-  if (KUtils::is_portrait()) {
+  if (ui::modern()) {
     lv_label_set_text(status_label,
       fmt::format("#22c55e Printing#  |  #3b82f6 Tap to exclude#  |  #ef4444 Excluded#\n"
                   "{} object(s), {} excluded",

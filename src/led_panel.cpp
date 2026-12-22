@@ -24,7 +24,7 @@ LedPanel::LedPanel(KWebSocketClient &websocket_client, std::mutex &lock)
     lv_obj_set_size(ledpanel_cont, lv_pct(100), lv_pct(100));
     lv_obj_set_style_pad_all(ledpanel_cont, 0, 0);
 
-    if (KUtils::is_portrait()) {
+    if (ui::modern()) {
       lv_obj_set_flex_flow(ledpanel_cont, LV_FLEX_FLOW_COLUMN);
       lv_obj_set_style_pad_all(ledpanel_cont, 8, 0);
       lv_obj_set_style_pad_row(ledpanel_cont, 8, 0);
@@ -163,7 +163,7 @@ void LedPanel::init(json &l) {
     apply_state(key, it->second, State::get_instance()->get_data(json::json_pointer("/printer_state/" + key)));
   }
 
-  if (KUtils::is_portrait()) {
+  if (ui::modern()) {
     if (leds.empty()) {
       lv_obj_t *empty = pui_card(leds_cont);
       lv_obj_t *el = pui_label(empty, "No LEDs configured in printer.cfg", &lv_font_montserrat_14, TC_TEXT2);

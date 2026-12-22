@@ -48,7 +48,7 @@ FineTunePanel::FineTunePanel(KWebSocketClient &websocket_client, std::mutex &l)
   lv_obj_move_background(panel_cont);
 
   lv_obj_set_size(panel_cont, LV_PCT(100), LV_PCT(100));
-  if (KUtils::is_portrait()) {
+  if (ui::modern()) {
     /* Vertical: 3 bloques (Z, Speed, Flow). Arriba el valor actual, que a la vez es
      * el boton de Reset (pulsar = reset); debajo + y -. PA queda oculto: se calibra
      * una vez por filamento y no hace falta a mano. */

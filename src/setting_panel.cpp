@@ -64,7 +64,7 @@ SettingPanel::SettingPanel(KWebSocketClient &c, std::mutex &l, lv_obj_t *parent,
 
   lv_obj_set_grid_dsc_array(cont, grid_main_col_dsc, grid_main_row_dsc);
 
-  if (KUtils::is_portrait()) {
+  if (ui::modern()) {
     /* 05 SETTINGS 2026: cabecera + pill Online, 2x2 tarjetas Bento alineadas izq,
      * y caja agrupada System & Updates con Update GuppyV destacado en azul solido. */
     lv_obj_set_layout(cont, LV_LAYOUT_FLEX);

@@ -72,7 +72,7 @@ NetworkDetailPanel::NetworkDetailPanel(std::mutex &l,
   // full-width button here lands squarely under it (confirmed live
   // 2026-07-12). Narrowing keeps this clear of Back's footprint regardless
   // of exact vertical position, rather than fine-tuning y-offsets to dodge it.
-  lv_obj_set_size(configure_btn, KUtils::is_portrait() ? LV_PCT(100) : 320, 44);
+  lv_obj_set_size(configure_btn, ui::modern() ? LV_PCT(100) : 320, 44);
   lv_obj_set_style_radius(configure_btn, 12, 0);
   lv_obj_set_style_bg_color(configure_btn, lv_color_hex(TC_BTN_PRIMARY), 0);
   lv_obj_set_style_shadow_width(configure_btn, 0, 0);
@@ -102,7 +102,7 @@ NetworkDetailPanel::NetworkDetailPanel(std::mutex &l,
   }
   lv_obj_add_event_cb(forget_btn, &NetworkDetailPanel::_handle_forget_btn, LV_EVENT_CLICKED, this);
 
-  if (KUtils::is_portrait()) {
+  if (ui::modern()) {
     lv_obj_set_style_radius(info_card, 14, 0);
     lv_obj_set_style_border_width(info_card, 1, 0);
     lv_obj_set_style_border_color(info_card, lv_color_hex(TC_BORDER), 0);

@@ -117,7 +117,7 @@ SliderContainer::SliderContainer(lv_obj_t *parent,
   lv_obj_add_event_cb(slider, &SliderContainer::_handle_value_update,
     LV_EVENT_VALUE_CHANGED, this);
 
-  if (KUtils::is_portrait()) {
+  if (ui::modern()) {
     // card: header (name left, value right), full-width slider, wide Off / Max pills
     portrait = true;
     lv_obj_set_style_bg_color(cont, lv_color_hex(TC_CARD), 0);

@@ -72,7 +72,7 @@ HomingPanel::HomingPanel(KWebSocketClient &websocket_client, std::mutex &lock)
   lv_obj_set_grid_cell(speed_selector.get_container(), LV_GRID_ALIGN_STRETCH, 0, 4, LV_GRID_ALIGN_STRETCH, 2, 1);
   lv_obj_set_grid_cell(distance_selector.get_container(), LV_GRID_ALIGN_STRETCH, 0, 4, LV_GRID_ALIGN_STRETCH, 3, 1);
 
-  if (KUtils::is_portrait()) {
+  if (ui::modern()) {
     /* 02 MOVEMENT 2026: titulo, 2 pildoras, cruceta XY + capsula Z, rejilla 2x2 tintada abajo */
     static lv_coord_t p_row[] = {24, 52, 52, LV_GRID_FR(1), 42, 42, LV_GRID_TEMPLATE_LAST};
     static lv_coord_t p_col[] = {LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};

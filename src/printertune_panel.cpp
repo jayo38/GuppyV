@@ -46,7 +46,7 @@ PrinterTunePanel::PrinterTunePanel(KWebSocketClient &c, std::mutex &l, lv_obj_t 
   lv_obj_set_size(cont, LV_PCT(100), LV_PCT(100));
 
   // 6 botones: 2x3 en vertical, 3x2 en horizontal
-  const bool portrait = KUtils::is_portrait();
+  const bool portrait = ui::modern();
   static lv_coord_t two[] = {LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
   static lv_coord_t three[] = {LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
   lv_obj_set_grid_dsc_array(cont, portrait ? two : three, portrait ? three : two);

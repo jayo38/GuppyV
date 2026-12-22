@@ -40,14 +40,14 @@ MainPanel::MainPanel(KWebSocketClient &websocket,
   , fan_panel(ws, lock)
   , led_panel(ws, lock)
   , preheat_panel(ws)
-  , tabview(lv_tabview_create(lv_scr_act(), KUtils::is_portrait() ? LV_DIR_BOTTOM : LV_DIR_LEFT, KUtils::is_portrait() ? 52 : 60))
-  , main_tab(lv_tabview_add_tab(tabview, KUtils::is_portrait() ? " " : HOME_SYMBOL))
-  , macros_tab(lv_tabview_add_tab(tabview, KUtils::is_portrait() ? " " : MACROS_SYMBOL))
+  , tabview(lv_tabview_create(lv_scr_act(), ui::landscape() ? LV_DIR_LEFT : LV_DIR_BOTTOM, ui::landscape() ? 62 : 52))
+  , main_tab(lv_tabview_add_tab(tabview, ui::modern() ? " " : HOME_SYMBOL))
+  , macros_tab(lv_tabview_add_tab(tabview, ui::modern() ? " " : MACROS_SYMBOL))
   , macros_panel(ws, lock, macros_tab, [this]() { show_console(); })
-  , console_tab(lv_tabview_add_tab(tabview, KUtils::is_portrait() ? " " : CONSOLE_SYMBOL))
+  , console_tab(lv_tabview_add_tab(tabview, ui::modern() ? " " : CONSOLE_SYMBOL))
   , console_panel(ws, lock, console_tab)
-  , printertune_tab(lv_tabview_add_tab(tabview, KUtils::is_portrait() ? " " : TUNE_SYMBOL))
-  , setting_tab(lv_tabview_add_tab(tabview, KUtils::is_portrait() ? " " : SETTING_SYMBOL))
+  , printertune_tab(lv_tabview_add_tab(tabview, ui::modern() ? " " : TUNE_SYMBOL))
+  , setting_tab(lv_tabview_add_tab(tabview, ui::modern() ? " " : SETTING_SYMBOL))
   , setting_panel(websocket, lock, setting_tab, sm)
   , main_cont(lv_obj_create(main_tab))
   , print_status_panel(websocket, lock, main_cont)
@@ -187,10 +187,10 @@ void MainPanel::create_panel() {
   lv_obj_set_style_bg_grad_dir(tab_btns, LV_GRAD_DIR_NONE, LV_PART_MAIN);
   lv_obj_set_style_radius(tab_btns, 0, LV_PART_MAIN);
   for (lv_obj_t *bo : {lv_scr_act(), tabview, lv_tabview_get_content(tabview), main_tab, macros_tab, console_tab, printertune_tab, setting_tab}) { lv_obj_set_style_bg_color(bo, lv_color_hex(TC_BG), 0); lv_obj_set_style_bg_opa(bo, LV_OPA_COVER, 0); }
-  lv_obj_set_style_border_width(tab_btns, KUtils::is_portrait() ? 1 : 0, LV_PART_MAIN);
-  lv_obj_set_style_border_side(tab_btns, LV_BORDER_SIDE_TOP, LV_PART_MAIN);
+  lv_obj_set_style_border_width(tab_btns, ui::modern() ? 1 : 0, LV_PART_MAIN);
+  lv_obj_set_style_border_side(tab_btns, ui::landscape() ? LV_BORDER_SIDE_RIGHT : LV_BORDER_SIDE_TOP, LV_PART_MAIN);
   lv_obj_set_style_border_color(tab_btns, lv_color_hex(TC_BORDER), LV_PART_MAIN);
-  if (KUtils::is_portrait()) {
+  if (ui::modern()) {
     lv_obj_set_style_pad_all(tab_btns, 0, LV_PART_MAIN);
     lv_obj_set_style_pad_column(tab_btns, 0, LV_PART_MAIN);
     lv_obj_set_style_bg_opa(tab_btns, LV_OPA_TRANSP, LV_PART_ITEMS);
@@ -199,18 +199,23 @@ void MainPanel::create_panel() {
     lv_obj_set_style_outline_width(tab_btns, 0, LV_PART_ITEMS | LV_STATE_FOCUS_KEY);
     const char *names[] = {"Home", "Macros", "Console", "Tune", "Settings"};
     const void *icons[] = {&tab_home_22, &tab_macros_22, &tab_console_22, &tab_tune_22, &tab_settings_22};
+    const bool land = ui::landscape();
+    // cada pestana ocupa un quinto de la barra; en horizontal la barra va a la izquierda
+    const lv_coord_t tab_len = (land ? ui::height() : ui::width() - 2) / 5;
     for (int i = 0; i < 5; i++) {
-      int cx = 1 + i * 54;
+      int cx = 1 + i * tab_len;
+      const int cy = i * tab_len + (tab_len - 40) / 2;
       lv_obj_t *bar = lv_obj_create(tab_btns);
       lv_obj_add_flag(bar, LV_OBJ_FLAG_FLOATING);
       lv_obj_clear_flag(bar, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
-      lv_obj_set_size(bar, 30, 2);
+      if (land) lv_obj_set_size(bar, 3, 34); else lv_obj_set_size(bar, 30, 2);
       lv_obj_set_style_radius(bar, 1, 0);
       lv_obj_set_style_border_width(bar, 0, 0);
       lv_obj_set_style_pad_all(bar, 0, 0);
       lv_obj_set_style_bg_color(bar, lv_color_hex(TC_ACCENT), 0);
       lv_obj_set_style_bg_opa(bar, LV_OPA_COVER, 0);
-      lv_obj_align(bar, LV_ALIGN_TOP_LEFT, cx + 12, 0);
+      if (land) lv_obj_align(bar, LV_ALIGN_TOP_LEFT, 0, cy + 3);
+      else lv_obj_align(bar, LV_ALIGN_TOP_LEFT, cx + (tab_len - 30) / 2, 0);
       tab_bars[i] = bar;
 
       lv_obj_t *ic = lv_img_create(tab_btns);
@@ -218,17 +223,19 @@ void MainPanel::create_panel() {
       lv_obj_clear_flag(ic, LV_OBJ_FLAG_CLICKABLE);
       lv_img_set_src(ic, icons[i]);
       lv_obj_set_style_img_recolor_opa(ic, LV_OPA_COVER, 0);
-      lv_obj_align(ic, LV_ALIGN_TOP_LEFT, cx + 16, 9);
+      if (land) lv_obj_align(ic, LV_ALIGN_TOP_LEFT, 20, cy);
+      else lv_obj_align(ic, LV_ALIGN_TOP_LEFT, cx + (tab_len - 22) / 2, 9);
       tab_icons[i] = ic;
 
       lv_obj_t *l = lv_label_create(tab_btns);
       lv_obj_add_flag(l, LV_OBJ_FLAG_FLOATING);
       lv_obj_clear_flag(l, LV_OBJ_FLAG_CLICKABLE);
       lv_label_set_text(l, names[i]);
-      lv_obj_set_width(l, 54);
+      lv_obj_set_width(l, land ? 62 : tab_len);
       lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
       lv_obj_set_style_text_font(l, &lv_font_montserrat_10, 0);
-      lv_obj_align(l, LV_ALIGN_BOTTOM_LEFT, cx, -5);
+      if (land) lv_obj_align(l, LV_ALIGN_TOP_LEFT, 0, cy + 26);
+      else lv_obj_align(l, LV_ALIGN_BOTTOM_LEFT, cx, -5);
       tab_labels[i] = l;
     }
     update_tab_labels();
@@ -249,7 +256,7 @@ void MainPanel::create_panel() {
 
   create_main(main_tab);
   retheme_bg(tabview);
-  if (!KUtils::is_portrait()) {
+  if (!ui::modern()) {
     lv_obj_set_style_bg_color(temp_cont, lv_color_hex(TC_CARD), 0);
     lv_obj_set_style_radius(temp_cont, 14, 0);
   }
@@ -359,7 +366,7 @@ void MainPanel::show_mmu() {
   slot_btn.set_text("MMU");
   slot_btn.set_image(&spoolman_img);
   slot_btn.set_accent(lv_color_hex(TC_WARN));
-  if (!KUtils::is_portrait()) return;
+  if (!ui::modern()) return;
   lv_obj_clear_flag(preheat_btn.get_container(), LV_OBJ_FLAG_HIDDEN);
   lv_obj_set_grid_cell(cooldown_btn.get_container(), LV_GRID_ALIGN_STRETCH, 1, 1, LV_GRID_ALIGN_STRETCH, 3, 1);
 }
@@ -434,7 +441,7 @@ void MainPanel::create_main(lv_obj_t *parent)
 
   lv_obj_set_flex_grow(main_cont, 1);
   lv_obj_set_grid_dsc_array(main_cont, grid_main_col_dsc, grid_main_row_dsc);
-  const bool portrait = KUtils::is_portrait();
+  const bool portrait = ui::modern();
   /* Home Bento 2026 en vertical: status bar + 2 tarjetas termicas + Hero Print + 2x2 + Cooldown */
   if (portrait) {
     lv_obj_set_layout(main_cont, LV_LAYOUT_FLEX);
@@ -486,6 +493,16 @@ void MainPanel::create_main(lv_obj_t *parent)
     }, 500, this);
   }
 
+  /* Horizontal: a la izquierda temperaturas y grafica, a la derecha los botones */
+  const bool land = ui::landscape();
+  if (land) {
+    static lv_coord_t l_col[] = {LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
+    static lv_coord_t l_row[] = {22, 92, LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
+    lv_obj_set_grid_dsc_array(main_cont, l_col, l_row);
+    lv_obj_set_style_pad_column(main_cont, 10, 0);
+    lv_obj_set_grid_cell(status_row, LV_GRID_ALIGN_STRETCH, 0, 2, LV_GRID_ALIGN_STRETCH, 0, 1);
+  }
+
   lv_obj_t *btn_wrapper = lv_obj_create(main_cont);
   lv_obj_clear_flag(btn_wrapper, LV_OBJ_FLAG_SCROLLABLE);
   lv_obj_set_style_pad_all(btn_wrapper, 0, 0);
@@ -496,6 +513,7 @@ void MainPanel::create_main(lv_obj_t *parent)
     lv_obj_set_width(btn_wrapper, LV_PCT(100));
     lv_obj_set_height(btn_wrapper, 10);
     lv_obj_set_flex_grow(btn_wrapper, 1);
+    if (land) lv_obj_set_grid_cell(btn_wrapper, LV_GRID_ALIGN_STRETCH, 1, 1, LV_GRID_ALIGN_STRETCH, 1, 2);
     lv_obj_set_style_pad_row(btn_wrapper, 8, 0);
     lv_obj_set_style_pad_column(btn_wrapper, 8, 0);
 
@@ -602,6 +620,7 @@ void MainPanel::create_main(lv_obj_t *parent)
     lv_obj_set_flex_flow(temp_cont, LV_FLEX_FLOW_ROW);
     if (status_row) lv_obj_move_to_index(status_row, 0);
     lv_obj_move_to_index(temp_cont, 1);
+    if (land) lv_obj_set_grid_cell(temp_cont, LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, 1, 1);
   } else {
     lv_obj_set_style_pad_all(temp_cont, 0, 0);
     lv_obj_set_style_pad_row(temp_cont, 0, 0);
@@ -619,7 +638,25 @@ void MainPanel::create_main(lv_obj_t *parent)
   lv_chart_set_range(temp_chart, LV_CHART_AXIS_PRIMARY_Y, 0, 300);
   /* Chart in row 1, stretches to fill remaining space below the sensor rows. */
   lv_obj_set_grid_cell(temp_chart, LV_GRID_ALIGN_END, 0, 2, LV_GRID_ALIGN_STRETCH, 1, 1);
-  if (portrait) lv_obj_add_flag(temp_chart, LV_OBJ_FLAG_HIDDEN);
+  if (land) {
+    lv_obj_t *card = lv_obj_create(main_cont);
+    lv_obj_set_grid_cell(card, LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, 2, 1);
+    lv_obj_clear_flag(card, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_style_bg_color(card, lv_color_hex(TC_CARD), 0);
+    lv_obj_set_style_bg_opa(card, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_width(card, 1, 0);
+    lv_obj_set_style_border_color(card, lv_color_hex(TC_BORDER), 0);
+    lv_obj_set_style_radius(card, 14, 0);
+    lv_obj_set_style_pad_all(card, 8, 0);
+    lv_obj_set_style_pad_left(card, 30, 0);   // sitio para los grados
+    lv_obj_set_parent(temp_chart, card);
+    lv_obj_set_size(temp_chart, LV_PCT(100), LV_PCT(100));
+    lv_obj_set_style_bg_opa(temp_chart, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_border_width(temp_chart, 0, 0);
+    lv_obj_set_style_pad_all(temp_chart, 0, 0);
+    lv_obj_set_style_line_color(temp_chart, lv_color_hex(TC_BORDER), 0);
+    lv_obj_set_style_text_color(temp_chart, lv_color_hex(TC_TEXT2), LV_PART_TICKS);
+  } else if (portrait) lv_obj_add_flag(temp_chart, LV_OBJ_FLAG_HIDDEN);
   /* 7 major ticks = labels at 0,50,100,...,300 - 50° steps for easier reading. */
   lv_chart_set_axis_tick(temp_chart, LV_CHART_AXIS_PRIMARY_Y, 0, 0, 7, 5, true, 25);
   lv_obj_set_style_text_font(temp_chart, &lv_font_montserrat_10, LV_PART_TICKS);
@@ -698,13 +735,13 @@ void MainPanel::create_sensors(json &temp_sensors) {
 
     /* En Home vertical: solo las 2 tarjetas termicas controlables (Nozzle + Bed)
      * van en el bloque Bento; los sensores extra (MCU Temp) van en la barra superior. */
-    if (KUtils::is_portrait() && !controllable && type == SensorType::Sensor) {
+    if (ui::modern() && !controllable && type == SensorType::Sensor) {
       lv_obj_add_flag(sc->get_sensor(), LV_OBJ_FLAG_HIDDEN);
     }
     sensors.insert({key, sc});
   }
 
-  if (KUtils::is_portrait()) {
+  if (ui::modern()) {
     lv_obj_set_height(temp_cont, 92);
     if (status_row) lv_obj_move_to_index(status_row, 0);
     lv_obj_move_to_index(temp_cont, 1);

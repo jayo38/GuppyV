@@ -125,7 +125,7 @@ BedMeshPanel::BedMeshPanel(KWebSocketClient &c, std::mutex &l)
   lv_obj_clear_flag(mesh_table, LV_OBJ_FLAG_SCROLLABLE);
 
   // Setup 3D canvas - start with larger initial size
-  int canvas_width = KUtils::is_portrait() ? 200 : 400;
+  int canvas_width = ui::modern() ? 200 : 400;
   int canvas_height = canvas_width;
 
   canvas_draw_buf = lv_mem_alloc(LV_CANVAS_BUF_SIZE_TRUE_COLOR(canvas_width, canvas_height));
@@ -307,7 +307,7 @@ BedMeshPanel::BedMeshPanel(KWebSocketClient &c, std::mutex &l)
   lv_obj_set_flex_flow(msgbox, LV_FLEX_FLOW_ROW_WRAP);
   lv_obj_set_flex_align(msgbox, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER);
   lv_obj_set_style_pad_row(msgbox, 12, 0);
-  lv_obj_set_size(msgbox, KUtils::is_portrait() ? LV_PCT(88) : LV_PCT(60), LV_SIZE_CONTENT);
+  lv_obj_set_size(msgbox, ui::modern() ? LV_PCT(88) : LV_PCT(60), LV_SIZE_CONTENT);
   lv_obj_align(msgbox, LV_ALIGN_TOP_MID, 0, 18);
 
   lv_obj_t *label = NULL;
@@ -349,7 +349,7 @@ BedMeshPanel::BedMeshPanel(KWebSocketClient &c, std::mutex &l)
 
   lv_obj_move_background(prompt);
 
-  if (KUtils::is_portrait()) {
+  if (ui::modern()) {
     portrait_title = lv_label_create(cont);
     lv_label_set_text(portrait_title, LV_SYMBOL_LIST "  Bed Mesh");
     lv_obj_set_style_text_font(portrait_title, &lv_font_montserrat_18, 0);
@@ -2418,7 +2418,7 @@ void BedMeshPanel::show_table_view() {
   lv_obj_clear_flag(calibrate_btn.get_container(), LV_OBJ_FLAG_HIDDEN);
   lv_obj_clear_flag(toggle_view_btn.get_container(), LV_OBJ_FLAG_HIDDEN);
 
-  if (KUtils::is_portrait()) apply_portrait_table_layout();
+  if (ui::modern()) apply_portrait_table_layout();
   reset_scroll();
 }
 
@@ -2453,7 +2453,7 @@ void BedMeshPanel::show_3d_fullscreen() {
   lv_obj_add_flag(calibrate_btn.get_container(), LV_OBJ_FLAG_HIDDEN);
   lv_obj_add_flag(toggle_view_btn.get_container(), LV_OBJ_FLAG_HIDDEN);
 
-  if (KUtils::is_portrait()) {
+  if (ui::modern()) {
     // Vertical: lienzo arriba con altura exacta (sin flex_grow para evitar bug LVGL 8 al volver a tabla)
     lv_coord_t ver = lv_disp_get_ver_res(NULL);
     lv_coord_t top_h = ver - 110;  // deja hueco fijo para controles de zoom + Back abajo
@@ -2490,7 +2490,7 @@ void BedMeshPanel::reset_scroll() {
   lv_obj_scroll_to(cont, 0, 0, LV_ANIM_OFF);
   lv_obj_scroll_to(top_cont, 0, 0, LV_ANIM_OFF);
   lv_obj_scroll_to(display_cont, 0, 0, LV_ANIM_OFF);
-  if (KUtils::is_portrait()) {
+  if (ui::modern()) {
     // si aun asi el contenido no cabe, el lienzo encoge hasta que Back quepa
     lv_obj_update_layout(cont);
     lv_area_t a;

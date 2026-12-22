@@ -48,7 +48,7 @@ WifiPanel::WifiPanel(std::mutex &l)
   lv_obj_set_size(spinner, 80, 80);
   lv_obj_align(spinner, LV_ALIGN_CENTER, 0, 0);
 
-  if (!KUtils::is_portrait()) {
+  if (!ui::modern()) {
     lv_obj_add_flag(back_btn.get_container(), LV_OBJ_FLAG_FLOATING);
     lv_obj_align(back_btn.get_container(), LV_ALIGN_BOTTOM_RIGHT, 0, -20);
   }
@@ -125,7 +125,7 @@ WifiPanel::WifiPanel(std::mutex &l)
   // not part of the everyday connect flow, so it no longer competes with the
   // connection status for the right panel's primary visual weight. Same
   // underlying toggle (pm_btn, CHECKABLE) and handler as before.
-  if (!KUtils::is_portrait()) lv_obj_add_flag(pm_cont, LV_OBJ_FLAG_FLOATING);
+  if (!ui::modern()) lv_obj_add_flag(pm_cont, LV_OBJ_FLAG_FLOATING);
   lv_obj_clear_flag(pm_cont, LV_OBJ_FLAG_SCROLLABLE);
   lv_obj_set_size(pm_cont, LV_PCT(92), LV_SIZE_CONTENT);
   lv_obj_set_style_border_width(pm_cont, 0, 0);
@@ -142,7 +142,7 @@ WifiPanel::WifiPanel(std::mutex &l)
   // coordinates, not by eyeballing a screenshot a second time. Anchoring to
   // the top, right under the (max 3-line) status text, keeps this entirely
   // above Back's top edge regardless of wifi_right's exact height.
-  if (!KUtils::is_portrait()) lv_obj_align(pm_cont, LV_ALIGN_TOP_MID, 0, 90);
+  if (!ui::modern()) lv_obj_align(pm_cont, LV_ALIGN_TOP_MID, 0, 90);
 
   lv_obj_add_flag(pm_btn, LV_OBJ_FLAG_CHECKABLE);
   lv_obj_set_size(pm_btn, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
@@ -179,7 +179,7 @@ WifiPanel::WifiPanel(std::mutex &l)
   refresh_pm_label();
   lv_obj_add_event_cb(pm_btn, &WifiPanel::_handle_pm_toggle, LV_EVENT_VALUE_CHANGED, this);
 
-  if (KUtils::is_portrait()) {
+  if (ui::modern()) {
     lv_obj_set_style_pad_all(cont, 8, 0);
     lv_obj_set_style_pad_row(cont, 8, 0);
     lv_obj_set_style_border_width(cont, 0, 0);
@@ -280,7 +280,7 @@ void WifiPanel::foreground() {
   rescan_budget = 4;
   last_scan_count = 0;
 #ifdef SIMULATOR
-  if (KUtils::is_portrait()) {
+  if (ui::modern()) {
     wifi_name_db = {{"Casa_5G", {-45, true, 0}}, {"Casa_2G", {-58, true, 0}},
                     {"Vecino_WiFi", {-67, true, 0}}, {"Cafe_Libre", {-74, false, 0}}};
     list_networks = {{"Casa_5G", "0"}, {"Casa_2G", "1"}};

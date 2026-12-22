@@ -182,7 +182,7 @@ CalibrationMenuPanel::CalibrationMenuPanel(KWebSocketClient &websocket_client, s
 
   rows = {axis_twist_row, wizard_row, inputshaper_row, esteps_row, skew_row, tmc_tune_row, bedmesh_row};
 
-  const bool portrait = KUtils::is_portrait();
+  const bool portrait = ui::modern();
   if (portrait) {
     // 5e: vuelve el icono de cada calibracion; los numeros quedan para los pasos
     // de dentro de cada procedimiento. Filas planas con separador, sin tarjeta.
@@ -306,7 +306,7 @@ void CalibrationMenuPanel::foreground() {
 }
 
 void CalibrationMenuPanel::set_highlight(int idx) {
-  if (idx < 0 || idx >= (int)rows.size() || KUtils::is_portrait()) {
+  if (idx < 0 || idx >= (int)rows.size() || ui::modern()) {
     return;
   }
   if (highlight_index >= 0 && highlight_index < (int)rows.size()) {

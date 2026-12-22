@@ -586,8 +586,16 @@
 
 #if USE_SDL || USE_SDL_GPU
     #ifdef GUPPY_SMALL_SCREEN
-      #  define SDL_HOR_RES     272
-      #  define SDL_VER_RES     480
+      /* tamano elegido al arrancar: GUPPY_SIM_SIZE=800x480 (ver main.cpp) */
+      #ifdef __cplusplus
+      extern "C" {
+      #endif
+      extern int guppy_sim_w, guppy_sim_h, guppy_sim_zoom;
+      #ifdef __cplusplus
+      }
+      #endif
+      #  define SDL_HOR_RES     guppy_sim_w
+      #  define SDL_VER_RES     guppy_sim_h
     #else
       #  define SDL_HOR_RES     800
       #  define SDL_VER_RES     480
@@ -597,7 +605,11 @@
 #define MONITOR_VER_RES SDL_VER_RES
 
 /* Scale window by this factor (useful when simulating small screens) */
+#ifdef GUPPY_SMALL_SCREEN
+#  define SDL_ZOOM        guppy_sim_zoom
+#else
 #  define SDL_ZOOM        2
+#endif
 
 /* Used to test true double buffering with only address changing.
  * Use 2 draw buffers, bith with SDL_HOR_RES x SDL_VER_RES size*/

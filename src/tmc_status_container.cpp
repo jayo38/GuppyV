@@ -109,7 +109,7 @@ TmcStatusContainer::TmcStatusContainer(KWebSocketClient &c,
   lv_chart_set_zoom_x(chart, 5000);
   lv_obj_scroll_to_x(chart, LV_COORD_MAX, LV_ANIM_OFF);
 
-  if (KUtils::is_portrait()) {
+  if (ui::modern()) {
     pui_card_style(cont);
     lv_obj_set_style_pad_all(cont, 8, 0);
     lv_obj_set_style_pad_row(cont, 6, 0);
@@ -136,7 +136,7 @@ TmcStatusContainer::TmcStatusContainer(KWebSocketClient &c,
     lv_obj_clear_flag(stepper_config, LV_OBJ_FLAG_SCROLLABLE);
   }
 
-  lv_obj_set_flex_grow(stepper_config, KUtils::is_portrait() ? 0 : 1);
+  lv_obj_set_flex_grow(stepper_config, ui::modern() ? 0 : 1);
   lv_obj_set_height(stepper_config, LV_SIZE_CONTENT);
   lv_obj_set_flex_flow(stepper_config, LV_FLEX_FLOW_COLUMN);
   lv_obj_set_style_pad_row(stepper_config, 0, 0);

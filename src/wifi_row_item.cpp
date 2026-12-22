@@ -16,7 +16,7 @@ WifiRowItem::WifiRowItem(lv_obj_t *parent,
   , on_activate(std::move(on_activate_))
   , on_forget(std::move(on_forget_))
 {
-  const bool portrait = KUtils::is_portrait();
+  const bool portrait = ui::modern();
   lv_obj_set_size(cont, LV_PCT(100), portrait ? 46 : (connected ? 42 : 34));
   lv_obj_clear_flag(cont, LV_OBJ_FLAG_SCROLLABLE);
   lv_obj_set_style_border_width(cont, 1, 0);
@@ -133,7 +133,7 @@ void WifiRowItem::build_signal_bars(lv_obj_t *parent, int dbm) {
     lv_obj_set_style_radius(bar, 0, 0);
     lv_obj_set_style_pad_all(bar, 0, 0);
     lv_obj_set_style_bg_color(bar,
-      i < level ? (KUtils::is_portrait() ? lv_color_hex(TC_ACCENT) : lv_palette_lighten(LV_PALETTE_GREY, 3))
+      i < level ? (ui::modern() ? lv_color_hex(TC_ACCENT) : lv_palette_lighten(LV_PALETTE_GREY, 3))
                 : lv_palette_darken(LV_PALETTE_GREY, 2), 0);
   }
 }

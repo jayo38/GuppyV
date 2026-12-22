@@ -33,9 +33,9 @@ MacrosPanel::MacrosPanel(KWebSocketClient &c, std::mutex &l, lv_obj_t *parent,
 {
   lv_obj_set_size(cont, LV_PCT(100), LV_PCT(100));
   lv_obj_set_style_bg_color(cont, lv_color_hex(TC_BG), 0); lv_obj_set_style_bg_opa(cont, LV_OPA_COVER, 0);
-  lv_obj_set_style_pad_all(cont, KUtils::is_portrait() ? 8 : 0, 0);
+  lv_obj_set_style_pad_all(cont, ui::modern() ? 8 : 0, 0);
   lv_obj_set_flex_flow(cont, LV_FLEX_FLOW_COLUMN);
-  lv_obj_set_style_pad_row(cont, KUtils::is_portrait() ? 6 : 0, 0);
+  lv_obj_set_style_pad_row(cont, ui::modern() ? 6 : 0, 0);
 
   // header: Favorites / All Macros segmented toggle (2026 capsule style)
   lv_obj_set_size(top_controls, LV_PCT(100), LV_SIZE_CONTENT);

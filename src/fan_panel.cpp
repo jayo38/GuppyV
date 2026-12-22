@@ -32,7 +32,7 @@ FanPanel::FanPanel(KWebSocketClient &websocket_client, std::mutex &lock)
 
   lv_obj_align(back_btn.get_container(), LV_ALIGN_BOTTOM_RIGHT, 0, -20);
 
-  if (KUtils::is_portrait()) {
+  if (ui::modern()) {
     lv_obj_t *title = lv_label_create(fanpanel_cont);
     lv_label_set_text(title, LV_SYMBOL_REFRESH "  Fans");
     lv_obj_set_style_text_font(title, &lv_font_montserrat_18, 0);
@@ -111,7 +111,7 @@ void FanPanel::create_fans(json &f) {
     auto fptr = std::make_shared<SliderContainer>(fans_cont, display_name.c_str(), &cancel, "Off",
       &fan_on, "Max", fan_cb, this);
     fans.insert({key, fptr});
-    if (KUtils::is_portrait()) {
+    if (ui::modern()) {
       /* porcentaje grande y deslizador mas alto */
       lv_obj_t *hdr = lv_obj_get_child(fptr->get_container(), 0);
       if (hdr != NULL && lv_obj_get_child_cnt(hdr) > 1)
@@ -158,7 +158,7 @@ void FanPanel::create_readonly_fans() {
     }
     lv_obj_t *row = lv_obj_create(fans_cont);
     lv_obj_set_size(row, LV_PCT(100), LV_SIZE_CONTENT);
-    if (KUtils::is_portrait()) {
+    if (ui::modern()) {
       lv_obj_set_style_bg_color(row, lv_color_hex(TC_CARD), 0);
       lv_obj_set_style_bg_opa(row, LV_OPA_COVER, 0);
       lv_obj_set_style_radius(row, 14, 0);
@@ -178,14 +178,14 @@ void FanPanel::create_readonly_fans() {
     lv_label_set_text(name, KUtils::fan_display_name(key).c_str());
     lv_obj_set_style_text_color(name, lv_color_hex(TC_TEXT2), 0);
 
-    if (KUtils::is_portrait()) {
+    if (ui::modern()) {
       lv_obj_set_style_bg_opa(row, LV_OPA_COVER, 0);
       lv_obj_set_style_border_width(row, 1, 0);
       lv_obj_set_style_pad_ver(row, 14, 0);
       lv_obj_set_style_text_font(name, &lv_font_montserrat_16, 0);
     }
     lv_obj_t *val = lv_label_create(row);
-    if (KUtils::is_portrait()) {
+    if (ui::modern()) {
       lv_obj_set_style_text_font(val, &lv_font_montserrat_16, 0);
       lv_obj_set_style_text_color(val, lv_color_hex(TC_OK), 0);
     }

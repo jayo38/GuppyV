@@ -20,7 +20,7 @@ PowerPanel::PowerPanel(KWebSocketClient &websocket_client, std::mutex &l)
   lv_obj_set_flex_flow(cont, LV_FLEX_FLOW_COLUMN);
   lv_obj_set_flex_align(cont, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
 
-  if (KUtils::is_portrait()) {
+  if (ui::modern()) {
     lv_obj_set_style_pad_all(cont, 8, 0);
     lv_obj_set_style_pad_row(cont, 8, 0);
     lv_obj_set_style_border_width(cont, 0, 0);
@@ -48,7 +48,7 @@ PowerPanel::PowerPanel(KWebSocketClient &websocket_client, std::mutex &l)
 }
 
 void PowerPanel::build_recovery_section() {
-  const bool portrait = KUtils::is_portrait();
+  const bool portrait = ui::modern();
   recovery_cont = lv_obj_create(portrait ? list : cont);
   lv_obj_set_size(recovery_cont, LV_PCT(100), LV_SIZE_CONTENT);
   lv_obj_set_style_pad_all(recovery_cont, 4, 0);
@@ -111,7 +111,7 @@ void PowerPanel::build_recovery_section() {
 /* Reiniciar o apagar la placa (no la impresora entera) como es debido: cortar
  * la corriente sin apagar puede estropear la tarjeta o el pendrive. */
 void PowerPanel::build_host_section() {
-  lv_obj_t *card = pui_card(KUtils::is_portrait() ? list : cont);
+  lv_obj_t *card = pui_card(ui::modern() ? list : cont);
   pui_label(card, LV_SYMBOL_POWER "  Printer Computer", &lv_font_montserrat_16, TC_WHITE);
   lv_obj_t *row = pui_row(card);
   for (int off = 0; off < 2; off++) {
@@ -206,7 +206,7 @@ void PowerPanel::create_device(json &j) {
   lv_obj_t *power_device_toggle;
   auto entry = devices.find(name);
   if (entry == devices.end()) {
-    const bool portrait = KUtils::is_portrait();
+    const bool portrait = ui::modern();
     lv_obj_t *power_device_toggle_cont = lv_obj_create(portrait ? list : cont);
     lv_obj_set_size(power_device_toggle_cont, LV_PCT(100), LV_SIZE_CONTENT);
     lv_obj_set_style_pad_all(power_device_toggle_cont, 0, 0);

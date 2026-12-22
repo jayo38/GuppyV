@@ -62,7 +62,7 @@ PreheatPanel::PreheatPanel(KWebSocketClient &c)
   lv_obj_set_style_border_width(list, 0, 0);
   lv_obj_set_style_pad_all(list, 0, 0);
   lv_obj_set_style_pad_row(list, 8, 0);
-  const bool portrait = KUtils::is_portrait();
+  const bool portrait = ui::modern();
   lv_obj_set_flex_flow(list, portrait ? LV_FLEX_FLOW_COLUMN : LV_FLEX_FLOW_ROW_WRAP);
   if (!portrait) lv_obj_set_style_pad_column(list, 8, 0);
 

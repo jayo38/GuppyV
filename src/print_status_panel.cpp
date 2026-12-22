@@ -169,7 +169,7 @@ PrintStatusPanel::PrintStatusPanel(KWebSocketClient &websocket_client,
   lv_obj_set_grid_cell(buttons_cont, LV_GRID_ALIGN_STRETCH, 0, 2, LV_GRID_ALIGN_STRETCH, 1, 1);
 
 
-  if (KUtils::is_portrait()) {
+  if (ui::modern()) {
     /* Vertical: tarjeta con anillo de progreso, tarjeta de datos y botones anchos. */
     const lv_color_t card_bg = lv_color_hex(TC_CARD), card_bd = lv_color_hex(TC_BORDER);
     auto style_card = [&](lv_obj_t *o) {

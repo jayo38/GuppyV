@@ -26,7 +26,7 @@ TmcStatusPanel::TmcStatusPanel(KWebSocketClient &c,
   
   lv_obj_set_flex_flow(cont, LV_FLEX_FLOW_COLUMN);
 
-  if (KUtils::is_portrait()) {
+  if (ui::modern()) {
     lv_obj_set_style_pad_all(cont, 8, 0);
     lv_obj_set_style_pad_row(cont, 8, 0);
     lv_obj_set_style_border_width(cont, 0, 0);
@@ -84,13 +84,13 @@ TmcStatusPanel::TmcStatusPanel(KWebSocketClient &c,
     }
   }, LV_EVENT_VALUE_CHANGED, this);
 
-  if (!KUtils::is_portrait()) {
+  if (!ui::modern()) {
     lv_obj_add_flag(back_btn.get_container(), LV_OBJ_FLAG_FLOATING);
     lv_obj_align(back_btn.get_container(), LV_ALIGN_BOTTOM_RIGHT, 0, -20);
   }
 
 #ifdef SIMULATOR
-  if (KUtils::is_portrait()) {
+  if (ui::modern()) {
     json m = {{"i_rms", 706}, {"sg_result", 120}, {"semin", 2}, {"semax", 4},
               {"seup", 1}, {"sedn", 1}, {"toff", 3}, {"tbl", 2}, {"hstrt", 4}, {"hend", 2}};
     for (const char *n : {"tmc2209 stepper_x", "tmc2209 stepper_y"}) {
@@ -161,7 +161,7 @@ void TmcStatusPanel::consume(json &j) {
     }
   }
 
-  if (!KUtils::is_portrait()) {
+  if (!ui::modern()) {
     lv_obj_move_foreground(back_btn.get_container());
   }
 }

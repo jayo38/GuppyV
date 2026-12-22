@@ -423,7 +423,7 @@ SysInfoPanel::SysInfoPanel()
   lv_obj_add_event_cb(res_dd, &SysInfoPanel::_handle_callback, LV_EVENT_VALUE_CHANGED, this);
   lv_obj_add_event_cb(rot_dd, &SysInfoPanel::_handle_callback, LV_EVENT_VALUE_CHANGED, this);
 
-  if (KUtils::is_portrait()) {
+  if (ui::modern()) {
     lv_obj_set_flex_flow(cont, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_style_pad_all(cont, 8, 0);
     lv_obj_set_style_pad_row(cont, 8, 0);
