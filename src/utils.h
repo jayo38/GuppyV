@@ -39,15 +39,10 @@ namespace KUtils {
   // and only runs cb if the user confirms the override.
   void confirm_if_printing(const std::string &msg, const std::function<void()> &cb);
   bool is_running_local();
+  // Nombre de la impresora: el de Mainsail o Fluidd, si no el del equipo y si
+  // no el de guppyconfig.json.
+  std::string printer_name();
   std::string get_root_path(const std::string root_name);
-
-  // Does the currently-printing gcode use firmware retraction? Scans only a
-  // bounded prefix of the file for G10/G11/SET_RETRACTION and early-exits on
-  // the first hit, so it's cheap even on the printer; reads off local disk when
-  // running on the host, else a single Range request. Verdict cached per
-  // filename. Returns 1 = yes, 0 = no, -1 = couldn't tell (not printing, file
-  // missing/unreadable).
-  int print_uses_firmware_retraction();
 
   // ---- Shared dialog look ----------------------------------------------------
   // One definition of the app's modal look so every popup matches and can't

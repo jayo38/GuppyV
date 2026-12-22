@@ -4,6 +4,7 @@
 #include "config.h"
 #include "theme.h"
 #include "touch_beep.h"
+#include "display_config.h"
 #include "spdlog/spdlog.h"
 #include "guppyscreen.h"
 #include "portrait_ui.h"
@@ -122,6 +123,11 @@ SysInfoPanel::SysInfoPanel()
 
   , touch_beep_cont(lv_obj_create(right_cont))
   , touch_beep_toggle(lv_switch_create(touch_beep_cont))
+
+  , res_cont(lv_obj_create(left_cont))
+  , res_dd(lv_dropdown_create(res_cont))
+  , rot_cont(lv_obj_create(left_cont))
+  , rot_dd(lv_dropdown_create(rot_cont))
 
   , reset_options_btn(cont, &cancel, "Reset\nOptions", &SysInfoPanel::_handle_callback, this)
   , back_btn(cont, &back, "Back", &SysInfoPanel::_handle_callback, this)
@@ -390,6 +396,33 @@ SysInfoPanel::SysInfoPanel()
   lv_obj_add_event_cb(touch_beep_toggle, &SysInfoPanel::_handle_callback,
     LV_EVENT_VALUE_CHANGED, this);
 
+  if (!TouchBeep::available()) lv_obj_add_flag(touch_beep_cont, LV_OBJ_FLAG_HIDDEN);
+
+  // Resolution / Rotation: se aplican al elegir, con cuenta atras para volver
+  for (lv_obj_t *r : {res_cont, rot_cont}) {
+    lv_obj_set_size(r, LV_PCT(100), LV_SIZE_CONTENT);
+    lv_obj_set_style_pad_all(r, 0, 0);
+    l = lv_label_create(r);
+    lv_label_set_text(l, r == res_cont ? "Resolution" : "Rotation");
+    lv_obj_align(l, LV_ALIGN_LEFT_MID, 0, 0);
+    lv_obj_align(r == res_cont ? res_dd : rot_dd, LV_ALIGN_RIGHT_MID, 0, 0);
+  }
+  lv_dropdown_set_options(rot_dd, "0°\n90°\n180°\n270°");
+  lv_dropdown_set_selected(rot_dd, DisplayConfig::rotation());
+  std::string sizes;
+  for (auto &s : DisplayConfig::sizes(DisplayConfig::rotation())) {
+    sizes += fmt::format("{}{}x{}", sizes.empty() ? "Auto " : "\n", s.w, s.h);
+  }
+  if (sizes.empty()) {
+    lv_obj_add_flag(res_cont, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_add_flag(rot_cont, LV_OBJ_FLAG_HIDDEN);
+  } else {
+    lv_dropdown_set_options(res_dd, sizes.c_str());
+    lv_dropdown_set_selected(res_dd, DisplayConfig::current_size());
+  }
+  lv_obj_add_event_cb(res_dd, &SysInfoPanel::_handle_callback, LV_EVENT_VALUE_CHANGED, this);
+  lv_obj_add_event_cb(rot_dd, &SysInfoPanel::_handle_callback, LV_EVENT_VALUE_CHANGED, this);
+
   if (KUtils::is_portrait()) {
     lv_obj_set_flex_flow(cont, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_style_pad_all(cont, 8, 0);
@@ -404,9 +437,9 @@ SysInfoPanel::SysInfoPanel()
     lv_obj_t *card = pui_card(list);
     lv_obj_set_style_pad_all(card, 4, 0);
     lv_obj_set_style_pad_row(card, 0, 0);
-    lv_obj_t *rows[] = {disp_sleep_cont, brightness_cont, ll_cont, estop_toggle_cont,
-                        z_icon_toggle_cont, y_icon_toggle_cont, ui_theme_cont, theme_cont, def_temp_cont,
-                        touch_beep_cont};
+    lv_obj_t *rows[] = {disp_sleep_cont, brightness_cont, res_cont, rot_cont, ui_theme_cont, theme_cont,
+                        def_temp_cont, estop_toggle_cont, z_icon_toggle_cont, y_icon_toggle_cont,
+                        touch_beep_cont, ll_cont};
     for (lv_obj_t *r : rows) {
       lv_obj_set_parent(r, card);
       lv_obj_set_width(r, LV_PCT(100));
@@ -420,6 +453,10 @@ SysInfoPanel::SysInfoPanel()
     }
     for (lv_obj_t *dd : {display_sleep_dd, brightness_dd, loglevel_dd, ui_theme_dd, theme_dd, def_temp_dd}) {
       lv_obj_set_width(dd, 118);
+      lv_obj_set_style_text_font(dd, &lv_font_montserrat_14, 0);
+    }
+    for (lv_obj_t *dd : {res_dd, rot_dd}) {
+      lv_obj_set_width(dd, dd == res_dd ? 142 : 118);
       lv_obj_set_style_text_font(dd, &lv_font_montserrat_14, 0);
     }
     // info de red/version en su propia tarjeta
@@ -574,6 +611,20 @@ void SysInfoPanel::handle_callback(lv_event_t *e)
         conf->save();
         spdlog::info("ui theme -> {}, restarting", ui_themes[ui_theme]);
         _exit(0);
+      }
+    } else if (obj == res_dd) {
+      auto sizes = DisplayConfig::sizes(DisplayConfig::rotation());
+      const int i = lv_dropdown_get_selected(res_dd);
+      if (i != DisplayConfig::current_size() && i < (int)sizes.size()) {
+        DisplayConfig::apply(sizes[i], DisplayConfig::rotation());
+      }
+    } else if (obj == rot_dd) {
+      const int from = DisplayConfig::rotation(), to = lv_dropdown_get_selected(rot_dd);
+      if (to != from) {
+        // mismo tamano, tumbado si el giro cambia de vertical a horizontal
+        auto cur = DisplayConfig::sizes(from)[DisplayConfig::current_size()];
+        if ((to - from) % 2 != 0) std::swap(cur.w, cur.h);
+        DisplayConfig::apply(cur, to);
       }
     } else if (obj == def_temp_dd) {
       char buf[64];

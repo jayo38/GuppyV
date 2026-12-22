@@ -1,3 +1,5 @@
+#include <algorithm>
+#include <cctype>
 #include "state.h"
 #include "config.h"
 #include "utils.h"
@@ -151,8 +153,8 @@ std::vector<std::string> State::get_leds() {
   if (!objects.is_null()) {
     for (auto &o : objects) {
       const std::string &obj_name = o.template get<std::string>();
-      if (obj_name.rfind("led ", 0) == 0) {
-        leds.push_back(obj_name);
+      for (const char *t : {"led ", "neopixel ", "dotstar ", "pca9533 ", "pca9632 "}) {
+        if (obj_name.rfind(t, 0) == 0) leds.push_back(obj_name);
       }
     }
   }
@@ -318,6 +320,24 @@ json State::get_display_fans() {
 }
 
 
+/* output_pin sirve para todo (reles, zumbadores, ventiladores): por el nombre
+ * se sabe si es una luz. "led" solo como palabra suelta ("enabled" no cuenta). */
+static bool is_light_pin(const std::string &id) {
+  std::string n = id.substr(id.find(' ') + 1);
+  std::transform(n.begin(), n.end(), n.begin(), ::tolower);
+  if (n.find("fan") != std::string::npos) return false;
+  for (const char *w : {"light", "luz", "luces", "lamp"}) {
+    if (n.find(w) != std::string::npos) return true;
+  }
+  std::string word;
+  for (char c : n + "_") {
+    if (std::isalpha((unsigned char)c)) { word += c; continue; }
+    if (word == "led" || word == "leds") return true;
+    word.clear();
+  }
+  return false;
+}
+
 json State::get_display_leds() {
   Config *conf = Config::get_instance();
   json &user_leds = conf->get_json(conf->df() + "leds");
@@ -349,11 +369,11 @@ json State::get_display_leds() {
   // default to top standard leds
   if (display_leds.empty()) {
     for (auto &e : output_pins) {
-      // hack to support k1 defined output_pin led
-      if (e == "output_pin LED") {
-        display_leds["output_pin LED"] = {
-          {"id", "output_pin LED"},
-          {"display_name", "LED"}
+      if (is_light_pin(e)) {
+        std::string name = e.substr(e.find(' ') + 1);
+        display_leds[e] = {
+          {"id", e},
+          {"display_name", name == "LED" ? name : KUtils::to_title(name)}
         };
       }
     }

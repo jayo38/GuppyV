@@ -69,6 +69,14 @@ void InitPanel::connected(KWebSocketClient &ws) {
 	ws.send_jsonrpc("server.database.get_item", h,
 			[](json& j) { State::get_instance()->set_data("guppysettings", j, "/result/value"); });	
 
+	// nombre que el usuario le puso a la impresora en Mainsail o Fluidd
+	h = {{ "namespace", "mainsail" }, { "key", "general.printername" }};
+	ws.send_jsonrpc("server.database.get_item", h,
+			[](json& j) { State::get_instance()->set_data("mainsail_name", j, "/result/value"); });
+	h = {{ "namespace", "fluidd" }, { "key", "uiSettings.general.instanceName" }};
+	ws.send_jsonrpc("server.database.get_item", h,
+			[](json& j) { State::get_instance()->set_data("fluidd_name", j, "/result/value"); });
+
 	// console
 	this->main_panel.subscribe();
 
@@ -91,9 +99,6 @@ void InitPanel::connected(KWebSocketClient &ws) {
 
 	auto display_fans = state->get_display_fans();
 	this->main_panel.create_fans(display_fans);
-
-	auto display_leds = state->get_display_leds();
-	this->main_panel.create_leds(display_leds);
 
 	// subscribe to all objects except gcode_macro
 	auto objs = d["/result/objects"_json_pointer];
@@ -125,6 +130,9 @@ void InitPanel::connected(KWebSocketClient &ws) {
 			  [this](json &data) {
 			    State::get_instance()->set_data("printer_state",
 							    data, "/result/status");
+			    // las luces necesitan printer.cfg para saber si regulan o tienen color
+			    auto display_leds = State::get_instance()->get_display_leds();
+			    this->main_panel.create_leds(display_leds);
 			    this->main_panel.init(data);
 			    this->bedmesh_panel.refresh_views_with_lock(
 									data["/result/status/bed_mesh"_json_pointer]);

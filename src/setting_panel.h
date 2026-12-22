@@ -38,6 +38,8 @@ class SettingPanel {
   lv_obj_t *net_pill = NULL;  // vertical: Online / Offline (conexion con Moonraker)
   lv_obj_t *net_dot  = NULL;
   lv_obj_t *net_lbl  = NULL;
+  lv_obj_t *printer_lbl = NULL;
+  std::string shown_name;
   int net_shown = -1;
   void update_online();
 

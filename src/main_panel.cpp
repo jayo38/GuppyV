@@ -10,7 +10,6 @@
 #include <string>
 
 LV_IMG_DECLARE(filament_img);
-LV_IMG_DECLARE(light_img);
 LV_IMG_DECLARE(spoolman_img);
 LV_IMG_DECLARE(move);
 LV_IMG_DECLARE(print);
@@ -40,6 +39,7 @@ MainPanel::MainPanel(KWebSocketClient &websocket,
   , homing_panel(ws, lock)
   , fan_panel(ws, lock)
   , led_panel(ws, lock)
+  , preheat_panel(ws)
   , tabview(lv_tabview_create(lv_scr_act(), KUtils::is_portrait() ? LV_DIR_BOTTOM : LV_DIR_LEFT, KUtils::is_portrait() ? 52 : 60))
   , main_tab(lv_tabview_add_tab(tabview, KUtils::is_portrait() ? " " : HOME_SYMBOL))
   , macros_tab(lv_tabview_add_tab(tabview, KUtils::is_portrait() ? " " : MACROS_SYMBOL))
@@ -63,9 +63,10 @@ MainPanel::MainPanel(KWebSocketClient &websocket,
   , homing_btn(main_cont, &move, "Homing", &MainPanel::_handle_homing_cb, this)
   , extrude_btn(main_cont, &filament_img, "Extrude", &MainPanel::_handle_extrude_cb, this)
   , action_btn(main_cont, &fan, "Fans", &MainPanel::_handle_fanpanel_cb, this)
-  , led_btn(main_cont, &light_img, "LED", &MainPanel::_handle_ledpanel_cb, this)
+  , slot_btn(main_cont, &heater, "Preheat", &MainPanel::_handle_slot_cb, this)
   , print_btn(main_cont, &print, "Print", &MainPanel::_handle_print_cb, this)
   , cooldown_btn(main_cont, &cooldown_img, "Cooldown", &MainPanel::_handle_cooldown_cb, this)
+  , preheat_btn(main_cont, &heater, "Preheat", &MainPanel::_handle_preheat_cb, this)
 {
   lv_style_init(&style);
   lv_style_set_img_recolor_opa(&style, LV_OPA_30);
@@ -75,6 +76,7 @@ MainPanel::MainPanel(KWebSocketClient &websocket,
 
   ws.register_notify_update(this);
   printertune_panel.set_led_cb([this]() { led_panel.foreground(); });
+  preheat_panel.set_cooldown_cb([this]() { cooldown(); });
   extruder_panel.set_cooldown_guard([this]() { return mmu_panel.cooldown_guard(); });
 }
 
@@ -112,6 +114,7 @@ void MainPanel::init(json &j) {
       el.second->update_series(value);
       el.second->update_value(value);
       if (mcu_temp_lbl && el.first.find("extruder") == std::string::npos && el.first.find("heater_bed") == std::string::npos) {
+        mcu_seen = true;
         lv_label_set_text_fmt(mcu_temp_lbl, "MCU %d°C", value);
       }
     }
@@ -127,8 +130,7 @@ void MainPanel::init(json &j) {
   auto mmu = j[json::json_pointer("/result/status/mmu")];
   if (mmu.is_object()) {
     mmu_panel.init(mmu);  // caller already holds lv_lock
-    led_btn.set_text("MMU");  // LED lives in the Tune tab now
-    led_btn.set_image(&spoolman_img);
+    show_mmu();
   }
 }
 
@@ -147,6 +149,7 @@ void MainPanel::consume(json &j) {
       el.second->update_series(value);
       el.second->update_value(value);
       if (mcu_temp_lbl && el.first.find("extruder") == std::string::npos && el.first.find("heater_bed") == std::string::npos) {
+        mcu_seen = true;
         lv_label_set_text_fmt(mcu_temp_lbl, "MCU %d°C", value);
       }
     }
@@ -276,6 +279,14 @@ void MainPanel::update_status_row() {
   lv_color_t c = lv_color_hex(col);
   if (lv_obj_get_style_bg_color(status_dot, 0).full != c.full)
     lv_obj_set_style_bg_color(status_dot, c, 0);
+  // sin sensor de placa, el nombre de la impresora
+  if (!mcu_seen) {
+    const std::string name = KUtils::printer_name();
+    if (name != lv_label_get_text(mcu_temp_lbl)) {
+      lv_label_set_text(mcu_temp_lbl, name.c_str());
+      lv_obj_set_width(mcu_temp_lbl, LV_SIZE_CONTENT);
+    }
+  }
   // en pausa, la pastilla "Paused" ocupa el sitio de la temperatura del MCU
   if (paused != lv_obj_has_flag(mcu_temp_lbl, LV_OBJ_FLAG_HIDDEN)) {
     if (paused) lv_obj_add_flag(mcu_temp_lbl, LV_OBJ_FLAG_HIDDEN);
@@ -331,16 +342,30 @@ void MainPanel::handle_fanpanel_cb(lv_event_t *event) {
   }
 }
 
-void MainPanel::handle_ledpanel_cb(lv_event_t *event) {
+void MainPanel::handle_slot_cb(lv_event_t *event) {
   if (lv_event_get_code(event) == LV_EVENT_CLICKED) {
     spdlog::trace("clicked led/mmu panel");
     if (mmu_panel.present()) mmu_panel.foreground();
-    else led_panel.foreground();
+    else preheat_panel.foreground();
   }
 }
 
 void MainPanel::handle_cooldown_cb(lv_event_t *event) {
-  if (lv_event_get_code(event) == LV_EVENT_CLICKED) {
+  if (lv_event_get_code(event) == LV_EVENT_CLICKED) cooldown();
+}
+
+/* Con MMU, su boton ocupa el sitio de Preheat, que pasa a la fila de Cooldown */
+void MainPanel::show_mmu() {
+  slot_btn.set_text("MMU");
+  slot_btn.set_image(&spoolman_img);
+  slot_btn.set_accent(lv_color_hex(TC_WARN));
+  if (!KUtils::is_portrait()) return;
+  lv_obj_clear_flag(preheat_btn.get_container(), LV_OBJ_FLAG_HIDDEN);
+  lv_obj_set_grid_cell(cooldown_btn.get_container(), LV_GRID_ALIGN_STRETCH, 1, 1, LV_GRID_ALIGN_STRETCH, 3, 1);
+}
+
+void MainPanel::cooldown() {
+  {
     std::string g = "SET_HEATER_TEMPERATURE HEATER=extruder TARGET=0\nSET_HEATER_TEMPERATURE HEATER=heater_bed TARGET=0";
     Config *conf = Config::get_instance();
     auto v = conf->get_json(conf->df() + "default_macros/cooldown");
@@ -451,7 +476,7 @@ void MainPanel::create_main(lv_obj_t *parent)
     lv_obj_set_style_border_width(sp, 0, 0);
 
     mcu_temp_lbl = lv_label_create(status_row);
-    lv_label_set_text(mcu_temp_lbl, "Kobra 3");
+    lv_label_set_text(mcu_temp_lbl, "");
     lv_obj_set_style_text_font(mcu_temp_lbl, &lv_font_montserrat_12, 0);
     lv_obj_set_style_text_color(mcu_temp_lbl, lv_color_hex(TC_TEXT2), 0);
 
@@ -482,8 +507,9 @@ void MainPanel::create_main(lv_obj_t *parent)
     lv_obj_set_parent(homing_btn.get_container(), btn_wrapper);
     lv_obj_set_parent(extrude_btn.get_container(), btn_wrapper);
     lv_obj_set_parent(action_btn.get_container(), btn_wrapper);
-    lv_obj_set_parent(led_btn.get_container(), btn_wrapper);
+    lv_obj_set_parent(slot_btn.get_container(), btn_wrapper);
     lv_obj_set_parent(cooldown_btn.get_container(), btn_wrapper);
+    lv_obj_set_parent(preheat_btn.get_container(), btn_wrapper);
 
     homing_btn.set_text("Move");
     print_btn.set_text("Print G-code  " LV_SYMBOL_RIGHT);
@@ -497,7 +523,11 @@ void MainPanel::create_main(lv_obj_t *parent)
     homing_btn.set_accent(lv_color_hex(TC_ACCENT));
     extrude_btn.set_accent(lv_color_hex(TC_PURPLE));
     action_btn.set_accent(lv_color_hex(TC_TEAL));
-    led_btn.set_accent(lv_color_hex(TC_WARN));
+    slot_btn.set_accent(lv_color_hex(TC_ORANGE));
+    preheat_btn.set_accent(lv_color_hex(TC_ORANGE));
+    preheat_btn.make_wide(NULL, 24);
+    lv_obj_set_flex_align(preheat_btn.get_container(), LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_text_color(preheat_btn.get_label(), lv_color_hex(TC_TEXT2), 0);
 
     cooldown_btn.set_accent(lv_color_hex(TC_CYAN));
     cooldown_btn.make_wide(NULL, 24);
@@ -508,8 +538,9 @@ void MainPanel::create_main(lv_obj_t *parent)
     lv_obj_set_grid_cell(homing_btn.get_container(),   LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, 1, 1);
     lv_obj_set_grid_cell(extrude_btn.get_container(),  LV_GRID_ALIGN_STRETCH, 1, 1, LV_GRID_ALIGN_STRETCH, 1, 1);
     lv_obj_set_grid_cell(action_btn.get_container(),   LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, 2, 1);
-    lv_obj_set_grid_cell(led_btn.get_container(),      LV_GRID_ALIGN_STRETCH, 1, 1, LV_GRID_ALIGN_STRETCH, 2, 1);
+    lv_obj_set_grid_cell(slot_btn.get_container(),      LV_GRID_ALIGN_STRETCH, 1, 1, LV_GRID_ALIGN_STRETCH, 2, 1);
     lv_obj_set_grid_cell(cooldown_btn.get_container(), LV_GRID_ALIGN_STRETCH, 0, 2, LV_GRID_ALIGN_STRETCH, 3, 1);
+    lv_obj_set_grid_cell(preheat_btn.get_container(),  LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, 3, 1);
   } else {
     lv_obj_set_grid_cell(btn_wrapper, LV_GRID_ALIGN_STRETCH, 2, 2, LV_GRID_ALIGN_STRETCH, 0, 2);
     static lv_coord_t btn_col_dsc[] = {LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
@@ -518,17 +549,19 @@ void MainPanel::create_main(lv_obj_t *parent)
     lv_obj_set_parent(homing_btn.get_container(), btn_wrapper);
     lv_obj_set_parent(extrude_btn.get_container(), btn_wrapper);
     lv_obj_set_parent(action_btn.get_container(), btn_wrapper);
-    lv_obj_set_parent(led_btn.get_container(), btn_wrapper);
+    lv_obj_set_parent(slot_btn.get_container(), btn_wrapper);
     lv_obj_set_parent(print_btn.get_container(), btn_wrapper);
     lv_obj_set_parent(cooldown_btn.get_container(), btn_wrapper);
-    homing_btn.set_accent(lv_color_hex(TC_ACCENT)); extrude_btn.set_accent(lv_color_hex(TC_PURPLE)); action_btn.set_accent(lv_color_hex(TC_TEAL)); led_btn.set_accent(lv_color_hex(TC_WARN)); print_btn.set_accent(lv_color_hex(TC_ACCENT)); cooldown_btn.set_accent(lv_color_hex(TC_CYAN));
+    homing_btn.set_accent(lv_color_hex(TC_ACCENT)); extrude_btn.set_accent(lv_color_hex(TC_PURPLE)); action_btn.set_accent(lv_color_hex(TC_TEAL)); slot_btn.set_accent(lv_color_hex(TC_ORANGE)); print_btn.set_accent(lv_color_hex(TC_ACCENT)); cooldown_btn.set_accent(lv_color_hex(TC_CYAN));
     lv_obj_set_grid_cell(homing_btn.get_container(), LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, 0, 1);
     lv_obj_set_grid_cell(extrude_btn.get_container(), LV_GRID_ALIGN_STRETCH, 1, 1, LV_GRID_ALIGN_STRETCH, 0, 1);
     lv_obj_set_grid_cell(action_btn.get_container(), LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, 1, 1);
-    lv_obj_set_grid_cell(led_btn.get_container(), LV_GRID_ALIGN_STRETCH, 1, 1, LV_GRID_ALIGN_STRETCH, 1, 1);
+    lv_obj_set_grid_cell(slot_btn.get_container(), LV_GRID_ALIGN_STRETCH, 1, 1, LV_GRID_ALIGN_STRETCH, 1, 1);
     lv_obj_set_grid_cell(print_btn.get_container(), LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, 2, 1);
     lv_obj_set_grid_cell(cooldown_btn.get_container(), LV_GRID_ALIGN_STRETCH, 1, 1, LV_GRID_ALIGN_STRETCH, 2, 1);
   }
+
+  lv_obj_add_flag(preheat_btn.get_container(), LV_OBJ_FLAG_HIDDEN);
 
   // The print overlay (shown only while printing, when Homing/Extrude are
   // locked) lives in the button cluster, left-aligned with the Homing box.
@@ -730,7 +763,7 @@ void MainPanel::sim_setup_mock_data() {
       s->update_value(24); s->update_target(0);
     } else {
       s->update_value(31);
-      if (mcu_temp_lbl) lv_label_set_text(mcu_temp_lbl, "MCU 31°C");
+      mcu_seen = getenv("GUPPY_SIM_NO_MCU") == NULL;
     }
   }
 
@@ -774,16 +807,24 @@ void MainPanel::sim_setup_mock_data() {
     editable["output_pin fan0"] = {{"id", "output_pin fan0"}, {"display_name", "Part Cooling Fan"}};
     create_fans(editable);
 
-    json leds;
-    leds["output_pin nozzle_light"] = {{"id", "output_pin nozzle_light"}, {"display_name", "Nozzle Light"}};
-    leds["output_pin logo_light"] = {{"id", "output_pin logo_light"}, {"display_name", "Logo Light"}};
+    json lobj;
+    lobj["result"]["objects"] = json::array({"output_pin fan0", "output_pin MainBoardFan",
+      "heater_fan nozzle_fan", "output_pin luz_logo", "output_pin luz_cabezal", "output_pin enabled_relay",
+      "neopixel hotend_rgb"});
+    State::get_instance()->set_data("printer_objs", lobj, "/result");
     json lps;
-    lps["params"][0]["configfile"]["settings"]["output_pin logo_light"]["pwm"] = true;
-    lps["params"][0]["output_pin logo_light"]["value"] = 0.6;
-    lps["params"][0]["output_pin nozzle_light"]["value"] = 1.0;
+    auto &lset = lps["params"][0]["configfile"]["settings"];
+    lset["output_pin luz_logo"]["pwm"] = true;
+    lset["neopixel hotend_rgb"]["color_order"] = json::array({"GRB"});
+    lps["params"][0]["output_pin luz_logo"]["value"] = 0.6;
+    lps["params"][0]["output_pin luz_cabezal"]["value"] = 1.0;
+    lps["params"][0]["neopixel hotend_rgb"]["color_data"] = json::array({json::array({0.0, 0.16, 0.8, 0.0})});
     State::get_instance()->set_data("printer_state", lps, "/params/0");
+    json leds = State::get_instance()->get_display_leds();
     create_leds(leds);
-    led_panel.consume(lps);
+    json nm;
+    nm["result"]["hostname"] = "btt-cb1";
+    State::get_instance()->set_data("printer_info", nm, "/result");
   }
 
   /* Seed a handful of gcode_macros into printer_state so the Macros panel
@@ -830,24 +871,6 @@ void MainPanel::sim_setup_mock_data() {
     State::get_instance()->set_data("guppysettings", fav, "/params/0");
 
     macros_panel.populate();
-  }
-
-  /* Seed a firmware_retraction object so the Retraction panel renders its live
-   * controls in the sim. (On a real printer without [firmware_retraction] the
-   * object is absent and the panel shows its empty-state instead.) */
-  {
-    json fr;
-    auto &o = fr["params"][0]["firmware_retraction"];
-    o["retract_length"] = 0.5;
-    o["retract_speed"] = 40;
-    o["unretract_extra_length"] = 0.0;
-    o["unretract_speed"] = 30;
-    auto &d = fr["params"][0]["configfile"]["settings"]["firmware_retraction"];
-    d["retract_length"] = 0.5;
-    d["retract_speed"] = 40;
-    d["unretract_extra_length"] = 0.0;
-    d["unretract_speed"] = 30;
-    State::get_instance()->set_data("printer_state", fr, "/params/0");
   }
 
   /* Seed gcode_move so the FineTune / Z-Offset panels and the print-status
@@ -922,9 +945,8 @@ void MainPanel::sim_setup_mock_data() {
   extruder_panel.enable_spoolman();
   print_panel.enable_spoolman();
   spoolman_panel.sim_setup_mock_data();
-  mmu_panel.sim_setup_mock_data();
-  led_btn.set_text("MMU");
-  led_btn.set_image(&spoolman_img);
+  if (getenv("GUPPY_SIM_NO_MMU") == NULL) mmu_panel.sim_setup_mock_data();
+  if (getenv("GUPPY_SIM_NO_MMU") == NULL) show_mmu();
   // spoolman_panel.foreground();
 
   /* Top-most: the System settings panel, so the new brightness slider is the
@@ -948,7 +970,7 @@ void MainPanel::sim_setup_mock_data() {
         v = 24 + (n % 2);
       } else {
         v = 31 + (n % 2);
-        if (self->mcu_temp_lbl) lv_label_set_text_fmt(self->mcu_temp_lbl, "MCU %d°C", v);
+        if (self->mcu_temp_lbl && self->mcu_seen) lv_label_set_text_fmt(self->mcu_temp_lbl, "MCU %d°C", v);
       }
       s->update_value(v);
       s->update_series(v);

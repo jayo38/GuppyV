@@ -31,6 +31,7 @@ static void hal_init(lv_color_t p, lv_color_t s);
 #include "config.h"
 #include "touch_beep.h"
 #include "fb_window.h"
+#include "display_config.h"
 
 #include <algorithm>
 
@@ -82,8 +83,10 @@ int main(int argc, char **argv)
     Config *conf = Config::get_instance();
     auto config_path = fs::canonical("/proc/self/exe").parent_path() / "guppyconfig.json";
     conf->init(config_path.string(), "/usr/data/printer_data/thumbnails");
+    DisplayConfig::startup();
 
     GuppyScreen::init(hal_init);
+    DisplayConfig::confirm_if_trial();
     lv_timer_create(exe_watch_cb, 5000, NULL);
     GuppyScreen::loop();
     return 0;
@@ -143,6 +146,7 @@ static void hal_init(lv_color_t primary, lv_color_t secondary) {
     uint32_t height;
     uint32_t dpi;
     fbdev_get_sizes(&width, &height, &dpi);
+    DisplayConfig::set_screen(width, height);
 
     s_window = FbWindow::wanted();
     if (s_window) {
@@ -152,10 +156,14 @@ static void hal_init(lv_color_t primary, lv_color_t secondary) {
       auto r = c->get_json("/display_rotate");
       // con 90/270 grados el lado largo de la ventana va tumbado en la pantalla
       if (r.is_number_integer() && (r.template get<int>() == 1 || r.template get<int>() == 3)) std::swap(width, height);
-      if (!FbWindow::init(width, height)) {
+      int w = width, h = height;
+      if (!FbWindow::init(w, h)) {
+        DisplayConfig::failed();   // si era un cambio a prueba, lo deshace
         spdlog::default_logger()->flush();
         _exit(1);
       }
+      width = w;
+      height = h;
       disp_drv.flush_cb = FbWindow::flush;
     }
     
@@ -221,6 +229,11 @@ static void hal_init(lv_color_t primary, lv_color_t secondary)
    * how much time were elapsed Create an SDL thread to do this*/
   SDL_CreateThread(tick_thread, "tick", NULL);
 
+  DisplayConfig::set_screen(MONITOR_HOR_RES, MONITOR_VER_RES);
+  if (const char *s = getenv("GUPPY_SIM_SCREEN")) {   // pantalla fisica fingida, para ver los ajustes
+    int w = 0, h = 0;
+    if (sscanf(s, "%dx%d", &w, &h) == 2) DisplayConfig::set_screen(w, h);
+  }
   /*Create a display buffer*/
   static lv_disp_draw_buf_t disp_buf1;
   static lv_color_t buf1_1[MONITOR_HOR_RES * 100];

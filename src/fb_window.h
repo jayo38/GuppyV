@@ -13,8 +13,8 @@ namespace FbWindow {
   /* true si la configuracion pide ventana */
   bool wanted();
   /* Abre pantalla y tactil y pinta el marco. w/h = tamano fisico de la ventana
-   * (ya girado). Devuelve false, con el motivo en el log, si no puede. */
-  bool init(int w, int h);
+   * (ya girado); con 0 usa toda la pantalla. Devuelve false, con el motivo en el log, si no puede. */
+  bool init(int &w, int &h);
   void flush(lv_disp_drv_t *drv, const lv_area_t *area, lv_color_t *px);
   void read_touch(lv_indev_drv_t *drv, lv_indev_data_t *data);
   /* Descarta los toques que empiezan en el marco negro (tras calibrar) */

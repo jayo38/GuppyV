@@ -42,13 +42,26 @@ void set_enabled(bool enabled) {
   s_enabled.store(enabled);
 }
 
+bool available() {
+#ifdef SIMULATOR
+  return true;
+#else
+  static const bool ok = []() {
+    std::ifstream f("/proc/device-tree/compatible", std::ios::binary);
+    std::string s((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+    return s.find("rv1106") != std::string::npos || s.find("rv1103") != std::string::npos;
+  }();
+  return ok;
+#endif
+}
+
 bool is_enabled() {
   return s_enabled.load();
 }
 
 void beep() {
 #ifndef SIMULATOR
-  if (s_busy.exchange(true)) return;
+  if (!available() || s_busy.exchange(true)) return;
   std::thread([]() {
     std::string pwm = std::string(PWM_CHIP) + "/pwm0";
     if (access(pwm.c_str(), F_OK) != 0) {

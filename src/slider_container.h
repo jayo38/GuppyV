@@ -70,6 +70,7 @@ class SliderContainer {
   ButtonContainer max_btn;
   std::string unit;
   bool portrait = false;
+  bool binary = false;
 };
 
 #endif // __SLIDER_CONTAINER_H__

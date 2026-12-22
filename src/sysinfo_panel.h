@@ -65,6 +65,12 @@ class SysInfoPanel {
   lv_obj_t *touch_beep_cont;
   lv_obj_t *touch_beep_toggle;
 
+  // tamano y giro de la pantalla (display_config.h)
+  lv_obj_t *res_cont;
+  lv_obj_t *res_dd;
+  lv_obj_t *rot_cont;
+  lv_obj_t *rot_dd;
+
   ButtonContainer reset_options_btn;
   ButtonContainer back_btn;
 

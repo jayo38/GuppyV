@@ -151,6 +151,11 @@ SettingPanel::SettingPanel(KWebSocketClient &c, std::mutex &l, lv_obj_t *parent,
       lv_label_set_text(sub, it.sub);
       lv_obj_set_style_text_font(sub, &lv_font_montserrat_10, 0);
       lv_obj_set_style_text_color(sub, lv_color_hex(TC_TEXT2), 0);
+      if (it.bc == &printer_select_btn) {
+        printer_lbl = sub;
+        lv_obj_set_width(sub, LV_PCT(100));
+        lv_label_set_long_mode(sub, LV_LABEL_LONG_DOT);
+      }
     }
 
     // Seccion inferior: System & Updates en rejilla 2x2
@@ -211,6 +216,13 @@ SettingPanel::SettingPanel(KWebSocketClient &c, std::mutex &l, lv_obj_t *parent,
 }
 
 void SettingPanel::update_online() {
+  if (printer_lbl != NULL) {
+    const std::string name = KUtils::printer_name();
+    if (!name.empty() && name != shown_name) {
+      shown_name = name;
+      lv_label_set_text(printer_lbl, name.c_str());
+    }
+  }
   const int on = ws.is_online() ? 1 : 0;
   if (net_lbl == NULL || on == net_shown) return;
   net_shown = on;

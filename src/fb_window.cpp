@@ -9,6 +9,7 @@ const std::string &FbWindow::touch_device() { return touch_dev; }
 #if !defined(SIMULATOR) && !defined(OS_ANDROID)
 
 #include "config.h"
+#include "display_config.h"
 #include "spdlog/spdlog.h"
 
 #include <algorithm>
@@ -86,10 +87,10 @@ bool FbWindow::wanted() {
   auto w = conf->get_json("/window_width");
   auto h = conf->get_json("/window_height");
   return w.is_number_integer() && h.is_number_integer()
-      && w.template get<int>() > 0 && h.template get<int>() > 0;
+      && w.template get<int>() >= 0 && h.template get<int>() >= 0;
 }
 
-bool FbWindow::init(int w, int h) {
+bool FbWindow::init(int &w, int &h) {
   std::string dev = conf_str("/fb_device");
   if (dev.empty()) dev = "/dev/fb0";
   int fd = open(dev.c_str(), O_RDWR | O_CLOEXEC);
@@ -98,6 +99,11 @@ bool FbWindow::init(int w, int h) {
     spdlog::error("ventana: no puedo abrir {}: {}", dev, strerror(errno));
     if (fd >= 0) close(fd);
     return false;
+  }
+  DisplayConfig::set_screen(vinfo.xres, vinfo.yres);
+  if (w <= 0 || h <= 0) {
+    w = vinfo.xres;
+    h = vinfo.yres;
   }
   if ((int)vinfo.xres < w || (int)vinfo.yres < h) {
     spdlog::error("ventana: {}x{} no cabe en la pantalla de {}x{}", w, h, vinfo.xres, vinfo.yres);

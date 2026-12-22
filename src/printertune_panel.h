@@ -4,13 +4,11 @@
 #include <functional>
 #include "finetune_panel.h"
 #include "zoffset_panel.h"
-#include "limits_panel.h"
 #include "bedmesh_panel.h"
 #include "inputshaper_panel.h"
 #include "tmc_tune_panel.h"
 #include "tmc_status_panel.h"
 #include "power_panel.h"
-#include "firmware_retraction_panel.h"
 #include "axis_twist_panel.h"
 #include "skew_correction_panel.h"
 #include "calibration_menu_panel.h"
@@ -39,12 +37,10 @@ class PrinterTunePanel {
   BedMeshPanel bedmesh_panel;
   FineTunePanel &finetune_panel;
   ZOffsetPanel &zoffset_panel;
-  LimitsPanel limits_panel;
   InputShaperPanel inputshaper_panel;
   TmcTunePanel tmc_tune_panel;
   TmcStatusPanel tmc_status_panel;
   PowerPanel power_panel;
-  FirmwareRetractionPanel firmware_retraction_panel;
   AxisTwistPanel axis_twist_panel;
   SkewCorrectionPanel skew_correction_panel;
   // Constructed last: takes references to several of the panels above, which
@@ -54,10 +50,8 @@ class PrinterTunePanel {
   CalibrationMenuPanel calibration_menu_panel;
   ButtonContainer bedmesh_btn;
   ButtonContainer finetune_btn;
-  ButtonContainer limits_btn;
-  ButtonContainer tmc_status_btn;
+  ButtonContainer led_btn;
   ButtonContainer power_devices_btn;
-  ButtonContainer retraction_btn;
   ButtonContainer zoffset_btn;
   ButtonContainer calibration_btn;
   std::function<void()> led_cb;

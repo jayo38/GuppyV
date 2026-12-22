@@ -10,6 +10,8 @@ namespace TouchBeep {
   // Enable/disable the click feedback (driven by the Settings toggle / config).
   void set_enabled(bool enabled);
   bool is_enabled();
+// El zumbador es el de la Kobra 3: en otra placa ese PWM puede ser cualquier cosa
+bool available();
 
   // Fire the buzzer once, non-blocking. No-op in the simulator.
   void beep();

@@ -11,6 +11,7 @@
 #include "extruder_panel.h"
 #include "fan_panel.h"
 #include "led_panel.h"
+#include "preheat_panel.h"
 #include "mmu_panel.h"
 #include "print_panel.h"
 #include "macros_panel.h"
@@ -52,9 +53,10 @@ class MainPanel : public NotifyConsumer {
   void handle_homing_cb(lv_event_t *event);
   void handle_extrude_cb(lv_event_t *event);
   void handle_fanpanel_cb(lv_event_t *event);
-  void handle_ledpanel_cb(lv_event_t *event);
+  void handle_slot_cb(lv_event_t *event);
   void handle_print_cb(lv_event_t *event);
   void handle_cooldown_cb(lv_event_t *event);
+  void cooldown();
   static void _handle_cooldown_cb(lv_event_t *event) {
     ((MainPanel*)event->user_data)->handle_cooldown_cb(event);
   };
@@ -84,9 +86,14 @@ class MainPanel : public NotifyConsumer {
     panel->handle_fanpanel_cb(event);
   };
 
-  static void _handle_ledpanel_cb(lv_event_t *event) {
+  static void _handle_slot_cb(lv_event_t *event) {
     MainPanel *panel = (MainPanel*)event->user_data;
-    panel->handle_ledpanel_cb(event);
+    panel->handle_slot_cb(event);
+  };
+
+  static void _handle_preheat_cb(lv_event_t *event) {
+    if (lv_event_get_code(event) == LV_EVENT_CLICKED)
+      ((MainPanel*)event->user_data)->preheat_panel.foreground();
   };
 
   static void _handle_print_cb(lv_event_t *event) {
@@ -113,6 +120,8 @@ class MainPanel : public NotifyConsumer {
 
  private:
   void create_main(lv_obj_t *parent);
+  void show_mmu();
+  bool mcu_seen = false;
   void update_tab_labels();
   lv_obj_t *tab_labels[5] = {NULL, NULL, NULL, NULL, NULL};
   lv_obj_t *tab_icons[5]  = {NULL, NULL, NULL, NULL, NULL};
@@ -126,6 +135,7 @@ class MainPanel : public NotifyConsumer {
   HomingPanel homing_panel;
   FanPanel fan_panel;
   LedPanel led_panel;
+  PreheatPanel preheat_panel;
   lv_obj_t *tabview;
   lv_obj_t *main_tab;
   lv_obj_t *macros_tab;
@@ -155,8 +165,9 @@ class MainPanel : public NotifyConsumer {
   ButtonContainer homing_btn;
   ButtonContainer extrude_btn;
   ButtonContainer action_btn;
-  ButtonContainer led_btn;
+  ButtonContainer slot_btn;     // Preheat, o MMU si hay Happy Hare
   ButtonContainer print_btn;
   ButtonContainer cooldown_btn;
+  ButtonContainer preheat_btn;  // junto a Cooldown cuando slot_btn es MMU
 };
 #endif // __MAIN_PANEL_H__

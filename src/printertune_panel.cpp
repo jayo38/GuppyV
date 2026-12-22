@@ -6,9 +6,7 @@
 
 LV_IMG_DECLARE(bedmesh_img);
 LV_IMG_DECLARE(fine_tune_img);
-LV_IMG_DECLARE(limit_img);
 LV_IMG_DECLARE(light_img);
-LV_IMG_DECLARE(retract_img);
 LV_IMG_DECLARE(home_z);
 LV_IMG_DECLARE(calibration_img);
 
@@ -23,25 +21,21 @@ PrinterTunePanel::PrinterTunePanel(KWebSocketClient &c, std::mutex &l, lv_obj_t 
   , bedmesh_panel(c, l)
   , finetune_panel(finetune)
   , zoffset_panel(zoffset)
-  , limits_panel(c, l)
   , inputshaper_panel(c, l)
   , tmc_tune_panel(c)
   , tmc_status_panel(c, l)
   , power_panel(c, l)
-  , firmware_retraction_panel(c, l)
   , axis_twist_panel(c, l)
   , skew_correction_panel(c)
   , calibration_menu_panel(c, l, bedmesh_panel, inputshaper_panel, axis_twist_panel, skew_correction_panel, tmc_tune_panel)
   , bedmesh_btn(cont, &bedmesh_img, "Bed Mesh", &PrinterTunePanel::_handle_callback, this)
   , finetune_btn(cont, &fine_tune_img, "Fine Tune", &PrinterTunePanel::_handle_callback, this)
-  , limits_btn(cont, &limit_img, "Limits", &PrinterTunePanel::_handle_callback, this)
-  , tmc_status_btn(cont, &light_img, "LED", &PrinterTunePanel::_handle_callback, this)
+  , led_btn(cont, &light_img, "LED", &PrinterTunePanel::_handle_callback, this)
 #ifndef ZBOLT
   , power_devices_btn(cont, &power_devices_img, "Power Settings", &PrinterTunePanel::_handle_callback, this)
 #else
   , power_devices_btn(cont, &print, "Power Settings", &PrinterTunePanel::_handle_callback, this)
 #endif
-  , retraction_btn(cont, &retract_img, "Retraction", &PrinterTunePanel::_handle_callback, this)
   , zoffset_btn(cont, &home_z, "Z Offset", &PrinterTunePanel::_handle_callback, this)
   , calibration_btn(cont, &calibration_img, "Calibration", &PrinterTunePanel::_handle_callback, this)
 {
@@ -51,46 +45,32 @@ PrinterTunePanel::PrinterTunePanel(KWebSocketClient &c, std::mutex &l, lv_obj_t 
   lv_obj_clear_flag(cont, LV_OBJ_FLAG_SCROLLABLE);
   lv_obj_set_size(cont, LV_PCT(100), LV_PCT(100));
 
-  static lv_coord_t grid_main_row_dsc[] = {LV_GRID_FR(1), LV_GRID_FR(5), LV_GRID_FR(5),
-    LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
-  static lv_coord_t grid_main_col_dsc[] = {LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_FR(1),
-      LV_GRID_TEMPLATE_LAST};
+  // 6 botones: 2x3 en vertical, 3x2 en horizontal
+  const bool portrait = KUtils::is_portrait();
+  static lv_coord_t two[] = {LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
+  static lv_coord_t three[] = {LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
+  lv_obj_set_grid_dsc_array(cont, portrait ? two : three, portrait ? three : two);
+  lv_obj_set_style_pad_all(cont, 8, 0);
+  lv_obj_set_style_pad_row(cont, 8, 0);
+  lv_obj_set_style_pad_column(cont, 8, 0);
+  power_devices_btn.set_text("Power");
 
-  lv_obj_set_grid_dsc_array(cont, grid_main_col_dsc, grid_main_row_dsc);
-
-  if (KUtils::is_portrait()) {
-    lv_label_set_text(power_devices_btn.get_label(), "Power");
-    static lv_coord_t p_row[] = {LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
-    static lv_coord_t p_col[] = {LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
-    lv_obj_set_grid_dsc_array(cont, p_col, p_row);
-    lv_obj_set_style_pad_all(cont, 8, 0);
-    lv_obj_set_style_pad_row(cont, 8, 0);
-    lv_obj_set_style_pad_column(cont, 8, 0);
-    lv_obj_t *b[] = {finetune_btn.get_container(), zoffset_btn.get_container(), bedmesh_btn.get_container(),
-      limits_btn.get_container(), retraction_btn.get_container(), calibration_btn.get_container(),
-      tmc_status_btn.get_container(), power_devices_btn.get_container()};
-    const uint32_t accent[] = {TC_ACCENT, TC_ACCENT, TC_TEAL, TC_WARN,
-      TC_PURPLE, TC_BLUE2, TC_WARN, TC_ACCENT};
-    ButtonContainer *bc[] = {&finetune_btn, &zoffset_btn, &bedmesh_btn, &limits_btn,
-      &retraction_btn, &calibration_btn, &tmc_status_btn, &power_devices_btn};
-    for (int i = 0; i < 8; i++) {
-      lv_obj_set_grid_cell(b[i], LV_GRID_ALIGN_STRETCH, i % 2, 1, LV_GRID_ALIGN_STRETCH, i / 2, 1);
-      bc[i]->make_compact(44, 185);
-      bc[i]->set_accent(lv_color_hex(accent[i]));
+  struct Item { ButtonContainer *btn; uint32_t accent; };
+  const Item items[] = {
+    {&finetune_btn, TC_ACCENT}, {&zoffset_btn, TC_PURPLE},
+    {&bedmesh_btn, TC_TEAL},    {&calibration_btn, TC_BLUE2},
+    {&led_btn, TC_WARN},        {&power_devices_btn, TC_ORANGE},
+  };
+  const int cols = portrait ? 2 : 3;
+  for (int i = 0; i < 6; i++) {
+    lv_obj_set_grid_cell(items[i].btn->get_container(), LV_GRID_ALIGN_STRETCH, i % cols, 1,
+                         LV_GRID_ALIGN_STRETCH, i / cols, 1);
+    if (portrait) {
+      items[i].btn->make_compact(52, 256);
+      lv_obj_set_style_text_font(items[i].btn->get_label(), &lv_font_montserrat_16, 0);
     }
-    return;
+    items[i].btn->set_accent(lv_color_hex(items[i].accent));
   }
-  // row 1 - live / per-print tuning
-  lv_obj_set_grid_cell(finetune_btn.get_container(), LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, 1, 1);
-  lv_obj_set_grid_cell(zoffset_btn.get_container(), LV_GRID_ALIGN_STRETCH, 1, 1, LV_GRID_ALIGN_STRETCH, 1, 1);
-  lv_obj_set_grid_cell(retraction_btn.get_container(), LV_GRID_ALIGN_STRETCH, 2, 1, LV_GRID_ALIGN_STRETCH, 1, 1);
-  lv_obj_set_grid_cell(limits_btn.get_container(), LV_GRID_ALIGN_STRETCH, 3, 1, LV_GRID_ALIGN_STRETCH, 1, 1);
-
-  // row 2 - routine checks + rarely-touched system settings + the calibration hub
-  lv_obj_set_grid_cell(bedmesh_btn.get_container(), LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, 2, 1);
-  lv_obj_set_grid_cell(power_devices_btn.get_container(), LV_GRID_ALIGN_STRETCH, 1, 1, LV_GRID_ALIGN_STRETCH, 2, 1);
-  lv_obj_set_grid_cell(tmc_status_btn.get_container(), LV_GRID_ALIGN_STRETCH, 2, 1, LV_GRID_ALIGN_STRETCH, 2, 1);
-  lv_obj_set_grid_cell(calibration_btn.get_container(), LV_GRID_ALIGN_STRETCH, 3, 1, LV_GRID_ALIGN_STRETCH, 2, 1);
 }
 
 PrinterTunePanel::~PrinterTunePanel() {
@@ -113,8 +93,6 @@ PowerPanel &PrinterTunePanel::get_power_panel() {
 }
 
 void PrinterTunePanel::init(json &j) {
-  limits_panel.init(j);
-
   tmc_status_panel.init(j);
 
   // TMC Autotune's motor_database.cfg detection now lives with the row itself,
@@ -134,42 +112,13 @@ void PrinterTunePanel::handle_callback(lv_event_t *event) {
       // Viewing the mesh mid-print is fine; the mutating actions (Calibrate /
       // Clear / Save) are blocked inside the panel instead.
       bedmesh_panel.foreground();
-    } else if (btn == limits_btn.get_container()) {
-      spdlog::trace("limits pressed");
-      KUtils::confirm_if_printing("Printer is printing.\nAdjust limits anyway?",
-        [this]() { limits_panel.foreground(); });
-    } else if (btn == tmc_status_btn.get_container()) {
+    } else if (btn == led_btn.get_container()) {
       spdlog::trace("led pressed");
       if (led_cb) led_cb();
     } else if (btn == power_devices_btn.get_container()) {
       spdlog::trace("power devices pressed");
       KUtils::confirm_if_printing("Printer is printing.\nChange power devices anyway?",
         [this]() { power_panel.foreground(); });
-    } else if (btn == retraction_btn.get_container()) {
-      spdlog::trace("retraction pressed");
-      // Check 1: is [firmware_retraction] configured in Klipper at all? When it
-      // is, Klipper exposes a firmware_retraction status object.
-      auto fr = State::get_instance()->get_data(
-        "/printer_state/firmware_retraction"_json_pointer);
-      if (fr.is_null()) {
-        KUtils::notify_toast(
-          "Firmware retraction isn't enabled.\n"
-          "Add [firmware_retraction] to printer.cfg.",
-          4000);
-        return;
-      }
-      // Check 2: only meaningful mid-print. Idle, we let the user tune freely;
-      // printing, we make sure the running file is actually sliced for firmware
-      // retraction (uses G10/G11) or the live values won't do anything.
-      if (KUtils::is_printing()
-          && KUtils::print_uses_firmware_retraction() == 0) {
-        KUtils::notify_toast(
-          "This print isn't sliced for firmware retraction.\n"
-          "These settings won't apply.",
-          4000);
-        return;
-      }
-      firmware_retraction_panel.foreground();
     } else if (btn == zoffset_btn.get_container()) {
       spdlog::trace("z offset pressed");
       zoffset_panel.foreground();
