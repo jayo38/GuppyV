@@ -289,7 +289,15 @@ void MmuPanel::build_gates() {
   }
   lv_obj_update_layout(cont);
   lv_obj_align(bypass_card, LV_ALIGN_TOP_MID, 0, 176);
-  if (ui::landscape()) lv_obj_align(bypass_card, LV_ALIGN_TOP_MID, 0, 162);
+  if (ui::landscape()) {
+    lv_obj_align(bypass_card, LV_ALIGN_TOP_MID, 0, 162);
+    if (n > 8) {   // mas de 8: una sola fila que se desliza de lado
+      lv_obj_set_flex_flow(gates_cont, LV_FLEX_FLOW_ROW);
+      lv_obj_set_flex_align(gates_cont, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+      lv_obj_add_flag(gates_cont, LV_OBJ_FLAG_SCROLLABLE);
+      lv_obj_set_scroll_dir(gates_cont, LV_DIR_HOR);
+    }
+  }
 }
 
 // Dialogo con botones; cb recibe el indice del boton pulsado.
@@ -1064,6 +1072,17 @@ void MmuPanel::sim_setup_mock_data() {
     {"sensors", {{"mmu_entry_0", true}, {"mmu_entry_1", true}, {"mmu_entry_2", false}, {"mmu_entry_3", false}, {"extruder", true}, {"toolhead", nullptr}}},
     {"endless_spool_enabled", 1}, {"spoolman_support", "readonly"}, {"gate_spool_id", {-1, 12, -1, -1}},
   };
+  if (getenv("GUPPY_SIM_GATES")) {   // probar con mas bobinas
+    const int n = atoi(getenv("GUPPY_SIM_GATES"));
+    m["num_gates"] = n;
+    for (int i = 4; i < n; i++) {
+      m["ttg_map"].push_back(i);
+      m["gate_status"].push_back(1);
+      m["gate_color"].push_back("1E88E5");
+      m["gate_material"].push_back("PETG");
+      m["gate_spool_id"].push_back(-1);
+    }
+  }
   if (getenv("GUPPY_SIM_MMU_PAUSE")) {
     m["is_paused"] = true;
     m["action"] = "Idle";

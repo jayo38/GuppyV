@@ -1,3 +1,4 @@
+#include "theme_colors.h"
 #include "inputshaper_panel.h"
 #include "state.h"
 #include "utils.h"
@@ -243,6 +244,52 @@ InputShaperPanel::InputShaperPanel(KWebSocketClient &c, std::mutex &l)
 
   lv_obj_add_flag(back_btn.get_container(), LV_OBJ_FLAG_FLOATING);
   lv_obj_align(back_btn.get_container(), LV_ALIGN_BOTTOM_RIGHT, 0, -20);
+
+  if (ui::landscape()) {
+    /* Horizontal: X a la izquierda, Y a la derecha y los botones en una fila abajo */
+    static lv_coord_t l_row[] = {LV_GRID_FR(1), 100, 54, LV_GRID_TEMPLATE_LAST};
+    static lv_coord_t l_col[] = {LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
+    lv_obj_set_grid_dsc_array(cont, l_col, l_row);
+    lv_obj_set_style_pad_all(cont, 8, 0);
+    lv_obj_set_style_pad_gap(cont, 8, 0);
+    lv_obj_t *axis[2][4] = {{xgraph_cont, xoutput, xspinner, xcontrol}, {ygraph_cont, youtput, yspinner, ycontrol}};
+    for (int c = 0; c < 2; c++) {
+      lv_obj_set_grid_cell(axis[c][0], LV_GRID_ALIGN_STRETCH, c, 1, LV_GRID_ALIGN_STRETCH, 0, 1);
+      lv_obj_set_grid_cell(axis[c][1], LV_GRID_ALIGN_STRETCH, c, 1, LV_GRID_ALIGN_STRETCH, 0, 1);
+      lv_obj_set_grid_cell(axis[c][2], LV_GRID_ALIGN_CENTER, c, 1, LV_GRID_ALIGN_CENTER, 0, 1);
+      lv_obj_set_grid_cell(axis[c][3], LV_GRID_ALIGN_STRETCH, c, 1, LV_GRID_ALIGN_STRETCH, 1, 1);
+      lv_obj_set_style_bg_color(axis[c][3], lv_color_hex(TC_CARD), 0);
+      lv_obj_set_style_bg_opa(axis[c][3], LV_OPA_COVER, 0);
+      lv_obj_set_style_radius(axis[c][3], 12, 0);
+      lv_obj_set_style_pad_all(axis[c][3], 8, 0);
+      lv_obj_set_style_pad_column(axis[c][3], 4, 0);
+    }
+    // arriba nombre y tipo; abajo interruptor y deslizador ancho
+    for (lv_obj_t *o : {xaxis_label, yaxis_label}) lv_obj_set_width(o, LV_PCT(50));
+    for (lv_obj_t *o : {xshaper_dd, yshaper_dd}) {
+      lv_obj_set_width(o, 84);
+      lv_obj_move_to_index(o, 1);
+    }
+    for (lv_obj_t *o : {xslider_cont, yslider_cont}) {
+      lv_obj_set_size(o, LV_PCT(68), 40);
+      lv_obj_set_style_bg_opa(o, LV_OPA_TRANSP, 0);
+    }
+    for (lv_obj_t *o : {xslider, yslider}) lv_obj_align(o, LV_ALIGN_TOP_MID, 0, 8);
+    for (lv_obj_t *o : {xlabel, ylabel}) lv_obj_align(o, LV_ALIGN_BOTTOM_MID, 0, 0);
+    for (lv_obj_t *o : {x_switch, y_switch}) lv_obj_add_flag(o, LV_OBJ_FLAG_FLEX_IN_NEW_TRACK);
+    lv_obj_set_grid_cell(button_cont, LV_GRID_ALIGN_STRETCH, 0, 2, LV_GRID_ALIGN_STRETCH, 2, 1);
+    lv_obj_set_flex_flow(button_cont, LV_FLEX_FLOW_ROW);
+    lv_obj_set_style_pad_all(button_cont, 0, 0);
+    lv_obj_set_style_pad_column(button_cont, 8, 0);
+    lv_obj_set_width(switch_cont, 60);
+    lv_obj_clear_flag(back_btn.get_container(), LV_OBJ_FLAG_FLOATING);
+    lv_obj_set_parent(back_btn.get_container(), button_cont);
+    for (ButtonContainer *b : {&calibrate_btn, &save_btn, &emergency_btn, &back_btn}) {
+      b->make_wide(NULL, 0);
+      lv_obj_set_size(b->get_container(), 10, 54);
+      lv_obj_set_flex_grow(b->get_container(), 1);
+    }
+  }
 
   // TODO: show only register when issuing macros inputshaper cares about, then unregister after.
   // ws.register_gcode_resp([this](json& d) { this->handle_macro_response(d); });
