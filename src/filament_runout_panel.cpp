@@ -58,7 +58,7 @@ void FilamentRunoutPanel::show() {
   }
   mbox = lv_msgbox_create(NULL, "Filament runout",
     "Load new filament, then Continue.", RUNOUT_BTNS_IDLE, false);
-  KUtils::style_lock_mbox(mbox, 95);  // centered card + blue buttons, like other dialogs
+  KUtils::style_lock_mbox(mbox);  // centered card + blue buttons, like other dialogs
   lv_obj_add_event_cb(mbox, &FilamentRunoutPanel::_mbox_cb, LV_EVENT_VALUE_CHANGED, this);
 }
 

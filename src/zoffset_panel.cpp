@@ -1,4 +1,5 @@
 #include "zoffset_panel.h"
+#include "portrait_ui.h"
 #include "theme_colors.h"
 #include "state.h"
 #include "spdlog/spdlog.h"
@@ -79,16 +80,6 @@ ZOffsetPanel::ZOffsetPanel(KWebSocketClient &websocket_client, std::mutex &l)
   lv_obj_set_style_text_font(auto_save_hint, &lv_font_montserrat_14, 0);
   lv_obj_set_style_text_color(auto_save_hint, lv_color_hex(TC_MUTED), 0);
 
-  if (ui::landscape()) {   // subir y bajar en la misma fila
-    lv_obj_set_flex_flow(panel_cont, LV_FLEX_FLOW_ROW_WRAP);
-    lv_obj_set_style_pad_row(panel_cont, 8, 0);
-    lv_obj_set_style_pad_column(panel_cont, 8, 0);
-    lv_obj_set_style_pad_ver(value_label, 10, 0);
-    lv_obj_set_width(up_btn, LV_PCT(46));
-    lv_obj_set_width(down_btn, LV_PCT(46));
-    for (lv_obj_t *b : {up_btn, down_btn}) lv_obj_set_style_text_font(lv_obj_get_child(b, 0), &lv_font_montserrat_14, 0);
-  }
-
   // bottom row: Reset | Back
   lv_obj_t *bottom = lv_obj_create(panel_cont);
   lv_obj_set_width(bottom, LV_PCT(94));
@@ -119,6 +110,50 @@ ZOffsetPanel::ZOffsetPanel(KWebSocketClient &websocket_client, std::mutex &l)
   };
   style_action_btn(reset_btn, LV_SYMBOL_REFRESH "  Reset", lv_color_hex(TC_BTN_NEUTRAL), lv_color_hex(TC_BORDER), lv_color_hex(TC_TITLE));
   style_action_btn(back_btn, "Done", lv_color_hex(TC_BTN_PRIMARY), lv_color_hex(TC_BTN_PRIMARY), lv_color_white());
+  for (lv_obj_t *b : {reset_btn, back_btn}) lv_obj_set_style_text_font(lv_obj_get_child(b, 0), &lv_font_montserrat_16, 0);
+
+  if (ui::landscape()) {   // valor y paso a la izquierda; subir y bajar, grandes, a la derecha
+    static lv_coord_t zc[] = {LV_GRID_FR(5), LV_GRID_FR(4), LV_GRID_TEMPLATE_LAST};
+    static lv_coord_t zr[] = {26, LV_GRID_FR(1), LV_GRID_CONTENT, 50, LV_GRID_TEMPLATE_LAST};
+    lv_obj_set_grid_dsc_array(panel_cont, zc, zr);
+    lv_obj_set_style_pad_all(panel_cont, 10, 0);
+    lv_obj_set_style_pad_row(panel_cont, 8, 0);
+    lv_obj_set_style_pad_column(panel_cont, 10, 0);
+    lv_obj_t *card = lv_obj_create(panel_cont);
+    pui_card_style(card);
+    lv_obj_set_style_pad_all(card, 0, 0);
+    lv_obj_set_flex_flow(card, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_flex_align(card, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    for (lv_obj_t *o : {value_label, auto_save_hint}) {
+      lv_obj_set_parent(o, card);
+      lv_obj_set_width(o, LV_PCT(96));
+    }
+    lv_obj_set_style_border_width(value_label, 0, 0);
+    lv_obj_set_style_pad_ver(value_label, 6, 0);
+    lv_obj_set_style_text_font(value_label, &lv_font_montserrat_36, 0);
+    lv_obj_set_style_text_font(auto_save_hint, &lv_font_montserrat_12, 0);
+    const char *names[] = {LV_SYMBOL_UP "\nRaise\nfarther from bed", LV_SYMBOL_DOWN "\nLower\ncloser to bed"};
+    lv_obj_t *dirs[] = {up_btn, down_btn};
+    lv_obj_t *col = lv_obj_create(panel_cont);
+    lv_obj_remove_style_all(col);
+    lv_obj_set_flex_flow(col, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_style_pad_row(col, 8, 0);
+    for (int i = 0; i < 2; i++) {
+      lv_obj_set_parent(dirs[i], col);
+      lv_obj_set_width(dirs[i], LV_PCT(100));
+      lv_obj_set_flex_grow(dirs[i], 1);
+      lv_label_set_text(lv_obj_get_child(dirs[i], 0), names[i]);
+      lv_obj_set_style_text_align(lv_obj_get_child(dirs[i], 0), LV_TEXT_ALIGN_CENTER, 0);
+    }
+    lv_obj_set_grid_cell(title, LV_GRID_ALIGN_STRETCH, 0, 2, LV_GRID_ALIGN_CENTER, 0, 1);
+    lv_obj_set_grid_cell(card, LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, 1, 1);
+    lv_obj_set_grid_cell(step_selector.get_container(), LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_CENTER, 2, 1);
+    lv_obj_set_grid_cell(col, LV_GRID_ALIGN_STRETCH, 1, 1, LV_GRID_ALIGN_STRETCH, 1, 2);
+    lv_obj_set_height(bottom, 50);
+    lv_obj_set_style_pad_column(bottom, 10, 0);
+    for (lv_obj_t *b : {reset_btn, back_btn}) lv_obj_set_height(b, 50);
+    lv_obj_set_grid_cell(bottom, LV_GRID_ALIGN_STRETCH, 0, 2, LV_GRID_ALIGN_STRETCH, 3, 1);
+  }
   lv_obj_add_event_cb(reset_btn, &ZOffsetPanel::_handle_callback, LV_EVENT_CLICKED, this);
   lv_obj_add_event_cb(back_btn, &ZOffsetPanel::_handle_callback, LV_EVENT_CLICKED, this);
 
@@ -199,7 +234,7 @@ void ZOffsetPanel::handle_callback(lv_event_t *e) {
       KUtils::show_homing_prompt(ws);
       return;
     }
-    ws.gcode_script("SET_GCODE_OFFSET Z=0 MOVE=1");
+    KUtils::confirm("Reset the Z-offset to 0?", [this]() { ws.gcode_script("SET_GCODE_OFFSET Z=0 MOVE=1"); });
   } else if (btn == back_btn) {
     lv_obj_move_background(panel_cont);
   }

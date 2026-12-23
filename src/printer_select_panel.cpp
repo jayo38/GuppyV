@@ -32,8 +32,8 @@ PrinterSelectContainer::PrinterSelectContainer(PrinterSelectPanel &ps,
 
   const bool portrait = ui::modern();
   lv_obj_t *l;
+  bool active = false;
   if (portrait) {
-    bool active = false;
     auto dp = Config::get_instance()->get_json("/default_printer");
     if (!dp.is_null()) active = dp.template get<std::string>() == pname;
     pui_card_style(cont, active ? TC_OK_BORDER : TC_BORDER);
@@ -67,6 +67,7 @@ PrinterSelectContainer::PrinterSelectContainer(PrinterSelectPanel &ps,
   lv_obj_t *btn = lv_btn_create(cont);
   l = lv_label_create(btn);
   lv_label_set_text(l, "Switch");
+  if (active) lv_obj_add_flag(btn, LV_OBJ_FLAG_HIDDEN);   // ya es la que se usa
   lv_obj_center(l);
   if (portrait) {
     lv_obj_set_size(btn, LV_SIZE_CONTENT, 34);
@@ -150,23 +151,7 @@ lv_obj_t *PrinterSelectContainer::prompt(const std::string &prompt_text) {
   static const char * btns[] = {"Confirm", "Cancel", ""};
 
   lv_obj_t *mbox1 = lv_msgbox_create(NULL, NULL, prompt_text.c_str(), btns, false);
-  KUtils::style_dialog_msgbox(mbox1);
-  lv_obj_t *msg = ((lv_msgbox_t*)mbox1)->text;
-  lv_obj_set_style_text_align(msg, LV_TEXT_ALIGN_CENTER, 0);
-  lv_obj_set_width(msg, LV_PCT(100));
-  lv_obj_center(msg);
-  
-  lv_obj_t *btnm = lv_msgbox_get_btns(mbox1);
-  lv_btnmatrix_set_btn_ctrl(btnm, 0, LV_BTNMATRIX_CTRL_CHECKED);
-  lv_btnmatrix_set_btn_ctrl(btnm, 1, LV_BTNMATRIX_CTRL_CHECKED);
-  lv_obj_add_flag(btnm, LV_OBJ_FLAG_FLOATING);
-  lv_obj_align(btnm, LV_ALIGN_BOTTOM_MID, 0, 0);
-  
-  auto hscale = (double)lv_disp_get_physical_ver_res(NULL) / 480.0;
-
-  lv_obj_set_size(btnm, LV_PCT(90), 50 *hscale);
-  lv_obj_set_size(mbox1, LV_PCT(50), LV_PCT(35));
-  lv_obj_center(mbox1);
+  KUtils::style_lock_mbox(mbox1);
   return mbox1;
 }
 
@@ -317,9 +302,14 @@ PrinterSelectPanel::PrinterSelectPanel()
     lv_obj_set_style_bg_opa(right, LV_OPA_TRANSP, 0);
     lv_obj_set_style_border_width(right, 0, 0);
     lv_obj_add_flag(right, LV_OBJ_FLAG_SCROLLABLE);
+    if (ui::landscape()) {   // lista a la izquierda, formulario a la derecha
+      lv_obj_set_flex_flow(top, LV_FLEX_FLOW_ROW);
+      lv_obj_set_style_pad_column(top, 10, 0);
+      lv_obj_set_size(right, 10, LV_PCT(100));
+    }
 
     pui_card_style(left);
-    lv_obj_set_width(left, LV_PCT(100));
+    lv_obj_set_width(left, ui::landscape() ? LV_PCT(46) : LV_PCT(100));
     lv_obj_set_height(left, LV_SIZE_CONTENT);
     lv_obj_set_style_pad_all(left, 8, 0);
     lv_obj_set_style_pad_row(left, 6, 0);

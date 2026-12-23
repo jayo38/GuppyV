@@ -254,9 +254,9 @@ BedMeshPanel::BedMeshPanel(KWebSocketClient &c, std::mutex &l)
     lv_obj_t *profile_cont = lv_event_get_target(e);
     lv_obj_t *profile_table = static_cast<lv_obj_t *>(lv_event_get_user_data(e));
     int profile_cont_width = lv_obj_get_width(profile_cont) - (ui::landscape() ? ui::px(12) : 0);
-    (lv_table_set_col_width)(profile_table, 0, profile_cont_width * 0.7);
-    (lv_table_set_col_width)(profile_table, 1, profile_cont_width * 0.15);
-    (lv_table_set_col_width)(profile_table, 2, profile_cont_width * 0.15);
+    (lv_table_set_col_width)(profile_table, 0, profile_cont_width * 0.6);
+    (lv_table_set_col_width)(profile_table, 1, profile_cont_width * 0.2);
+    (lv_table_set_col_width)(profile_table, 2, profile_cont_width * 0.2);
     }, LV_EVENT_SIZE_CHANGED, profile_table);
   lv_obj_set_flex_grow(profile_table, 1);
   lv_obj_set_style_pad_all(profile_table, 0, 0);
@@ -425,7 +425,8 @@ void BedMeshPanel::apply_portrait_table_layout() {
   lv_obj_set_style_bg_opa(profile_table, LV_OPA_TRANSP, 0);
   lv_obj_set_style_bg_opa(profile_table, LV_OPA_TRANSP, LV_PART_ITEMS);
   lv_obj_set_style_border_width(profile_table, 0, LV_PART_ITEMS);
-  lv_obj_set_style_pad_ver(profile_table, 6, LV_PART_ITEMS);
+  lv_obj_set_style_pad_ver(profile_table, ui::landscape() ? 10 : 6, LV_PART_ITEMS);
+  lv_obj_set_style_pad_hor(profile_table, 5, LV_PART_ITEMS);
   lv_obj_set_style_text_color(profile_table, lv_color_hex(TC_TITLE), LV_PART_ITEMS);
   lv_obj_add_flag(profile_info, LV_OBJ_FLAG_HIDDEN);
 
@@ -513,7 +514,9 @@ void BedMeshPanel::refresh_views(json &bm) {
   if (!bm.is_null()) {
     auto active_profile_j = bm["/profile_name"_json_pointer];
     size_t row_idx = 0;
-    if (active_profile_j.is_null()) {
+    if (active_profile_j.is_null())   // aviso parcial de Klipper: vale el ultimo conocido
+      active_profile_j = State::get_instance()->get_data("/printer_state/bed_mesh/profile_name"_json_pointer);
+    if (!active_profile_j.is_string()) {
       save_btn.disable();
       return;
     }
@@ -523,6 +526,7 @@ void BedMeshPanel::refresh_views(json &bm) {
       save_btn.enable();
 
       refresh_profile_info(active_profile);
+      if (!show_3d_view) lv_obj_clear_flag(mesh_table, LV_OBJ_FLAG_HIDDEN);   // la oculta Clear
 
       auto mesh_json = bm["/probed_matrix"_json_pointer];
       if (mesh_json.is_null()) {
@@ -747,19 +751,13 @@ void BedMeshPanel::handle_callback(lv_event_t *event) {
 
   } else if (btn == clear_btn.get_container()) {
     spdlog::trace("mesh clear pressed");
-    ws.gcode_script("BED_MESH_CLEAR");
+    KUtils::confirm("Clear the active mesh?\nSaved profiles are kept.", [this]() { ws.gcode_script("BED_MESH_CLEAR"); });
 
   } else if (btn == calibrate_btn.get_container()) {
     spdlog::trace("mesh calibrate pressed");
-    auto v = State::get_instance()
-      ->get_data("/printer_state/toolhead/homed_axes"_json_pointer);
-    if (!v.is_null()) {
-      if (v.template get<std::string>() == "xy") {
-        ws.gcode_script("BED_MESH_CALIBRATE");
-        return;
-      }
-    }
-    ws.gcode_script("G28 X Y Z\nBED_MESH_CALIBRATE");
+    KUtils::confirm("Start bed mesh calibration?\nThe printer will home and probe the bed.", [this]() {
+      ws.gcode_script("G28 X Y Z\nBED_MESH_CALIBRATE");   // el progreso lo ensena BusyPanel
+    });
 
   } else if (btn == back_btn.get_container()) {
     spdlog::trace("back button pressed");
@@ -783,22 +781,17 @@ void BedMeshPanel::handle_profile_action(lv_event_t *e) {
     if (row == LV_TABLE_CELL_NONE || col == LV_TABLE_CELL_NONE || row >= row_count) {
       return;
     }
-    const char *selected = lv_table_get_cell_value(profile_table, row, col);
-    const char *profile_name = lv_table_get_cell_value(profile_table, row, 0);
+    const std::string profile_name = lv_table_get_cell_value(profile_table, row, 0);
     spdlog::trace("selected {}, {}, value {}", row, col, profile_name);
-    if (col == 2) {
-      // delete profile
-      spdlog::trace("delete mesh {}", profile_name);
-      ws.gcode_script(fmt::format("BED_MESH_PROFILE REMOVE=\"{}\"\nSAVE_CONFIG", profile_name));
-    } else if (col == 1 && selected != NULL && strlen(selected) != 0) {
-      // load profile
-      spdlog::trace("selected {}, load mesh {}", strlen(selected), profile_name);
+    if (KUtils::is_printing()) {
+      KUtils::notify_locked();
+    } else if (col == 2) {
+      KUtils::confirm(fmt::format("Delete the \"{}\" profile?\nThe printer will restart.", profile_name), [this, profile_name]() {
+        ws.gcode_script(fmt::format("BED_MESH_PROFILE REMOVE=\"{}\"\nSAVE_CONFIG", profile_name));
+      });
+    } else if (profile_name != active_profile) {   // tocar la fila entera carga el perfil
       ws.gcode_script(fmt::format("BED_MESH_PROFILE LOAD=\"{}\"", profile_name));
-
-      // // populate profile info
-      // refresh_profile_info(profile_name);
-    } else if (col == 0) {
-      // display mesh info and refresh bed mesh matrix
+      KUtils::notify_toast(fmt::format("Loading \"{}\"", profile_name), 1500);
     }
 
   }

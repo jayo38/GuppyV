@@ -793,7 +793,7 @@ void InputShaperPanel::show_placement_prompt(bool is_x, bool moving) {
     ? fmt::format("First axis done.\n\nNow mount the accelerometer on {}, then tap Continue.", where)
     : fmt::format("Mount the accelerometer on {}, then tap Continue.", where);
   lv_obj_t *mbox = lv_msgbox_create(NULL, title, body.c_str(), btns, false);
-  KUtils::style_lock_mbox(mbox, 90);
+  KUtils::style_lock_mbox(mbox);
   lv_obj_add_event_cb(mbox, &InputShaperPanel::_placement_prompt_cb, LV_EVENT_VALUE_CHANGED, this);
 }
 

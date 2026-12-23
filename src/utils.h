@@ -38,6 +38,7 @@ namespace KUtils {
   // Runs cb immediately when idle; while printing, shows a Confirm/Cancel modal
   // and only runs cb if the user confirms the override.
   void confirm(const std::string &msg, const std::function<void()> &cb);  // pregunta siempre
+  void emergency_stop(KWebSocketClient &ws);  // pregunta segun Prompt Emergency Stop
   void confirm_if_printing(const std::string &msg, const std::function<void()> &cb);
   // Sitio del boton Print en Home: true = abajo del todo, false = bajo las
   // temperaturas. Se elige en Ajustes para cada orientacion; si no, vertical
@@ -63,7 +64,7 @@ namespace KUtils {
   void style_dialog_msgbox(lv_obj_t *mbox);      // card look for an lv_msgbox
   // Full modal look for an lv_msgbox: card + centered body + floating, centered
   // button row (btns_pct = button-row width). Matches the print-lock dialogs.
-  void style_lock_mbox(lv_obj_t *mbox, lv_coord_t btns_pct);
+  void style_lock_mbox(lv_obj_t *mbox);
 
   // path, width
   std::pair<std::string, std::pair<size_t, size_t>> get_thumbnail(const std::string &gcode_file, json &j);

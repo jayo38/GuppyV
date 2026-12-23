@@ -497,7 +497,7 @@ void StaticIpPanel::handle_revert_btn(lv_event_t *e) {
       }
     });
   }, LV_EVENT_VALUE_CHANGED, this);
-  KUtils::style_lock_mbox(mbox, 90);
+  KUtils::style_lock_mbox(mbox);
 }
 
 void StaticIpPanel::handle_save_btn(lv_event_t *e) {

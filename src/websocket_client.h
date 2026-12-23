@@ -39,6 +39,11 @@ class KWebSocketClient : public hv::WebSocketClient {
 				std::string handler_name,
 				std::function<void(json&)> cb);
   
+  // Avisan de cada gcode_script enviado y de su respuesta (BusyPanel). Se ponen
+  // antes de conectar; on_script_done llega desde el hilo del websocket.
+  std::function<void(uint64_t, const std::string &)> on_script;
+  std::function<void(uint64_t)> on_script_done;
+
   // Estado real de la conexion, para los textos de Home y Settings.
   bool is_online() const { return online; }              // websocket con Moonraker
   bool is_klippy_connected() const { return klippy; }    // Moonraker <-> Klipper

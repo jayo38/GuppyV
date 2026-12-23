@@ -120,6 +120,14 @@ ButtonContainer::ButtonContainer(lv_obj_t *parent,
       lv_obj_t *c = lv_event_get_target(e);
       if (lv_obj_has_flag(c, LV_OBJ_FLAG_USER_1)) return;  // letra fijada por el panel
       lv_obj_t *l = (lv_obj_t *)lv_event_get_user_data(e);
+      // horizontal bajo (480x272): el icono y el texto no caben en 50 px; se juntan
+      lv_obj_t *ic = lv_obj_get_child(c, 0);
+      if (ui::landscape() && ic != NULL && !lv_obj_has_flag(ic, LV_OBJ_FLAG_HIDDEN)
+          && lv_obj_get_style_flex_flow(c, 0) == LV_FLEX_FLOW_COLUMN && (lv_obj_get_height)(c) < ui::px(66)) {
+        lv_obj_set_style_pad_ver(c, 2, 0);
+        lv_obj_set_style_pad_row(c, 0, 0);
+        lv_obj_set_height(ic, 26);
+      }
       lv_coord_t avail = lv_obj_get_content_width(c) - ui::px(4);
       bool wide_icon = (lv_obj_get_style_flex_flow(c, 0) == LV_FLEX_FLOW_ROW)
         && lv_obj_get_child_cnt(c) > 0
@@ -215,22 +223,8 @@ void ButtonContainer::handle_prompt() {
   static const char *btns[] = {"Cancel", "Confirm", ""};
 
   lv_obj_t *mbox1 = lv_msgbox_create(NULL, NULL, prompt_text.c_str(), btns, false);
-  KUtils::style_dialog_msgbox(mbox1);
-  lv_obj_t *msg = ((lv_msgbox_t *)mbox1)->text;
-  lv_obj_set_style_text_align(msg, LV_TEXT_ALIGN_CENTER, 0);
-  lv_obj_set_width(msg, LV_PCT(100));
-  lv_obj_center(msg);
-
+  KUtils::style_lock_mbox(mbox1);
   lv_obj_t *btnm = lv_msgbox_get_btns(mbox1);
-  lv_btnmatrix_set_btn_ctrl(btnm, 0, LV_BTNMATRIX_CTRL_CHECKED);
-  lv_btnmatrix_set_btn_ctrl(btnm, 1, LV_BTNMATRIX_CTRL_CHECKED);
-  lv_obj_add_flag(btnm, LV_OBJ_FLAG_FLOATING);
-  lv_obj_align(btnm, LV_ALIGN_BOTTOM_MID, 0, 0);
-
-  auto hscale = (double)lv_disp_get_physical_ver_res(NULL) / 480.0;
-
-  lv_obj_set_size(btnm, LV_PCT(90), 50 * hscale);
-  lv_obj_set_size(mbox1, LV_PCT(50), LV_PCT(35));
 
   // Draw the right (Confirm) button in red.
   lv_obj_add_event_cb(btnm, [](lv_event_t *e) {

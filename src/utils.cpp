@@ -9,6 +9,7 @@
 #include "platform.h"
 #include "lvgl/lvgl.h"
 
+#include <algorithm>
 #include <cmath>
 #include <time.h>
 #include <sstream>
@@ -63,7 +64,7 @@ namespace KUtils {
     static const char *btns[] = {"Home", "Cancel", ""};
     homing_prompt_mbox = lv_msgbox_create(NULL, "Homing required",
       "The printer must be homed first.", btns, false);
-    style_lock_mbox(homing_prompt_mbox, 90);  // same card + blue buttons as other dialogs
+    style_lock_mbox(homing_prompt_mbox);  // same card + blue buttons as other dialogs
     lv_obj_add_event_cb(homing_prompt_mbox, homing_prompt_cb, LV_EVENT_VALUE_CHANGED, &ws);
   }
 
@@ -137,43 +138,63 @@ namespace KUtils {
     }
   }
 
-  // Shared styling so print-lock dialogs match the app's other msgboxes:
-  // centered body text and a floating, centered button row at the bottom.
-  void style_lock_mbox(lv_obj_t *mbox, lv_coord_t btns_pct) {
-    lv_obj_set_style_bg_color(mbox, lv_color_hex(TC_CARD), 0);
-    lv_obj_set_style_bg_opa(mbox, LV_OPA_COVER, 0);
-    lv_obj_set_style_border_width(mbox, 1, 0);
-    lv_obj_set_style_border_color(mbox, lv_color_hex(TC_BORDER), 0);
-    lv_obj_set_style_radius(mbox, 16, 0);
-    lv_obj_set_style_text_color(mbox, lv_color_hex(TC_TITLE), 0);
-    style_dialog_msgbox(mbox);
+  /* Forma unica de todos los emergentes: ancho comodo segun la orientacion, alto
+   * segun el texto, letra grande y botones faciles de acertar. */
+  static bool n_is_neutral(const char *t) {
+    for (const char *s : {"Cancel", "Back", "Wait", "No"}) if (strcmp(t, s) == 0) return true;
+    return false;
+  }
 
-    // centre the title too (dialogs with a title were left-aligned otherwise)
+  void style_lock_mbox(lv_obj_t *mbox) {
+    style_dialog_msgbox(mbox);
+    const lv_coord_t w = std::min<lv_coord_t>(ui::landscape() ? 380 : 252, ui::width() - 16), pad = 16;
+    lv_obj_set_size(mbox, w, LV_SIZE_CONTENT);
+    lv_obj_set_style_max_height(mbox, LV_PCT(96), 0);
+    lv_obj_set_style_pad_all(mbox, pad, 0);
+    lv_obj_set_style_pad_row(mbox, 16, 0);
+
     lv_obj_t *title = ((lv_msgbox_t *)mbox)->title;
     if (title != NULL) {
       lv_obj_set_width(title, LV_PCT(100));
       lv_obj_set_style_text_align(title, LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_set_style_radius(mbox, 16, 0);
-    lv_obj_set_style_text_color(mbox, lv_color_hex(TC_TITLE), 0);
-    lv_obj_set_style_bg_color(mbox, lv_color_hex(TC_CARD), 0);
-    lv_obj_set_style_bg_opa(mbox, LV_OPA_COVER, 0);
-    lv_obj_set_style_border_width(mbox, 1, 0);
-    lv_obj_set_style_border_color(mbox, lv_color_hex(TC_BORDER), 0);
-    lv_obj_set_style_radius(mbox, 16, 0);
+      lv_obj_set_style_text_font(title, &lv_font_montserrat_18, 0);
     }
-
     lv_obj_t *msg = ((lv_msgbox_t *)mbox)->text;
-    lv_obj_set_style_text_align(msg, LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_set_width(msg, LV_PCT(100));
-    lv_obj_center(msg);
-
+    if (msg != NULL) {
+      lv_obj_set_width(msg, LV_PCT(100));
+      lv_obj_set_style_text_align(msg, LV_TEXT_ALIGN_CENTER, 0);
+      lv_obj_set_style_text_font(msg, &lv_font_montserrat_16, 0);
+    }
     lv_obj_t *btnm = lv_msgbox_get_btns(mbox);
-    lv_obj_add_flag(btnm, LV_OBJ_FLAG_FLOATING);
-    lv_obj_align(btnm, LV_ALIGN_BOTTOM_MID, 0, 0);
-
-    auto hscale = (double)lv_disp_get_physical_ver_res(NULL) / 480.0;
-    lv_obj_set_size(btnm, LV_PCT(btns_pct), 50 * hscale);
-    lv_obj_set_size(mbox, LV_PCT(70), LV_PCT(45));
+    if (btnm != NULL) {
+      lv_obj_set_size(btnm, LV_PCT(100), 48);
+      lv_obj_set_style_radius(btnm, 10, LV_PART_ITEMS);
+      // la letra mas grande con la que caben todos los botones en una linea
+      const char **map = lv_btnmatrix_get_map(btnm);
+      int n = 0;
+      while (map[n][0] != '\0') n++;
+      const lv_font_t *fonts[] = {&lv_font_montserrat_16, &lv_font_montserrat_14, &lv_font_montserrat_12}, *pick = fonts[2];
+      for (const lv_font_t *f : fonts) {
+        bool fits = true;
+        for (int i = 0; i < n; i++) {
+          lv_point_t sz;
+          lv_txt_get_size(&sz, map[i], f, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+          if (sz.x > ui::px((w - 2 * pad - 8 * (n - 1)) / n - 10)) fits = false;
+        }
+        if (fits) { pick = f; break; }
+      }
+      lv_obj_set_style_text_font(btnm, pick, LV_PART_ITEMS);
+      // el boton que no hace nada, en gris: no se confunde con el de aceptar
+      lv_obj_add_event_cb(btnm, [](lv_event_t *e) {
+        lv_obj_draw_part_dsc_t *d = lv_event_get_draw_part_dsc(e);
+        if (d->part != LV_PART_ITEMS) return;
+        const char *t = lv_btnmatrix_get_btn_text(lv_event_get_target(e), d->id);
+        if (t && n_is_neutral(t)) {
+          d->rect_dsc->bg_color = lv_color_hex(TC_BTN_NEUTRAL);
+          d->label_dsc->color = lv_color_hex(TC_TITLE);
+        }
+      }, LV_EVENT_DRAW_PART_BEGIN, NULL);
+    }
     lv_obj_center(mbox);
   }
 
@@ -184,21 +205,17 @@ namespace KUtils {
     lv_obj_add_event_cb(mbox, [](lv_event_t *e) {
       lv_msgbox_close(lv_obj_get_parent(lv_event_get_target(e)));
     }, LV_EVENT_VALUE_CHANGED, NULL);
-    style_lock_mbox(mbox, 50);
+    style_lock_mbox(mbox);
   }
 
   void notify_toast(const std::string &msg, uint32_t timeout_ms) {
     lv_obj_t *mbox = lv_msgbox_create(NULL, NULL, msg.c_str(), NULL, false);
-    style_dialog_msgbox(mbox);
     lv_obj_t *txt = ((lv_msgbox_t *)mbox)->text;
     // Left-align the body so multi-line messages wrap to a clean left margin
     // instead of ragged centered lines.
     lv_label_set_long_mode(txt, LV_LABEL_LONG_WRAP);
     lv_obj_set_style_text_align(txt, LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_set_width(txt, LV_PCT(100));
-    lv_obj_set_width(mbox, LV_PCT(70));
-    lv_obj_set_height(mbox, LV_SIZE_CONTENT);
-    lv_obj_center(mbox);
+    style_lock_mbox(mbox);
 
     // Auto-close once after timeout_ms (repeat_count 1 → LVGL deletes the timer).
     lv_timer_t *t = lv_timer_create([](lv_timer_t *tm) {
@@ -208,6 +225,17 @@ namespace KUtils {
       }
     }, timeout_ms, mbox);
     lv_timer_set_repeat_count(t, 1);
+  }
+
+  void emergency_stop(KWebSocketClient &ws) {
+    KWebSocketClient *c = &ws;
+    auto go = [c]() {
+      spdlog::warn("emergency stop pressed");
+      c->send_jsonrpc("printer.emergency_stop");
+    };
+    auto ask = Config::get_instance()->get_json("/prompt_emergency_stop");
+    if (ask.is_boolean() && !ask.template get<bool>()) go();
+    else confirm("Emergency stop?\nHeaters and motors turn off now.", go);
   }
 
   void confirm_if_printing(const std::string &msg, const std::function<void()> &cb) {
@@ -228,7 +256,7 @@ namespace KUtils {
       delete fn;
       lv_msgbox_close(obj);
     }, LV_EVENT_VALUE_CHANGED, heap_cb);
-    style_lock_mbox(mbox, 90);
+    style_lock_mbox(mbox);
   }
 
   std::string printer_name() {

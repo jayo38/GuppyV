@@ -152,7 +152,14 @@ SettingPanel::SettingPanel(KWebSocketClient &c, std::mutex &l, lv_obj_t *parent,
       lv_label_set_text(sub, it.sub);
       lv_obj_set_style_text_font(sub, &lv_font_montserrat_10, 0);
       lv_obj_set_style_text_color(sub, lv_color_hex(TC_TEXT2), 0);
-      if (low) lv_obj_add_flag(sub, LV_OBJ_FLAG_HIDDEN);
+      if (low) {   // icono y nombre en una fila
+        lv_obj_add_flag(sub, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_flex_flow(c, LV_FLEX_FLOW_ROW);
+        lv_obj_set_flex_align(c, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+        lv_obj_set_style_pad_column(c, 8, 0);
+        lv_obj_set_width(it.bc->get_label(), 10);
+        lv_obj_set_flex_grow(it.bc->get_label(), 1);
+      }
       if (it.bc == &printer_select_btn) {
         printer_lbl = sub;
         lv_obj_set_width(sub, LV_PCT(100));
@@ -297,7 +304,7 @@ void SettingPanel::handle_callback(lv_event_t *event) {
          * /tmp/guppyv_update.status (pct -1 = error). Sin ese fichero (script
          * antiguo) se muestra la ultima linea del log. */
         lv_obj_t *mb = lv_msgbox_create(NULL, "Update GuppyV", "Starting...", NULL, true);
-        lv_obj_set_width(mb, LV_PCT(90));
+        KUtils::style_lock_mbox(mb);
         lv_obj_t *txt = lv_msgbox_get_text(mb);
         lv_obj_t *bar = lv_bar_create(lv_msgbox_get_content(mb));
         lv_obj_set_size(bar, LV_PCT(100), 14);

@@ -30,6 +30,14 @@ PowerPanel::PowerPanel(KWebSocketClient &websocket_client, std::mutex &l)
     lv_obj_add_flag(list, LV_OBJ_FLAG_SCROLLABLE);
     build_recovery_section();
     build_host_section();
+    if (ui::landscape()) {
+      lv_obj_set_flex_flow(list, LV_FLEX_FLOW_ROW_WRAP);
+      lv_obj_set_style_pad_column(list, 8, 0);
+      for (uint32_t i = 0; i < lv_obj_get_child_cnt(list); i++) {
+        lv_obj_set_width(lv_obj_get_child(list, i), LV_PCT(49));
+        lv_obj_set_style_min_height(lv_obj_get_child(list, i), 100, 0);
+      }
+    }
     pui_back(back_btn);
 #ifdef SIMULATOR
     { json d1 = {{"device", "Printer PSU"}, {"status", "on"}};
@@ -214,13 +222,20 @@ void PowerPanel::create_device(json &j) {
       pui_card_style(power_device_toggle_cont);
       lv_obj_set_style_pad_all(power_device_toggle_cont, 12, 0);
       lv_obj_set_height(power_device_toggle_cont, 56);
+      if (ui::landscape()) lv_obj_set_width(power_device_toggle_cont, LV_PCT(49));
     }
 
     lv_obj_t *l = lv_label_create(power_device_toggle_cont);
     lv_label_set_text(l, name.c_str());
     lv_obj_align(l, LV_ALIGN_LEFT_MID, 0, 0);
+    if (portrait) {
+      lv_obj_set_style_text_font(l, &lv_font_montserrat_16, 0);
+      lv_label_set_long_mode(l, LV_LABEL_LONG_DOT);
+      lv_obj_set_width(l, LV_PCT(74));
+    }
 
-    power_device_toggle = lv_switch_create(power_device_toggle_cont); 
+    power_device_toggle = lv_switch_create(power_device_toggle_cont);
+    if (portrait) lv_obj_set_size(power_device_toggle, 48, 26);
     lv_obj_align(power_device_toggle, LV_ALIGN_RIGHT_MID, 0, 0);
 
     lv_obj_add_event_cb(power_device_toggle, &PowerPanel::_handle_callback,

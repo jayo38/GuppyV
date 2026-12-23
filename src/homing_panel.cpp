@@ -1,3 +1,4 @@
+#include <algorithm>
 #include "utils.h"
 #include "theme_colors.h"
 #include "homing_panel.h"
@@ -78,7 +79,11 @@ HomingPanel::HomingPanel(KWebSocketClient &websocket_client, std::mutex &lock)
     static lv_coord_t p_col[] = {LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
     /* Horizontal: mandos a la izquierda, pasos a la derecha y los 4 botones en fila abajo */
     const bool land = ui::landscape();
-    const lv_coord_t joy_d = land && ui::width() >= 560 ? 200 : 168;
+    const lv_coord_t area = ui::height() - 20 - 54 - 6;   // horizontal: alto libre sobre los botones
+    const lv_coord_t joy_d = !land ? 168
+      : std::max(168, std::min({ui::height() - 142, ui::width() - 335, 240}));
+    // hueco sobre los mandos: el titulo y el nombre del eje, y el resto repartido
+    const lv_coord_t joy_top = std::min(area - joy_d, 46 + std::max(0, (area - 46 - joy_d) / 2));
     const lv_coord_t third = (joy_d + 16) / 3;
     static lv_coord_t l_row[] = {LV_GRID_FR(1), LV_GRID_FR(1), 54, LV_GRID_TEMPLATE_LAST};
     static lv_coord_t l_col[] = {third, third, third, 64, LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
@@ -99,7 +104,8 @@ HomingPanel::HomingPanel(KWebSocketClient &websocket_client, std::mutex &lock)
     /* Joystick circular XY */
     lv_obj_t *joy = lv_obj_create(homing_cont);
     lv_obj_set_size(joy, joy_d, joy_d);
-    lv_obj_set_grid_cell(joy, LV_GRID_ALIGN_CENTER, 0, 3, land ? LV_GRID_ALIGN_END : LV_GRID_ALIGN_CENTER, land ? 0 : 3, land ? 2 : 1);
+    lv_obj_set_grid_cell(joy, LV_GRID_ALIGN_CENTER, 0, 3, land ? LV_GRID_ALIGN_START : LV_GRID_ALIGN_CENTER, land ? 0 : 3, land ? 2 : 1);
+    if (land) lv_obj_set_style_translate_y(joy, ui::px(joy_top), 0);
     lv_obj_clear_flag(joy, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_set_style_pad_all(joy, 0, 0);
     lv_obj_set_style_radius(joy, LV_RADIUS_CIRCLE, 0);
@@ -111,7 +117,12 @@ HomingPanel::HomingPanel(KWebSocketClient &websocket_client, std::mutex &lock)
     /* Capsula Z */
     lv_obj_t *zcap = lv_obj_create(homing_cont);
     lv_obj_set_size(zcap, 56, joy_d);
-    lv_obj_set_grid_cell(zcap, LV_GRID_ALIGN_CENTER, 3, 1, land ? LV_GRID_ALIGN_END : LV_GRID_ALIGN_CENTER, land ? 0 : 3, land ? 2 : 1);
+    lv_obj_set_grid_cell(zcap, LV_GRID_ALIGN_CENTER, 3, 1, land ? LV_GRID_ALIGN_START : LV_GRID_ALIGN_CENTER, land ? 0 : 3, land ? 2 : 1);
+    if (land) {
+      lv_obj_set_style_translate_y(zcap, ui::px(joy_top), 0);
+      for (Selector *s : {&speed_selector, &distance_selector})   // a la altura del centro de los mandos
+        lv_obj_set_style_translate_y(s->get_container(), ui::px(joy_top + joy_d / 2 - area / 2), 0);
+    }
     lv_obj_clear_flag(zcap, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_set_style_pad_all(zcap, 0, 0);
     lv_obj_set_style_radius(zcap, 28, 0);
@@ -122,14 +133,13 @@ HomingPanel::HomingPanel(KWebSocketClient &websocket_client, std::mutex &lock)
 
     /* Etiquetas de eje encima de cada control */
     // justo encima de cada mando
-    const lv_coord_t joy_top = ui::height() - 20 - 54 - 6 - joy_d - 22;
     auto axis_label = [this, land, joy_top](const char *txt, int col, int span) {
       lv_obj_t *l = lv_label_create(homing_cont);
       lv_label_set_text(l, txt);
       lv_obj_set_style_text_font(l, &lv_font_montserrat_14, 0);
       lv_obj_set_style_text_color(l, lv_color_hex(TC_TEXT2), 0);
       lv_obj_set_grid_cell(l, LV_GRID_ALIGN_CENTER, col, span, LV_GRID_ALIGN_START, land ? 0 : 3, 1);
-      if (land) lv_obj_set_style_translate_y(l, ui::px(joy_top), 0);
+      if (land) lv_obj_set_style_translate_y(l, ui::px(joy_top - 22), 0);
     };
     axis_label("XY", 0, 3);
     axis_label("Z", 3, 1);

@@ -13,6 +13,7 @@
 #include "main_panel.h"
 #include "spoolman_panel.h"
 #include "notification_manager.h"
+#include "busy_panel.h"
 #include "filament_runout_panel.h"
 #include "websocket_client.h"
 
@@ -34,6 +35,7 @@ class GuppyScreen {
   MainPanel main_panel;
   InitPanel init_panel;
   NotificationManager notification_manager;
+  BusyPanel busy_panel;
   FilamentRunoutPanel filament_runout_panel;
 
  public:

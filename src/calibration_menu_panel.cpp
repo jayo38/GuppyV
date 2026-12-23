@@ -1,4 +1,5 @@
 #include "calibration_menu_panel.h"
+#include "portrait_ui.h"
 #include "theme_colors.h"
 #include "utils.h"
 #include "state.h"
@@ -205,7 +206,27 @@ CalibrationMenuPanel::CalibrationMenuPanel(KWebSocketClient &websocket_client, s
     lv_obj_set_style_pad_row(list_cont, 0, 0);
     lv_obj_set_style_pad_left(list_cont, 16, 0);
     lv_obj_set_style_pad_right(list_cont, 0, 0);
-    add_left_scrollbar(list_cont);
+    if (ui::landscape()) {
+      lv_obj_set_flex_flow(list_cont, LV_FLEX_FLOW_ROW_WRAP);
+      lv_obj_set_flex_align(list_cont, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_START);
+      lv_obj_set_style_pad_row(list_cont, 8, 0);
+      lv_obj_set_style_pad_column(list_cont, 8, 0);
+      lv_obj_set_style_pad_left(list_cont, 0, 0);
+      lv_obj_set_scrollbar_mode(list_cont, LV_SCROLLBAR_MODE_OFF);
+      for (uint32_t i = 0; i < lv_obj_get_child_cnt(list_cont); i++) {
+        lv_obj_t *c = lv_obj_get_child(list_cont, i);
+        if (lv_obj_check_type(c, &lv_label_class)) lv_obj_set_width(c, LV_PCT(100));
+      }
+      for (auto *r : rows) {
+        pui_card_style(r);
+        lv_obj_set_style_border_side(r, LV_BORDER_SIDE_FULL, 0);
+        lv_obj_set_size(r, LV_PCT(49), 58);
+        lv_obj_set_style_pad_hor(r, 12, 0);
+        lv_obj_set_style_text_font(lv_obj_get_child(r, -2), &lv_font_montserrat_16, 0);
+      }
+    } else {
+      add_left_scrollbar(list_cont);
+    }
   }
 
   // Right-side nav column - same construction as macros_panel.cpp's nav_cont

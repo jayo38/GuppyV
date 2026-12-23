@@ -434,7 +434,7 @@ void ExcludeObjectPanel::confirm_exclude(const std::string &name) {
     self->confirm_mbox = nullptr;
     lv_msgbox_close(obj);
   }, LV_EVENT_VALUE_CHANGED, this);
-  KUtils::style_lock_mbox(mbox, 90);
+  KUtils::style_lock_mbox(mbox);
   lv_obj_align(((lv_msgbox_t *)mbox)->text, LV_ALIGN_TOP_MID, 0, 0);
   // For the cancel-print dialog, colour the destructive button (index 0) red.
   if (cancel_on_confirm) {

@@ -312,7 +312,7 @@ void mmu_ask(const std::string &msg, const char **btns, std::function<void(uint1
     (*fn)(i);
     delete fn;
   }, LV_EVENT_VALUE_CHANGED, f);
-  KUtils::style_lock_mbox(mbox, 95);
+  KUtils::style_lock_mbox(mbox);
 }
 
 static const char *STRIP_NAMES[5] = {"Spool", "Gate", "Bowden", "Extruder", "Nozzle"};

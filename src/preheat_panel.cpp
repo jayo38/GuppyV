@@ -62,9 +62,12 @@ PreheatPanel::PreheatPanel(KWebSocketClient &c)
   lv_obj_set_style_border_width(list, 0, 0);
   lv_obj_set_style_pad_all(list, 0, 0);
   lv_obj_set_style_pad_row(list, 8, 0);
-  const bool portrait = ui::modern();
+  const bool portrait = !ui::landscape();   // en horizontal, dos por fila
   lv_obj_set_flex_flow(list, portrait ? LV_FLEX_FLOW_COLUMN : LV_FLEX_FLOW_ROW_WRAP);
-  if (!portrait) lv_obj_set_style_pad_column(list, 8, 0);
+  if (!portrait) {
+    lv_obj_set_style_pad_column(list, 8, 0);
+    lv_obj_clear_flag(list, LV_OBJ_FLAG_SCROLLABLE);
+  }
 
   for (size_t i = 0; i < presets.size(); i++) {
     Preset &p = presets[i];
@@ -75,7 +78,7 @@ PreheatPanel::PreheatPanel(KWebSocketClient &c)
       lv_obj_set_flex_grow(p.card, 1);
       lv_obj_set_style_max_height(p.card, 84, 0);
     } else {
-      lv_obj_set_size(p.card, LV_PCT(48), 60);
+      lv_obj_set_size(p.card, LV_PCT(49), LV_PCT(48));
     }
     lv_obj_set_style_pad_ver(p.card, 0, 0);
     lv_obj_set_style_pad_left(p.card, 14, 0);
@@ -209,9 +212,14 @@ void PreheatPanel::heat(const Preset &p) {
   if (t != BED) g += fmt::format("SET_HEATER_TEMPERATURE HEATER=extruder TARGET={}\n", n);
   if (t != NOZZLE) g += fmt::format("SET_HEATER_TEMPERATURE HEATER=heater_bed TARGET={}\n", b);
   g.pop_back();
-  spdlog::info("preheat {}: {}", p.name, g);
-  ws.gcode_script(g);
-  KUtils::notify_toast(fmt::format("Heating for {}", p.name), 1500);
+  std::string what = t == BOTH ? fmt::format("Nozzle {}°  /  Bed {}°", n, b)
+                   : t == NOZZLE ? fmt::format("Nozzle {}°", n) : fmt::format("Bed {}°", b);
+  const std::string name = p.name;
+  KUtils::confirm(fmt::format("Heat for {}?\n{}", name, what), [this, name, g]() {
+    spdlog::info("preheat {}: {}", name, g);
+    ws.gcode_script(g);
+    KUtils::notify_toast(fmt::format("Heating for {}", name), 1500);
+  });
 }
 
 void PreheatPanel::step(int which, int delta) {

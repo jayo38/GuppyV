@@ -502,12 +502,16 @@ SysInfoPanel::SysInfoPanel()
     lv_obj_t *card = pui_card(list);
     lv_obj_set_style_pad_all(card, 4, 0);
     lv_obj_set_style_pad_row(card, 0, 0);
+    if (ui::landscape()) {
+      lv_obj_set_flex_flow(card, LV_FLEX_FLOW_ROW_WRAP);
+      lv_obj_set_style_pad_column(card, 0, 0);
+    }
     lv_obj_t *rows[] = {disp_sleep_cont, brightness_cont, res_cont, rot_cont, preset_cont, ui_theme_cont, theme_cont, print_pos_cont,
                         def_temp_cont, estop_toggle_cont,
                         touch_beep_cont, ll_cont};
     for (lv_obj_t *r : rows) {
       lv_obj_set_parent(r, card);
-      lv_obj_set_width(r, LV_PCT(100));
+      lv_obj_set_width(r, ui::landscape() ? LV_PCT(50) : LV_PCT(100));   // en horizontal, dos por fila
       lv_obj_set_style_pad_ver(r, 6, 0);
       lv_obj_set_style_pad_hor(r, 6, 0);
       lv_obj_set_style_bg_opa(r, LV_OPA_TRANSP, 0);
@@ -515,6 +519,9 @@ SysInfoPanel::SysInfoPanel()
       lv_obj_set_style_border_side(r, LV_BORDER_SIDE_BOTTOM, 0);
       lv_obj_set_style_border_color(r, lv_color_hex(TC_LINE), 0);
       lv_obj_clear_flag(r, LV_OBJ_FLAG_SCROLLABLE);
+      if (ui::landscape()) lv_obj_set_height(r, 46);
+      lv_obj_t *sw = lv_obj_get_child(r, -1);
+      if (sw && lv_obj_check_type(sw, &lv_switch_class)) lv_obj_set_size(sw, 44, 24);
     }
     for (lv_obj_t *dd : {display_sleep_dd, brightness_dd, loglevel_dd, preset_dd, ui_theme_dd, theme_dd, print_pos_dd, def_temp_dd}) {
       lv_obj_set_width(dd, 118);
@@ -541,6 +548,14 @@ SysInfoPanel::SysInfoPanel()
     lv_obj_set_size(reset_options_btn.get_container(), LV_PCT(100), 40);
     lv_label_set_text(reset_options_btn.get_label(), "Reset Options");
     pui_back(back_btn);
+    if (ui::landscape()) {   // los dos botones en una fila: mas sitio para la lista
+      lv_obj_t *foot = pui_row(cont);
+      for (ButtonContainer *b : {&reset_options_btn, &back_btn}) {
+        lv_obj_set_parent(b->get_container(), foot);
+        lv_obj_set_size(b->get_container(), 10, 44);
+        lv_obj_set_flex_grow(b->get_container(), 1);
+      }
+    }
     return;
   }
 
@@ -853,22 +868,8 @@ void SysInfoPanel::show_reset_confirm(const char *title, const char *detail,
 
   lv_obj_t *mbox = lv_msgbox_create(NULL, NULL,
     fmt::format("{}\n\n{}", title, detail).c_str(), btns, false);
-  KUtils::style_dialog_msgbox(mbox);
-
-  lv_obj_t *msg = ((lv_msgbox_t *)mbox)->text;
-  lv_obj_set_style_text_align(msg, LV_TEXT_ALIGN_CENTER, 0);
-  lv_obj_set_width(msg, LV_PCT(100));
-  lv_obj_center(msg);
-
+  KUtils::style_lock_mbox(mbox);
   lv_obj_t *btnm = lv_msgbox_get_btns(mbox);
-  lv_btnmatrix_set_btn_ctrl(btnm, 0, LV_BTNMATRIX_CTRL_CHECKED);
-  lv_btnmatrix_set_btn_ctrl(btnm, 1, LV_BTNMATRIX_CTRL_CHECKED);
-  lv_obj_add_flag(btnm, LV_OBJ_FLAG_FLOATING);
-  lv_obj_align(btnm, LV_ALIGN_BOTTOM_MID, 0, 0);
-
-  auto hscale = (double)lv_disp_get_physical_ver_res(NULL) / 480.0;
-  lv_obj_set_size(btnm, LV_PCT(90), 50 * hscale);
-  lv_obj_set_size(mbox, LV_PCT(75), LV_PCT(55));
 
   lv_obj_add_event_cb(btnm, [](lv_event_t *e) {
     lv_obj_draw_part_dsc_t *dsc = lv_event_get_draw_part_dsc(e);

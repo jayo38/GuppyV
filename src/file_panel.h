@@ -27,6 +27,11 @@ private:
   lv_obj_t *thumbnail;
   lv_obj_t *fname_label;
   lv_obj_t *detail_label;
+  // horizontal: imagen grande arriba y cuatro datos debajo, de dos en dos
+  lv_obj_t *stats = NULL;
+  lv_obj_t *stat_val[4] = {NULL, NULL, NULL, NULL};
+  lv_obj_t *no_thumb = NULL;
+  void set_detail(const char *txt);   // un texto en lugar de los datos
 };
 
 #endif // __FILE_PANEL_H__

@@ -8,6 +8,7 @@
 #include "lvgl/lvgl.h"
 #include "spdlog/spdlog.h"
 
+#include <algorithm>
 #include <string>
 
 LV_IMG_DECLARE(filament_img);
@@ -19,6 +20,7 @@ LV_IMG_DECLARE(extruder);
 LV_IMG_DECLARE(bed);
 LV_IMG_DECLARE(fan);
 LV_IMG_DECLARE(heater);
+LV_IMG_DECLARE(emergency);
 LV_IMG_DECLARE(tab_home_22);
 LV_IMG_DECLARE(tab_macros_22);
 LV_IMG_DECLARE(tab_console_22);
@@ -202,8 +204,10 @@ void MainPanel::create_panel() {
     const char *names[] = {"Home", "Macros", "Console", "Tune", "Settings"};
     const void *icons[] = {&tab_home_22, &tab_macros_22, &tab_console_22, &tab_tune_22, &tab_settings_22};
     const bool land = ui::landscape();
-    // cada pestana ocupa un quinto de la barra; en horizontal la barra va a la izquierda
-    const lv_coord_t tab_len = (land ? ui::height() : ui::width() - 2) / 5;
+    // seis casillas: las cinco pestanas y la parada de emergencia; en horizontal la barra va a la izquierda
+    const lv_coord_t tab_len = (land ? ui::height() : ui::width() - 2) / 6;
+    if (land) lv_obj_set_style_pad_bottom(tab_btns, ui::height() - 5 * tab_len, LV_PART_MAIN);
+    else      lv_obj_set_style_pad_right(tab_btns, ui::width() - 5 * tab_len, LV_PART_MAIN);
     for (int i = 0; i < 5; i++) {
       int cx = 1 + i * tab_len;
       const int cy = i * tab_len + (tab_len - 40) / 2;
@@ -241,6 +245,32 @@ void MainPanel::create_panel() {
       tab_labels[i] = l;
     }
     update_tab_labels();
+
+    lv_obj_t *stop = lv_btn_create(tab_btns);
+    lv_obj_add_flag(stop, LV_OBJ_FLAG_FLOATING);
+    lv_obj_set_size(stop, land ? 50 : tab_len - 4, land ? std::min<int>(tab_len - 8, 56) : 42);
+    if (land) lv_obj_align(stop, LV_ALIGN_TOP_LEFT, 6, 5 * tab_len + (tab_len - std::min<int>(tab_len - 8, 56)) / 2);
+    else      lv_obj_align(stop, LV_ALIGN_TOP_LEFT, 5 * tab_len + 2, 4);
+    lv_obj_set_style_radius(stop, 10, 0);
+    lv_obj_set_style_pad_all(stop, 0, 0);
+    lv_obj_set_style_shadow_width(stop, 0, 0);
+    lv_obj_set_style_bg_color(stop, lv_color_hex(TC_DANGER_DARK), 0);
+    lv_obj_set_style_border_width(stop, 1, 0);
+    lv_obj_set_style_border_color(stop, lv_color_hex(TC_DANGER), 0);
+    lv_obj_t *si = lv_img_create(stop);
+    lv_img_set_src(si, &emergency);
+    lv_img_set_zoom(si, 256 * 22 / emergency.header.w);
+    lv_obj_set_style_img_recolor(si, lv_color_white(), 0);
+    lv_obj_set_style_img_recolor_opa(si, LV_OPA_COVER, 0);
+    lv_obj_align(si, LV_ALIGN_CENTER, 0, -7);
+    lv_obj_t *sl = lv_label_create(stop);
+    lv_label_set_text(sl, "STOP");
+    lv_obj_set_style_text_font(sl, land ? &lv_font_montserrat_12 : &lv_font_montserrat_10, 0);
+    lv_obj_set_style_text_color(sl, lv_color_white(), 0);
+    lv_obj_align(sl, LV_ALIGN_CENTER, 0, 12);
+    lv_obj_add_event_cb(stop, [](lv_event_t *e) {
+      KUtils::emergency_stop(((MainPanel *)lv_event_get_user_data(e))->ws);
+    }, LV_EVENT_CLICKED, this);
   } else {
     lv_obj_set_style_bg_opa(tab_btns, LV_OPA_TRANSP, LV_PART_ITEMS);
     lv_obj_set_style_bg_opa(tab_btns, LV_OPA_COVER, LV_PART_ITEMS | LV_STATE_CHECKED);

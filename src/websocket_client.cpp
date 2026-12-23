@@ -189,6 +189,11 @@ int KWebSocketClient::send_jsonrpc(const std::string &method) {
 
 int KWebSocketClient::gcode_script(const std::string &gcode) {
   json cmd = {{ "script", gcode }};
+  if (on_script && on_script_done) {
+    const uint64_t me = id;
+    on_script(me, gcode);
+    return send_jsonrpc("printer.gcode.script", cmd, [this, me](json &) { on_script_done(me); });
+  }
   return send_jsonrpc("printer.gcode.script", cmd);
 }
 

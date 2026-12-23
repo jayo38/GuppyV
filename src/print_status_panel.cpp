@@ -939,7 +939,7 @@ void PrintStatusPanel::handle_callback(lv_event_t *event) {
       }
       lv_msgbox_close(obj);
     }, LV_EVENT_VALUE_CHANGED, this);
-    KUtils::style_lock_mbox(mbox, 90);
+    KUtils::style_lock_mbox(mbox);
     lv_obj_align(((lv_msgbox_t *)mbox)->text, LV_ALIGN_TOP_MID, 0, 0);
     lv_obj_t *btnm = lv_msgbox_get_btns(mbox);
     lv_obj_add_event_cb(btnm, [](lv_event_t *e) {

@@ -448,7 +448,7 @@ void WifiPanel::confirm_remove_network(const std::string &ssid, const std::strin
     self->wpa_event.send_command("SCAN");
   }, LV_EVENT_VALUE_CHANGED, this);
   pending_remove_nid = nid;
-  KUtils::style_lock_mbox(mbox, 90);
+  KUtils::style_lock_mbox(mbox);
 }
 
 void WifiPanel::handle_wpa_event(const std::string &event) {

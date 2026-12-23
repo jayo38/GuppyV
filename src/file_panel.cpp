@@ -3,6 +3,7 @@
 #include "config.h"
 #include "state.h"
 #include "utils.h"
+#include "portrait_ui.h"
 #include "spdlog/spdlog.h"
 
 #include <ctime>
@@ -86,7 +87,49 @@ FilePanel::FilePanel(lv_obj_t *parent)
     lv_obj_set_style_text_color(fname_label, lv_color_hex(TC_TITLE), 0);
     lv_obj_set_style_text_font(detail_label, &lv_font_montserrat_12, 0);
     lv_obj_set_style_text_color(detail_label, lv_color_hex(TC_TEXT2), 0);
+
+    no_thumb = pui_label(thumbnail_container, LV_SYMBOL_IMAGE, &lv_font_montserrat_24, TC_MUTED);
+    lv_obj_center(no_thumb);
+
+    if (ui::landscape()) {
+      lv_obj_set_flex_flow(file_cont, LV_FLEX_FLOW_COLUMN);
+      lv_obj_set_flex_align(file_cont, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+      lv_obj_set_style_pad_row(file_cont, 6, 0);
+      lv_obj_set_width(thumbnail_container, LV_PCT(100));
+      lv_obj_set_flex_grow(thumbnail_container, 1);
+      lv_obj_set_flex_grow(col, 0);
+      lv_obj_set_width(col, LV_PCT(100));
+      lv_obj_set_style_text_font(no_thumb, &lv_font_montserrat_36, 0);
+      lv_obj_set_style_text_font(fname_label, &lv_font_montserrat_16, 0);
+      lv_obj_set_height(fname_label, 20);   // una sola linea
+
+      stats = lv_obj_create(col);
+      lv_obj_remove_style_all(stats);
+      lv_obj_set_size(stats, LV_PCT(100), LV_SIZE_CONTENT);
+      static lv_coord_t sc[] = {LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
+      static lv_coord_t sr[] = {LV_GRID_CONTENT, LV_GRID_CONTENT, LV_GRID_TEMPLATE_LAST};
+      lv_obj_set_grid_dsc_array(stats, sc, sr);
+      lv_obj_set_style_pad_row(stats, 4, 0);
+      lv_obj_set_style_pad_column(stats, 8, 0);
+      const char *names[] = {"Time", "Weight", "Size", "Modified"};
+      for (int i = 0; i < 4; i++) {
+        lv_obj_t *cell = lv_obj_create(stats);
+        lv_obj_remove_style_all(cell);
+        lv_obj_set_height(cell, LV_SIZE_CONTENT);
+        lv_obj_set_flex_flow(cell, LV_FLEX_FLOW_COLUMN);
+        lv_obj_set_grid_cell(cell, LV_GRID_ALIGN_STRETCH, i % 2, 1, LV_GRID_ALIGN_START, i / 2, 1);
+        pui_label(cell, names[i], &lv_font_montserrat_10, TC_TEXT2);
+        stat_val[i] = pui_label(cell, "-", &lv_font_montserrat_14, TC_TITLE);
+      }
+      lv_obj_add_flag(stats, LV_OBJ_FLAG_HIDDEN);
+    }
   }
+}
+
+void FilePanel::set_detail(const char *txt) {
+  lv_label_set_text(detail_label, txt);
+  lv_obj_clear_flag(detail_label, LV_OBJ_FLAG_HIDDEN);
+  if (stats) lv_obj_add_flag(stats, LV_OBJ_FLAG_HIDDEN);
 }
 
 FilePanel::~FilePanel() {
@@ -135,7 +178,29 @@ void FilePanel::refresh_view(json &j, const std::string &gcode_path) {
   size_t raw_thumb_w = thumb_result.second.first;
   size_t raw_thumb_h = thumb_result.second.second;
 
-  lv_label_set_text(detail_label, detail.c_str());
+  set_detail(detail.c_str());
+  if (stats) {
+    std::string when = "-";
+    if (j["/result/modified"_json_pointer].is_number()) {
+      const std::time_t ts = j["/result/modified"_json_pointer].template get<std::time_t>();
+      char buf[32];
+      std::strftime(buf, sizeof buf, "%d %b %H:%M", std::localtime(&ts));
+      when = buf;
+    }
+    const std::string vals[] = {eta > 0 ? KUtils::eta_string(eta) : "-",
+      fweight > 0 ? fmt::format("{} g", fweight) : "-",
+      fmt::format("{} MB", KUtils::bytes_to_mb(j["result"]["size"].template get<size_t>())), when};
+    for (int i = 0; i < 4; i++) lv_label_set_text(stat_val[i], vals[i].c_str());
+    lv_obj_add_flag(detail_label, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_clear_flag(stats, LV_OBJ_FLAG_HIDDEN);
+  }
+#ifdef SIMULATOR
+  if (const char *t = getenv("GUPPY_SIM_THUMB")) { fullpath = t; raw_thumb_w = raw_thumb_h = 300; }
+#endif
+  if (no_thumb) {
+    if (fullpath.empty()) lv_obj_clear_flag(no_thumb, LV_OBJ_FLAG_HIDDEN);
+    else lv_obj_add_flag(no_thumb, LV_OBJ_FLAG_HIDDEN);
+  }
 
   if (!fullpath.empty()) {
     lv_obj_set_style_opa(thumbnail, LV_OPA_TRANSP, 0);
@@ -165,7 +230,7 @@ void FilePanel::show_loading(const std::string &gcode_path) {
   if (filename.string() != lv_label_get_text(fname_label)) {
     lv_label_set_text(fname_label, filename.string().c_str());
   }
-  lv_label_set_text(detail_label, "Loading...");
+  set_detail("Loading...");
   // Keep the previous thumbnail visible while metadata loads — refresh_view will
   // replace it once the RPC completes, avoiding a blank flash between files.
 }
@@ -174,7 +239,8 @@ void FilePanel::show_no_metadata() {
   // fname_label already set by show_loading — only update the detail.
   // Hide the thumbnail so we don't show a stale image from a previous file.
   lv_obj_set_style_opa(thumbnail, LV_OPA_TRANSP, 0);
-  lv_label_set_text(detail_label, "No metadata available");
+  if (no_thumb) lv_obj_clear_flag(no_thumb, LV_OBJ_FLAG_HIDDEN);
+  set_detail("No metadata available");
 }
 
 
