@@ -27,7 +27,9 @@ info() {
 }
 
 # Script de arranque actualizado (vigilante que sobrevive al update de Moonraker).
-if curl -fsSL --retry 2 -o /tmp/S90guppyscreen.descarga "https://raw.githubusercontent.com/$REPO/guppyv/kobra3/S90guppyscreen" && head -1 /tmp/S90guppyscreen.descarga | grep -q '^#!/bin/sh'; then
+# Solo en la Kobra 3: en las demas impresoras el arranque es de systemd (guppyv.service).
+INIT=/etc/init.d/S90guppyscreen
+if [ -e $INIT ] && curl -fsSL --retry 2 -o /tmp/S90guppyscreen.descarga "https://raw.githubusercontent.com/$REPO/guppyv/kobra3/S90guppyscreen" && head -1 /tmp/S90guppyscreen.descarga | grep -q '^#!/bin/sh'; then
   if ! cmp -s /tmp/S90guppyscreen.descarga /etc/init.d/S90guppyscreen; then
     cp /tmp/S90guppyscreen.descarga /etc/init.d/S90guppyscreen && chmod +x /etc/init.d/S90guppyscreen
   fi
@@ -76,4 +78,4 @@ sync
 moon
 st 100 "Installed, restarting..."
 sleep 1
-/etc/init.d/S90guppyscreen restart
+if [ -e $INIT ]; then $INIT restart; else systemctl restart guppyv; fi

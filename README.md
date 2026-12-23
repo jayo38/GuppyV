@@ -1,111 +1,102 @@
 # GuppyV
 
-**Pantalla táctil en vertical para la Anycubic Kobra 3 con Klipper.**
+**A light, modern touch screen for Klipper printers.** English | [Español](README.es.md)
 
-GuppyV convierte la pantalla de 4,3" de la Kobra 3 (480x272) en una interfaz **vertical** (272x480) pensada para el dedo: tarjetas grandes, temas, pitido al tocar, actualización desde la propia pantalla y **panel MMU para Happy Hare** (opcional).
+GuppyV is an alternative to KlipperScreen: big buttons made for fingers, everything set from the screen, and no desktop (X11) or Python running behind it. It fills the screen in landscape or portrait, and includes a full **MMU panel for Happy Hare**.
 
 <p align="center">
-  <img src="docs/guppyv/inicio.png" width="200">
-  <img src="docs/guppyv/mover.png" width="200">
-  <img src="docs/guppyv/fine-tune.png" width="200">
+  <img src="docs/guppyv/h-home.png" width="400">
+  <img src="docs/guppyv/h-print.png" width="400">
+  <img src="docs/guppyv/h-move.png" width="400">
+  <img src="docs/guppyv/h-mmu.png" width="400">
+  <img src="docs/guppyv/h-tune.png" width="400">
+  <img src="docs/guppyv/h-mesh.png" width="400">
 </p>
 <p align="center">
-  <img src="docs/guppyv/consola.png" width="200">
-  <img src="docs/guppyv/calibracion.png" width="200">
-  <img src="docs/guppyv/macros.png" width="200">
-</p>
-<p align="center">
-  <img src="docs/guppyv/impresion.png" width="200">
-  <img src="docs/guppyv/mmu.png" width="200">
+  <img src="docs/guppyv/inicio.png" width="190">
+  <img src="docs/guppyv/mover.png" width="190">
+  <img src="docs/guppyv/impresion.png" width="190">
+  <img src="docs/guppyv/mmu.png" width="190">
 </p>
 
-## Instalación rápida
+## Install
 
-En la impresora (Debian con Klipper/Kalico + Moonraker), por SSH:
+You need Klipper (or Kalico) with Moonraker, a Debian-based system with systemd (MainsailOS, Raspberry Pi OS, Armbian...), and a touch screen. Connect to the printer by SSH and paste one line:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/jayo38/GuppyV/guppyv/universal/install.sh | sudo sh
+```
+
+The installer finds your screen, uses its full resolution, and keeps the orientation KlipperScreen had. The first time, touch the 3 crosses to calibrate. That's all.
+
+**KlipperScreen is not removed, only switched off.** It comes back by itself if GuppyV cannot start, or when you uninstall:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/jayo38/GuppyV/guppyv/universal/install.sh | sudo sh -s uninstall
+```
+
+**Anycubic Kobra 3** running Debian + Klipper on its original board (as root):
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/jayo38/GuppyV/guppyv/kobra3/install.sh | sh
 ```
 
-Descarga la última versión de [Releases](https://github.com/jayo38/GuppyV/releases/latest), la instala en `/root/guppyscreen/` con su arranque automático y la lanza. La primera vez pide calibrar el táctil (3 cruces).
+## Set everything from the screen
 
-## Qué tiene
+- **Settings > System:** resolution (the recommended one is marked), rotation, theme (Dark / Medium / Light), accent color, brightness and display sleep. If a new resolution or rotation doesn't work, GuppyV goes back to the previous one after 15 seconds.
+- **Settings > WiFi, Printers, Spoolman.**
+- **Settings > Update GuppyV:** downloads the latest version and restarts.
 
-- Interfaz **vertical** completa: inicio con el estado real de la impresora (Ready, Printing, Paused, Offline…), temperaturas y botones grandes, aviso con progreso y ETA al imprimir, Mover con joystick XY y barra Z, Extruir, Fine Tune, Z-Offset, ventiladores/LED, Consola con teclado, Macros, Archivos, estado de impresión y Ajustes.
-- **Temas** Dark (por defecto) / Medium / Light y color de acento en Ajustes.
-- **Pitido** al tocar usando el zumbador de la placa.
-- **Update GuppyV** en Ajustes: baja la última versión de este repo y se reinicia sola.
-- **Panel MMU (Happy Hare)**: ver más abajo. Solo aparece si la impresora tiene MMU.
-- Si se cae, se relanza sola (vigilante en el init script).
-- En horizontal sigue funcionando como el GuppyScreen original.
+## What it does
 
-## Con MMU o sin MMU (mismo archivo)
+- **Home:** real printer status, temperatures, chart (landscape), print progress and ETA.
+- **Move, Extrude, Fans, Preheat** (PLA, PETG, ABS/ASA and TPU, editable).
+- **Print:** file list with thumbnails, pause, cancel, exclude objects and live fine tuning.
+- **Tune:** speed, flow, Z offset, bed mesh with 3D view, calibrations, LEDs and power.
+- **Macros** with favorites and **Console** with keyboard.
+- **MMU (Happy Hare):** appears by itself if your printer has one. Load, unload, eject, recover, edit each gate (material, color, spool) and see why it paused.
 
-Hay **una sola descarga** para las dos opciones. Al arrancar, GuppyV pregunta a Moonraker si existe Happy Hare (`mmu`):
+## Screens and boards
 
-- **Sin MMU**: el cuarto botón de inicio es el de **LED** y no verás nada del MMU.
-- **Con MMU** (Happy Hare instalado): ese botón pasa a ser **MMU** (los LED siguen en la pestaña Tune), con:
-  - Gates en tarjetas: tocar = seleccionar; mantener pulsado = editar material, color, estado y bobina de Spoolman.
-  - Bypass (también editable con pulsación larga).
-  - Cargar / descargar / expulsar / home / recover.
-  - Puntos verdes = sensores de filamento activos.
-  - Si no hay Spoolman, el selector de bobinas indica "not available".
+| | Status |
+|---|---|
+| Anycubic Kobra 3, 272x480 portrait | Used daily |
+| BTT Manta M4P + CB1 | Tested in a 272x480 window; full screen is new in v16.2.0 |
+| 480x320, 800x480, 1024x600, 1280x720 and their portrait versions | New in v16.2.0, checked in the simulator |
 
-No hay que configurar nada: si instalas o quitas Happy Hare, basta con reiniciar GuppyV.
+It needs an ARM board able to run 32-bit programs (the installer checks it before changing anything) and a screen available as `/dev/fb0`. If something looks wrong on yours, please [open an issue](https://github.com/jayo38/GuppyV/issues) with a photo and this log:
 
-## Hardware probado
+```sh
+curl -fsSL https://raw.githubusercontent.com/jayo38/GuppyV/guppyv/universal/install.sh | sudo sh -s log
+```
 
-- Anycubic Kobra 3 (Rockchip) con Debian y Kalico/Klipper + Moonraker arrancando desde pendrive.
-- Pantalla 480x272, `/dev/fb0` 32 bpp, táctil `/dev/input/event0`.
-- MMU: Happy Hare 4.2 con una EBB42 por USB.
+<details>
+<summary>Options for unusual hardware</summary>
 
-## Compilar
+Write them after `sudo`, for example `| sudo TOUCH=/dev/input/event2 sh`:
 
-Cross-compilación a ARM de 32 bits (hf), binario estático:
+- `SCREEN=/dev/fb1`: another screen.
+- `TOUCH=/dev/input/event2`: another touch device.
+- `PORT=7126`: another Moonraker port.
+- `KS=name`: the service that uses the screen now, if it isn't KlipperScreen.
+</details>
+
+## Build
 
 ```sh
 sudo apt-get install gcc-arm-linux-gnueabihf g++-arm-linux-gnueabihf cmake git
 git clone --recurse-submodules https://github.com/jayo38/GuppyV.git
 cd GuppyV
 (cd spdlog && git apply ../patches/0002-spdlog_fmt_initializer_list.patch)
-(cd lvgl && git apply ../patches/0003-lvgl-dpi-text-scale.patch && git apply ../patches/0004-lvgl-kobra3-vertical.patch)
+(cd lvgl && git apply ../patches/0003-lvgl-dpi-text-scale.patch)
 
 export CROSS_COMPILE=arm-linux-gnueabihf- CC=arm-linux-gnueabihf-gcc CXX=arm-linux-gnueabihf-g++
-export GUPPY_SMALL_SCREEN=1 EVDEV_CALIBRATE=1 GUPPYSCREEN_VERSION=GuppyV-vN
+export GUPPY_SMALL_SCREEN=1 EVDEV_CALIBRATE=1 GUPPYSCREEN_VERSION=GuppyV-dev
 make wpaclient && make libhv.a && make libspdlog.a && make -j2
-arm-linux-gnueabihf-strip -o guppyscreen build/bin/guppyscreen
 ```
 
-> Los submódulos deben estar en las versiones del commit base (`062bf5c`). Si algún parche de LVGL falla, revisa que el submódulo no tenga ya cambios.
+Simulator (Linux or WSL): `./sim.sh`. For another size: `GUPPY_SIM_SIZE=800x480 ./sim.sh`.
 
-## Instalar a mano
+## Credits and license
 
-1. Descarga `guppyscreen` de [Releases](https://github.com/jayo38/GuppyV/releases/latest) y copia `kobra3/guppyconfig_base.json` (renómbralo a `guppyconfig.json`) a `/root/guppyscreen/`.
-2. Copia `kobra3/guppy.sh` y `kobra3/S90guppyscreen` (init script con vigilante que relanza Guppy si se cae).
-3. Pantalla en vertical: `"display_rotate": 3`. Al cambiarlo hay que recalibrar el táctil (3 cruces).
-4. Edita `guppyconfig.json` solo con Guppy parado.
-
-## Actualizar desde la pantalla
-
-En **Ajustes → Update GuppyV** la pantalla ejecuta `/root/guppyscreen/update.sh`, que:
-
-1. Descarga el último `guppyscreen` de las [Releases](https://github.com/jayo38/GuppyV/releases/latest) de este repo (y la última versión del propio `update.sh`).
-2. Si es igual al instalado, no hace nada.
-3. Si es nuevo, guarda el actual como `guppyscreen.anterior`, lo sustituye y reinicia Guppy.
-
-El registro queda en `/tmp/guppyv_update.log`. También se puede lanzar a mano: `sh /root/guppyscreen/update.sh`.
-
-Para la primera instalación, copia también `kobra3/update.sh` a `/root/guppyscreen/`.
-
-Para publicar una versión nueva basta con subir un tag (`git tag vN && git push origin vN`): GitHub Actions compila el binario ARM y crea la Release con `guppyscreen` y `update.sh`.
-
-## Simulador (WSL / Linux)
-
-```sh
-./sim.sh          # compila y lanza la ventana vertical
-./shot.sh out.png # captura automática (para revisar diseño)
-```
-
-## Agradecimientos y licencia
-
-GPL-3.0, igual que el proyecto original (ver [LICENSE](LICENSE)). Todo el mérito del programa base es de [ballaswag](https://github.com/ballaswag/guppyscreen) y [coreflake1](https://github.com/coreflake1/guppyscreen) y de LVGL. GuppyV parte de su trabajo: gracias a los dos. README original: [README.upstream.md](README.upstream.md).
+GPL-3.0, like the original project (see [LICENSE](LICENSE)). GuppyV is built on GuppyScreen by [ballaswag](https://github.com/ballaswag/guppyscreen) and [coreflake1](https://github.com/coreflake1/guppyscreen), and on LVGL. Thank you! Original README: [README.upstream.md](README.upstream.md).

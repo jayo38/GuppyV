@@ -407,11 +407,21 @@ SysInfoPanel::SysInfoPanel()
     lv_obj_align(l, LV_ALIGN_LEFT_MID, 0, 0);
     lv_obj_align(r == res_cont ? res_dd : rot_dd, LV_ALIGN_RIGHT_MID, 0, 0);
   }
-  lv_dropdown_set_options(rot_dd, "0°\n90°\n180°\n270°");
+  // recommended_rotate lo pone el instalador universal al detectar la pantalla
+  auto rec = Config::get_instance()->get_json("/recommended_rotate");
+  std::string rots;
+  for (int i = 0; i < 4; i++) {
+    rots += fmt::format("{}{}°{}", i ? "\n" : "", i * 90,
+      rec.is_number_integer() && rec.get<int>() == i ? " (recommended)" : "");
+  }
+  lv_dropdown_set_options(rot_dd, rots.c_str());
   lv_dropdown_set_selected(rot_dd, DisplayConfig::rotation());
+  static std::string rot_text, res_text;   // cerrada, la lista ensena solo el valor
+  rot_text = fmt::format("{}°", DisplayConfig::rotation() * 90);
+  lv_dropdown_set_text(rot_dd, rot_text.c_str());
   std::string sizes;
   for (auto &s : DisplayConfig::sizes(DisplayConfig::rotation())) {
-    sizes += fmt::format("{}{}x{}", sizes.empty() ? "Auto " : "\n", s.w, s.h);
+    sizes += fmt::format("{}{}x{}{}", sizes.empty() ? "" : "\n", s.w, s.h, s.recommended ? " (recommended)" : "");
   }
   if (sizes.empty()) {
     lv_obj_add_flag(res_cont, LV_OBJ_FLAG_HIDDEN);
@@ -419,6 +429,11 @@ SysInfoPanel::SysInfoPanel()
   } else {
     lv_dropdown_set_options(res_dd, sizes.c_str());
     lv_dropdown_set_selected(res_dd, DisplayConfig::current_size());
+  {
+    const auto all = DisplayConfig::sizes(DisplayConfig::rotation());
+    if (!all.empty()) res_text = fmt::format("{}x{}", all[DisplayConfig::current_size()].w, all[DisplayConfig::current_size()].h);
+    lv_dropdown_set_text(res_dd, res_text.c_str());
+  }
   }
   lv_obj_add_event_cb(res_dd, &SysInfoPanel::_handle_callback, LV_EVENT_VALUE_CHANGED, this);
   lv_obj_add_event_cb(rot_dd, &SysInfoPanel::_handle_callback, LV_EVENT_VALUE_CHANGED, this);
