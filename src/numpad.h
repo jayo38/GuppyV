@@ -14,7 +14,7 @@ class Numpad {
   /* void handle_defocused(lv_event_t *event); */
   /* initial >= 0 pre-fills the input field (useful for showing current set temp
    * so the user can adjust rather than retype). Pass -1 (default) for blank. */
-  void foreground_reset(int initial = -1);
+  void foreground_reset(int initial = -1, lv_obj_t *anchor = NULL);   // anchor: tarjeta pulsada
   void hide();
 
   static void _handle_input(lv_event_t *event) {
@@ -30,6 +30,7 @@ class Numpad {
  private:
   lv_obj_t *edit_cont;
   lv_obj_t *input;
+  lv_obj_t *title = NULL;   // horizontal: baja el campo a la altura de la tarjeta
   lv_obj_t *kb;
   std::function<void(double)> ready_cb;
   bool field_changed_this_press = false; // set by textarea VALUE_CHANGED; cleared per keyboard press

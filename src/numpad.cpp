@@ -73,6 +73,17 @@ Numpad::Numpad(lv_obj_t *parent)
     lv_label_set_text(xl, LV_SYMBOL_CLOSE);
     lv_obj_set_style_text_color(xl, lv_color_white(), 0);
     lv_obj_center(xl);
+    if (ui::landscape()) {
+      title = lv_obj_create(edit_cont);
+      lv_obj_remove_style_all(title);
+      lv_obj_move_to_index(title, 0);
+      lv_obj_set_size(title, LV_PCT(100), 30);
+      lv_obj_t *tl = lv_label_create(title);
+      lv_label_set_text(tl, "Enter temperature:");
+      lv_obj_set_style_text_font(tl, &lv_font_montserrat_16, 0);
+      lv_obj_set_style_text_color(tl, lv_color_hex(TC_TITLE), 0);
+      lv_obj_align(tl, LV_ALIGN_LEFT_MID, 4, 0);
+    }
     lv_obj_add_event_cb(x, [](lv_event_t *e) {
       Numpad *np = (Numpad*)e->user_data;
       lv_obj_add_flag(np->edit_cont, LV_OBJ_FLAG_HIDDEN);
@@ -196,7 +207,7 @@ void Numpad::hide() {
   lv_textarea_set_text(input, "");
 }
 
-void Numpad::foreground_reset(int initial) {
+void Numpad::foreground_reset(int initial, lv_obj_t *anchor) {
   spdlog::trace("resetting foreground with initial {}", initial);
   if (initial > 0) {
     // Kobra: campo vacío al abrir; el valor actual se ve en gris de fondo
@@ -212,4 +223,12 @@ void Numpad::foreground_reset(int initial) {
   field_changed_this_press = false;  // lv_textarea_set_text fires VALUE_CHANGED; clear it so it doesn't bleed into the first key press
   lv_obj_clear_flag(edit_cont, LV_OBJ_FLAG_HIDDEN);
   lv_obj_move_foreground(edit_cont);
+  if (title != NULL && anchor != NULL) {   // el campo, centrado con la tarjeta de temperatura
+    lv_obj_update_layout(edit_cont);
+    lv_area_t a, e;
+    lv_obj_get_coords(anchor, &a);
+    lv_obj_get_coords(edit_cont, &e);
+    const int h = (a.y1 + a.y2) / 2 - e.y1 - ui::px(21 + 8 + 8);
+    (lv_obj_set_height)(title, std::max<int>(h, ui::px(18)));
+  }
 }

@@ -28,6 +28,8 @@ class Selector {
   void set_accent(lv_color_t c);
   // botones grandes que llenan el hueco, repartidos en filas de `cols`
   void make_tiles(int cols, const lv_font_t *font = &lv_font_montserrat_16);
+  // horizontal: ancho de la columna de numeros de Move
+  static lv_coord_t tiles_width() { return LV_CLAMP(142, ui::width() * 28 / 100, 175); }
   lv_obj_t *get_selector();
   lv_obj_t *get_label();
   uint32_t get_selected_idx();

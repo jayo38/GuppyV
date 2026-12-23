@@ -3,7 +3,6 @@
 #include "spdlog/spdlog.h"
 
 #include <limits>
-
 Selector::Selector(lv_obj_t *parent,
 		   const char *label_text,
 		   std::vector<const char*> m,

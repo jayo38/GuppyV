@@ -100,6 +100,12 @@ FineTunePanel::FineTunePanel(KWebSocketClient &websocket_client, std::mutex &l)
       lv_label_set_text(hint, LV_SYMBOL_REFRESH " reset");
       lv_obj_set_style_text_font(hint, &lv_font_montserrat_12, 0);
       lv_obj_set_style_text_color(hint, lv_color_hex(TC_TEXT2), 0);
+      /* sombra suave: que se note que se pulsa */
+      lv_obj_set_style_bg_color(hint, lv_color_hex(TC_CARD), 0);
+      lv_obj_set_style_bg_opa(hint, LV_OPA_COVER, 0);
+      lv_obj_set_style_radius(hint, LV_RADIUS_CIRCLE, 0);
+      lv_obj_set_style_pad_hor(hint, 10, 0);
+      lv_obj_set_style_pad_ver(hint, 2, 0);
       lv_obj_align(hint, LV_ALIGN_CENTER, 0, 12);
       lv_obj_add_flag(vc, LV_OBJ_FLAG_CLICKABLE);
       lv_obj_add_event_cb(vc, [](lv_event_t *ev) {
@@ -119,15 +125,15 @@ FineTunePanel::FineTunePanel(KWebSocketClient &websocket_client, std::mutex &l)
     if (ui::landscape()) {
       /* Horizontal: los pasos arriba (3 + 3), una columna por ajuste [+ valor -] y Back abajo */
       const bool low = ui::height() < 320;
-      static lv_coord_t l_row[] = {60, LV_GRID_FR(1), 44, LV_GRID_FR(1), 42, LV_GRID_TEMPLATE_LAST};
-      static lv_coord_t s_row[] = {50, LV_GRID_FR(1), 38, LV_GRID_FR(1), 34, LV_GRID_TEMPLATE_LAST};
+      static lv_coord_t l_row[] = {66, LV_GRID_FR(1), 48, LV_GRID_FR(1), 8, 42, LV_GRID_TEMPLATE_LAST};
+      static lv_coord_t s_row[] = {53, LV_GRID_FR(1), 38, LV_GRID_FR(1), 2, 32, LV_GRID_TEMPLATE_LAST};
       static lv_coord_t l_col[] = {LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
       lv_obj_set_grid_dsc_array(panel_cont, l_col, low ? s_row : l_row);
       lv_obj_set_style_pad_all(panel_cont, low ? 8 : 10, 0);
       lv_obj_set_style_pad_row(panel_cont, low ? 4 : 8, 0);
-      lv_obj_set_style_pad_column(panel_cont, 8, 0);
-      zoffset_selector.make_tiles(3, &lv_font_montserrat_14);
-      multipler_selector.make_tiles(3, &lv_font_montserrat_14);
+      lv_obj_set_style_pad_column(panel_cont, 12, 0);
+      zoffset_selector.make_tiles(3);
+      multipler_selector.make_tiles(3);
       lv_obj_set_grid_cell(zoffset_selector.get_container(), LV_GRID_ALIGN_STRETCH, 0, 3, LV_GRID_ALIGN_STRETCH, 0, 1);
       lv_obj_set_grid_cell(multipler_selector.get_container(), LV_GRID_ALIGN_STRETCH, 3, 3, LV_GRID_ALIGN_STRETCH, 0, 1);
       lv_obj_set_style_pad_right(zoffset_selector.get_container(), 6, 0);
@@ -141,7 +147,7 @@ FineTunePanel::FineTunePanel(KWebSocketClient &websocket_client, std::mutex &l)
         lv_obj_align(lb, LV_ALIGN_CENTER, 0, low ? -8 : -10);
         lv_obj_align(lv_obj_get_child(vals[c]->get_container(), 2), LV_ALIGN_CENTER, 0, low ? 11 : 13);
       }
-      lv_obj_set_grid_cell(back_btn.get_container(), LV_GRID_ALIGN_STRETCH, 0, 6, LV_GRID_ALIGN_STRETCH, 4, 1);
+      lv_obj_set_grid_cell(back_btn.get_container(), LV_GRID_ALIGN_STRETCH, 0, 6, LV_GRID_ALIGN_STRETCH, 5, 1);
     }
     ws.register_notify_update(this);
     return;

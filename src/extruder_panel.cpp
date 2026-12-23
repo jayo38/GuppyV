@@ -6,6 +6,7 @@
 #include "spdlog/spdlog.h"
 
 #include <algorithm>
+#include <cstring>
 #include <limits>
 
 // How close (in C) the hotend must be to the target before we fire a pending
@@ -211,7 +212,8 @@ ExtruderPanel::ExtruderPanel(KWebSocketClient &websocket_client,
     if (ui::landscape()) {
       /* Horizontal: los tres ajustes, grandes, a la izquierda; temperatura y botones a la derecha */
       static lv_coord_t l_row[] = {LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
-      static lv_coord_t l_col[] = {LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
+      static lv_coord_t l_col[] = {0, LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
+      l_col[0] = (ui::width() - 34) * 43 / 100;   // algo menos que los botones de accion
       lv_obj_set_grid_dsc_array(panel_cont, l_col, l_row);
       lv_obj_set_style_pad_column(panel_cont, 14, 0);
       lv_obj_set_style_pad_row(panel_cont, 12, 0);
@@ -231,7 +233,6 @@ ExtruderPanel::ExtruderPanel(KWebSocketClient &websocket_client,
       lv_obj_set_grid_dsc_array(right, r_col, r_row);
       lv_obj_set_style_pad_gap(right, 8, 0);
       lv_obj_set_parent(extruder_temp.get_sensor(), right);
-      extruder_temp.hide_name();   // el icono basta y el nombre no cabe
       lv_obj_set_grid_cell(extruder_temp.get_sensor(), LV_GRID_ALIGN_STRETCH, 0, 2, LV_GRID_ALIGN_STRETCH, 0, 1);
       ButtonContainer *act[] = {&extrude_btn, &retract_btn, &load_btn, &unload_btn, &cooldown_btn, &back_btn};
       for (int i = 0; i < 6; i++) {
@@ -249,7 +250,26 @@ ExtruderPanel::ExtruderPanel(KWebSocketClient &websocket_client,
     }
   }
 
-  // Aviso de ocupado: una tarjeta opaca sobre los ajustes (bloqueados mientras
+  if (ui::landscape()) {
+    // Horizontal: el circulo y una palabra dentro de la tarjeta de temperatura, junto al icono
+    busy_card = lv_obj_create(extruder_temp.get_sensor());
+    lv_obj_remove_style_all(busy_card);
+    lv_obj_add_flag(busy_card, LV_OBJ_FLAG_FLOATING | LV_OBJ_FLAG_HIDDEN);
+    lv_obj_clear_flag(busy_card, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_size(busy_card, 110, 28);
+    lv_obj_align(busy_card, LV_ALIGN_LEFT_MID, 38, -2);
+    busy_spinner = lv_spinner_create(busy_card, 1000, 60);
+    lv_obj_set_size(busy_spinner, 24, 24);
+    lv_obj_align(busy_spinner, LV_ALIGN_LEFT_MID, 0, 0);
+    lv_obj_set_style_arc_width(busy_spinner, 3, LV_PART_MAIN);
+    lv_obj_set_style_arc_width(busy_spinner, 3, LV_PART_INDICATOR);
+    lv_obj_set_style_arc_color(busy_spinner, lv_color_hex(TC_ORANGE), LV_PART_INDICATOR);
+    busy_label = lv_label_create(busy_card);
+    lv_obj_set_style_text_font(busy_label, &lv_font_montserrat_12, 0);
+    lv_obj_set_style_text_color(busy_label, lv_color_hex(TC_TEXT2), 0);
+    lv_obj_align(busy_label, LV_ALIGN_LEFT_MID, 31, 0);
+  } else {
+  // Vertical: una tarjeta opaca sobre los ajustes (bloqueados mientras
   // tanto), con el circulo arriba y el texto debajo. No tapa Cooldown, que cancela.
   busy_card = lv_obj_create(panel_cont);
   lv_obj_add_flag(busy_card, LV_OBJ_FLAG_FLOATING | LV_OBJ_FLAG_HIDDEN);
@@ -259,11 +279,8 @@ ExtruderPanel::ExtruderPanel(KWebSocketClient &websocket_client,
   lv_obj_set_style_pad_row(busy_card, 14, 0);
   lv_obj_set_flex_flow(busy_card, LV_FLEX_FLOW_COLUMN);
   lv_obj_set_flex_align(busy_card, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-  const lv_coord_t busy_col = (ui::width() - 34) / 2;   // horizontal: ancho de la columna de ajustes
-  const lv_coord_t busy_w = ui::landscape() ? std::min<lv_coord_t>(busy_col, 230) : 230;
-  lv_obj_set_size(busy_card, busy_w, 172);
-  if (ui::landscape()) lv_obj_align(busy_card, LV_ALIGN_LEFT_MID, (busy_col - busy_w) / 2, 0);
-  else lv_obj_align(busy_card, LV_ALIGN_TOP_MID, 0, 56);
+  lv_obj_set_size(busy_card, 230, 172);
+  lv_obj_align(busy_card, LV_ALIGN_TOP_MID, 0, 56);
 
   busy_spinner = lv_spinner_create(busy_card, 1000, 60);
   lv_obj_set_size(busy_spinner, 72, 72);
@@ -276,6 +293,7 @@ ExtruderPanel::ExtruderPanel(KWebSocketClient &websocket_client,
   lv_obj_set_style_text_align(busy_label, LV_TEXT_ALIGN_CENTER, 0);
   lv_obj_set_style_text_font(busy_label, &lv_font_montserrat_14, 0);
   lv_obj_set_style_text_color(busy_label, lv_color_hex(TC_WHITE), 0);
+  }
 
   ws.register_notify_update(this);
 
@@ -517,6 +535,19 @@ void ExtruderPanel::refresh_button_state() {
     }
   }
 
+  if (ui::landscape()) extruder_temp.show_name(!busy);   // el aviso ocupa el sitio del nombre
+
+  // el mismo boton cancela: que lo diga
+  const char *cool = load_active ? "Stop" : pending_kind != PA_NONE ? "Cancel" : "Cooldown";
+  if (strcmp(lv_label_get_text(cooldown_btn.get_label()), cool) != 0) cooldown_btn.set_text(cool);
+  if (ui::landscape()) {   // los ajustes no cambian lo que ya esta en marcha
+    for (Selector *s : {&temp_selector, &length_selector, &speed_selector}) {
+      lv_obj_set_style_opa(s->get_container(), busy ? LV_OPA_50 : LV_OPA_COVER, 0);
+      if (busy) lv_obj_add_state(s->get_selector(), LV_STATE_DISABLED);
+      else lv_obj_clear_state(s->get_selector(), LV_STATE_DISABLED);
+    }
+  }
+
   update_busy_caption();
 }
 
@@ -525,11 +556,18 @@ void ExtruderPanel::update_busy_caption() {
     return;
   }
 
+  if (ui::landscape()) {   // la temperatura y la meta ya se ven al lado
+    const std::string t = load_active ? fmt::format("{}/{} mm", LOAD_TOTAL_MM - load_remaining_mm, LOAD_TOTAL_MM)
+      : pending_kind != PA_NONE ? "Heating" : "Working";
+    if (t != lv_label_get_text(busy_label)) lv_label_set_text(busy_label, t.c_str());
+    return;
+  }
+
   if (load_active) {
     // Show progress + how to stop, so the slow feed never looks like a hang.
     int done = LOAD_TOTAL_MM - load_remaining_mm;
     lv_label_set_text(busy_label,
-      fmt::format("Loading filament {}/{} mm\nTap Cooldown to stop",
+      fmt::format("Loading filament {}/{} mm\nTap Stop to end",
         done, LOAD_TOTAL_MM).c_str());
     lv_obj_clear_flag(busy_label, LV_OBJ_FLAG_HIDDEN);
   } else if (pending_kind != PA_NONE) {

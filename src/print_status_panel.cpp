@@ -336,6 +336,12 @@ PrintStatusPanel::PrintStatusPanel(KWebSocketClient &websocket_client,
       lv_obj_set_size(b->get_container(), 10, 44);
       lv_obj_set_flex_grow(b->get_container(), b == &emergency_btn ? 4 : 3);   // STOP lleva icono
     }
+    {   // Objects se usa poco: amarillo apagado sobre gris
+      const lv_color_t y = lv_color_hex(TC_WARN), g = lv_color_hex(TC_TEXT2);
+      lv_obj_set_style_bg_color(objects_btn.get_container(), lv_color_hex(TC_CARD), 0);
+      lv_obj_set_style_border_color(objects_btn.get_container(), lv_color_mix(y, lv_color_hex(TC_BORDER), 50), 0);
+      lv_obj_set_style_text_color(objects_btn.get_label(), lv_color_mix(y, g, 120), 0);
+    }
     lv_obj_set_style_pad_column(emergency_btn.get_container(), 4, 0);
     lv_obj_set_style_bg_color(emergency_btn.get_container(), lv_color_hex(TC_DANGER_DARK), 0);   // como el STOP de la barra
     lv_obj_set_style_border_color(emergency_btn.get_container(), lv_color_hex(TC_DANGER), 0);

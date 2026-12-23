@@ -171,6 +171,7 @@ SensorContainer::SensorContainer(KWebSocketClient &c,
 
   if (ui::modern()) {
     lv_obj_set_width(sensor_label, 96);
+    lv_obj_align(sensor_label, LV_ALIGN_LEFT_MID, 38, -2);   // centrado aunque la tarjeta crezca
     lv_obj_set_width(value_label, 52);
     lv_obj_align(value_label, LV_ALIGN_RIGHT_MID, -68, -2);
     lv_obj_align(divider_label, LV_ALIGN_RIGHT_MID, -56, -2);
@@ -316,6 +317,6 @@ void SensorContainer::handle_edit(lv_event_t *e) {
       });
     /* Pre-fill the numpad with the current target so the user can adjust
      * from the existing value instead of retyping from scratch. */
-    numpad.foreground_reset(target);
+    numpad.foreground_reset(target, sensor_cont);
   }
 }

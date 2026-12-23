@@ -81,13 +81,13 @@ HomingPanel::HomingPanel(KWebSocketClient &websocket_client, std::mutex &lock)
     const bool land = ui::landscape();
     const lv_coord_t area = ui::height() - 20 - 54 - 6;   // horizontal: alto libre sobre los botones
     const lv_coord_t joy_d = !land ? (ui::roomy() ? 176 : 168)
-      : std::max(168, std::min({area - 22, ui::width() - 295, 270}));
+      : std::max(156, std::min({area - 24, ui::width() - 312, 240}));
     // hueco sobre los mandos: el titulo y el nombre del eje, y el resto repartido
     const lv_coord_t joy_top = std::min(area - joy_d, 22 + std::max(0, (area - 22 - joy_d) / 2));
-    const lv_coord_t third = (joy_d + 16) / 3;
     /* izquierda: los mandos, que mandan; derecha: velocidad y distancia, mas discretas */
     static lv_coord_t l_row[] = {LV_GRID_FR(1), LV_GRID_FR(1), 54, LV_GRID_TEMPLATE_LAST};
-    static lv_coord_t l_col[] = {third, third, third, 64, LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
+    static lv_coord_t l_col[] = {LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_FR(1), 64, 0, LV_GRID_TEMPLATE_LAST};
+    l_col[4] = Selector::tiles_width() + 10;
     lv_obj_set_grid_dsc_array(homing_cont, land ? l_col : p_col, land ? l_row : p_row);
     lv_obj_set_style_pad_all(homing_cont, 10, 0);
     lv_obj_set_style_pad_row(homing_cont, 6, 0);
@@ -107,8 +107,9 @@ HomingPanel::HomingPanel(KWebSocketClient &websocket_client, std::mutex &lock)
       lv_obj_remove_style_all(side);
       lv_obj_clear_flag(side, LV_OBJ_FLAG_SCROLLABLE);
       lv_obj_set_grid_cell(side, LV_GRID_ALIGN_STRETCH, 4, 1, LV_GRID_ALIGN_START, 0, 2);
-      lv_obj_set_height(side, joy_d + 22);
-      lv_obj_set_style_translate_y(side, ui::px(joy_top - 22), 0);
+      const lv_coord_t side_h = std::min<lv_coord_t>(area, 248);
+      lv_obj_set_height(side, side_h);
+      lv_obj_set_style_translate_y(side, ui::px(LV_CLAMP(0, joy_top - 11 + (joy_d - side_h) / 2, area - side_h)), 0);
       lv_obj_set_style_pad_left(side, 10, 0);
       lv_obj_set_style_pad_row(side, 12, 0);
       lv_obj_set_flex_flow(side, LV_FLEX_FLOW_COLUMN);
@@ -188,7 +189,7 @@ HomingPanel::HomingPanel(KWebSocketClient &websocket_client, std::mutex &lock)
     if (land) {   // zonas de toque a la medida del mando
       const lv_coord_t t = joy_d * 3 / 10;
       for (ButtonContainer *b : {&y_up_btn, &y_down_btn, &x_down_btn, &x_up_btn}) lv_obj_set_size(b->get_container(), t, t);
-      lv_obj_set_size(home_xy_btn.get_container(), joy_d / 3, joy_d / 3);
+      lv_obj_set_size(home_xy_btn.get_container(), joy_d * 3 / 10, joy_d * 3 / 10);
     }
 
     flat(z_down_btn, zcap, LV_ALIGN_TOP_MID, 0, 4, lv_color_hex(TC_TITLE));
