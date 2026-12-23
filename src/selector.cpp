@@ -166,6 +166,37 @@ void Selector::set_selected_idx(uint32_t idx) {
   sync_slider();
 }
 
+void Selector::make_tiles(int cols, const lv_font_t *font) {
+  tile_map.clear();
+  for (size_t i = 0; i < map.size(); i++) {
+    if (i > 0 && i % cols == 0 && map[i][0] != '\0') tile_map.push_back("\n");
+    tile_map.push_back(map[i]);
+  }
+  const int n = (int)map.size() - 1, fill = (cols - n % cols) % cols;
+  for (int i = 0; i < fill; i++) tile_map.insert(tile_map.end() - 1, " ");   // hueco: iguala el ancho de la ultima fila
+  lv_btnmatrix_set_map(btnm, &tile_map[0]);   // borra los marcados
+  lv_btnmatrix_set_btn_ctrl_all(btnm, LV_BTNMATRIX_CTRL_CHECKABLE);
+  lv_btnmatrix_set_one_checked(btnm, true);
+  for (int i = 0; i < fill; i++) lv_btnmatrix_set_btn_ctrl(btnm, n + i, LV_BTNMATRIX_CTRL_HIDDEN);
+  if (selector_idx < map.size()) lv_btnmatrix_set_btn_ctrl(btnm, selector_idx, LV_BTNMATRIX_CTRL_CHECKED);
+
+  lv_obj_set_height(cont, 40);   // lo estira quien lo coloca
+  lv_obj_set_height(btnm, 20);
+  lv_obj_set_flex_grow(btnm, 1);
+  lv_obj_set_style_text_font(label, &lv_font_montserrat_14, 0);
+  lv_obj_set_style_bg_opa(btnm, LV_OPA_TRANSP, LV_PART_MAIN);
+  lv_obj_set_style_border_width(btnm, 0, LV_PART_MAIN);
+  lv_obj_set_style_pad_all(btnm, 0, LV_PART_MAIN);
+  lv_obj_set_style_pad_gap(btnm, 6, LV_PART_MAIN);
+  lv_obj_set_style_bg_color(btnm, lv_color_hex(TC_CARD), LV_PART_ITEMS);
+  lv_obj_set_style_bg_opa(btnm, LV_OPA_COVER, LV_PART_ITEMS);
+  lv_obj_set_style_border_width(btnm, 1, LV_PART_ITEMS);
+  lv_obj_set_style_border_color(btnm, lv_color_hex(TC_BORDER), LV_PART_ITEMS);
+  lv_obj_set_style_radius(btnm, 12, LV_PART_ITEMS);
+  lv_obj_set_style_text_font(btnm, font, LV_PART_ITEMS);
+  lv_obj_set_style_text_color(btnm, lv_color_hex(TC_TITLE), LV_PART_ITEMS);
+}
+
 void Selector::set_accent(lv_color_t c) {
   /* Tarjeta neutra: el color solo marca el paso elegido. */
   lv_obj_set_style_bg_color(btnm, c, LV_PART_ITEMS | LV_STATE_CHECKED);

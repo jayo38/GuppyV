@@ -16,6 +16,7 @@ namespace ui {
   void set_screen(int w, int h);       // antes de crear nada
   double scale();
   bool landscape();
+  bool roomy();                        // vertical ancho (3:4): sobra sitio a los lados
   // Diseno 2026 tambien en horizontal. Las ramas viejas (GuppyScreen original)
   // que quedan detras de !modern() no se compilan.
   constexpr bool modern() { return true; }

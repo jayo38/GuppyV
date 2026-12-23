@@ -117,22 +117,38 @@ FineTunePanel::FineTunePanel(KWebSocketClient &websocket_client, std::mutex &l)
     lv_obj_set_grid_cell(back_btn.get_container(), LV_GRID_ALIGN_STRETCH, 0, 3, LV_GRID_ALIGN_STRETCH, 5, 1);
     back_btn.make_wide(NULL, 0);
     if (ui::landscape()) {
-      /* Horizontal: + y - a todo el ancho; pasos y Back en la fila de abajo */
-      static lv_coord_t l_row[] = {50, LV_GRID_FR(1), LV_GRID_FR(1), 56, LV_GRID_TEMPLATE_LAST};
-      static lv_coord_t l_col[13];
-      for (int i = 0; i < 12; i++) l_col[i] = LV_GRID_FR(1);
-      l_col[12] = LV_GRID_TEMPLATE_LAST;
+      /* Horizontal: una fila por ajuste [ - valor + ]; los pasos, grandes, a la derecha */
+      static lv_coord_t l_row[] = {LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
+      static lv_coord_t l_col[] = {LV_GRID_FR(5), LV_GRID_FR(6), LV_GRID_FR(5), LV_GRID_FR(10), LV_GRID_TEMPLATE_LAST};
       lv_obj_set_grid_dsc_array(panel_cont, l_col, l_row);
-      lv_obj_set_style_pad_all(panel_cont, 8, 0);
+      lv_obj_set_style_pad_all(panel_cont, 10, 0);
       lv_obj_set_style_pad_gap(panel_cont, 8, 0);
       for (int c = 0; c < 3; c++) {
-        lv_obj_set_grid_cell(vals[c]->get_container(), LV_GRID_ALIGN_STRETCH, c * 4, 4, LV_GRID_ALIGN_STRETCH, 0, 1);
-        lv_obj_set_grid_cell(plus[c]->get_container(), LV_GRID_ALIGN_STRETCH, c * 4, 4, LV_GRID_ALIGN_STRETCH, 1, 1);
-        lv_obj_set_grid_cell(minus[c]->get_container(), LV_GRID_ALIGN_STRETCH, c * 4, 4, LV_GRID_ALIGN_STRETCH, 2, 1);
+        lv_obj_set_grid_cell(minus[c]->get_container(), LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, c, 1);
+        lv_obj_set_grid_cell(vals[c]->get_container(), LV_GRID_ALIGN_STRETCH, 1, 1, LV_GRID_ALIGN_STRETCH, c, 1);
+        lv_obj_set_grid_cell(plus[c]->get_container(), LV_GRID_ALIGN_STRETCH, 2, 1, LV_GRID_ALIGN_STRETCH, c, 1);
+        lv_obj_t *lb = lv_obj_get_child(vals[c]->get_container(), 1);
+        lv_obj_set_style_text_font(lb, ui::width() < 520 ? &lv_font_montserrat_16 : &lv_font_montserrat_20, 0);
+        lv_obj_align(lb, LV_ALIGN_CENTER, 0, -10);
+        lv_obj_align(lv_obj_get_child(vals[c]->get_container(), 2), LV_ALIGN_CENTER, 0, 14);
       }
-      lv_obj_set_grid_cell(zoffset_selector.get_container(), LV_GRID_ALIGN_STRETCH, 0, 4, LV_GRID_ALIGN_END, 3, 1);
-      lv_obj_set_grid_cell(multipler_selector.get_container(), LV_GRID_ALIGN_STRETCH, 4, 5, LV_GRID_ALIGN_END, 3, 1);
-      lv_obj_set_grid_cell(back_btn.get_container(), LV_GRID_ALIGN_STRETCH, 9, 3, LV_GRID_ALIGN_STRETCH, 3, 1);
+      lv_obj_t *side = lv_obj_create(panel_cont);
+      lv_obj_remove_style_all(side);
+      lv_obj_clear_flag(side, LV_OBJ_FLAG_SCROLLABLE);
+      lv_obj_set_grid_cell(side, LV_GRID_ALIGN_STRETCH, 3, 1, LV_GRID_ALIGN_STRETCH, 0, 3);
+      lv_obj_set_style_pad_left(side, 8, 0);
+      lv_obj_set_style_pad_row(side, 10, 0);
+      lv_obj_set_flex_flow(side, LV_FLEX_FLOW_COLUMN);
+      zoffset_selector.make_tiles(3);
+      multipler_selector.make_tiles(2);
+      const int grow[] = {3, 5};
+      Selector *sel[] = {&zoffset_selector, &multipler_selector};
+      for (int i = 0; i < 2; i++) {
+        lv_obj_set_parent(sel[i]->get_container(), side);
+        lv_obj_set_flex_grow(sel[i]->get_container(), grow[i]);
+      }
+      lv_obj_set_parent(back_btn.get_container(), side);
+      lv_obj_set_size(back_btn.get_container(), LV_PCT(100), 52);
     }
     ws.register_notify_update(this);
     return;

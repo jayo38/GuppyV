@@ -82,7 +82,7 @@ FilePanel::FilePanel(lv_obj_t *parent)
     lv_obj_clear_flag(col, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_set_parent(fname_label, col);
     lv_obj_set_parent(detail_label, col);
-    lv_label_set_long_mode(fname_label, LV_LABEL_LONG_DOT);
+    lv_label_set_long_mode(fname_label, LV_LABEL_LONG_SCROLL_CIRCULAR);   // si no cabe, va girando
     lv_obj_set_style_text_font(fname_label, &lv_font_montserrat_14, 0);
     lv_obj_set_style_text_color(fname_label, lv_color_hex(TC_TITLE), 0);
     lv_obj_set_style_text_font(detail_label, &lv_font_montserrat_12, 0);
@@ -90,6 +90,11 @@ FilePanel::FilePanel(lv_obj_t *parent)
 
     no_thumb = pui_label(thumbnail_container, LV_SYMBOL_IMAGE, &lv_font_montserrat_24, TC_MUTED);
     lv_obj_center(no_thumb);
+
+    if (ui::roomy()) {
+      lv_obj_set_size(thumbnail_container, 140, 140);
+      lv_obj_set_style_text_font(detail_label, &lv_font_montserrat_14, 0);
+    }
 
     if (ui::landscape()) {
       lv_obj_set_flex_flow(file_cont, LV_FLEX_FLOW_COLUMN);
@@ -101,7 +106,6 @@ FilePanel::FilePanel(lv_obj_t *parent)
       lv_obj_set_width(col, LV_PCT(100));
       lv_obj_set_style_text_font(no_thumb, &lv_font_montserrat_36, 0);
       lv_obj_set_style_text_font(fname_label, &lv_font_montserrat_16, 0);
-      lv_obj_set_height(fname_label, 20);   // una sola linea
 
       stats = lv_obj_create(col);
       lv_obj_remove_style_all(stats);

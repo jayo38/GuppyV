@@ -45,6 +45,7 @@ public:
   ~SensorContainer();
 
   lv_obj_t *get_sensor();
+  void hide_name() { lv_obj_add_flag(sensor_label, LV_OBJ_FLAG_HIDDEN); }
   void update_target(int new_target);
   void update_value(int new_value);
   void update_series(int value);

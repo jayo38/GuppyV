@@ -148,10 +148,15 @@ std::vector<DisplayConfig::Size> DisplayConfig::sizes(int rotate) {
   if (w <= 0 || h <= 0) return out;
   out.push_back({w, h, true});
   static const int common[][2] = {{1280, 720}, {1024, 600}, {800, 480}, {480, 320}, {480, 272}};
+  // solo las que van en el mismo sentido que la pantalla, y la que ya este puesta
+  Config *conf = Config::get_instance();
+  const int uw = windowed() ? conf->get<int>("/window_width") : 0;
+  const int uh = windowed() ? conf->get<int>("/window_height") : 0;
   for (auto &c : common) {
     for (int flip = 0; flip < 2; flip++) {
       const int cw = flip ? c[1] : c[0], ch = flip ? c[0] : c[1];
-      if (cw <= w && ch <= h && !(cw == w && ch == h)) out.push_back({cw, ch, false});
+      const bool same_way = (cw >= ch) == (w >= h), in_use = cw == uw && ch == uh;
+      if (cw <= w && ch <= h && !(cw == w && ch == h) && (same_way || in_use)) out.push_back({cw, ch, false});
     }
   }
   return out;

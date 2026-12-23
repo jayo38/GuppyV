@@ -176,8 +176,9 @@ PrintPanel::PrintPanel(KWebSocketClient &websocket, std::mutex &lock, PrintStatu
     }, LV_EVENT_DRAW_PART_BEGIN, this);
 
     // Zona inferior: ficha del archivo + botones Print / Status / Back
-    static lv_coord_t fm_row_dsc[] = {LV_GRID_FR(1), 44, LV_GRID_TEMPLATE_LAST};
-    static lv_coord_t fm_col_dsc[] = {LV_GRID_FR(5), LV_GRID_FR(3), LV_GRID_FR(3), LV_GRID_TEMPLATE_LAST};
+    static lv_coord_t fm_row_dsc[] = {LV_GRID_FR(1), 48, LV_GRID_TEMPLATE_LAST};
+    if (ui::landscape()) fm_row_dsc[1] = 58;
+    static lv_coord_t fm_col_dsc[] = {LV_GRID_FR(4), LV_GRID_FR(3), LV_GRID_FR(4), LV_GRID_TEMPLATE_LAST};
     lv_obj_set_grid_dsc_array(file_view, fm_col_dsc, fm_row_dsc);
     lv_obj_set_style_pad_all(file_view, 6, 0);
     lv_obj_set_style_pad_row(file_view, 6, 0);
@@ -269,6 +270,7 @@ PrintPanel::PrintPanel(KWebSocketClient &websocket, std::mutex &lock, PrintStatu
   lv_label_set_text(label, "No");
   lv_obj_center(label);
 
+  show_status_btn(false);
   file_panel.on_edit([](lv_event_t *e) { ((PrintPanel *)lv_event_get_user_data(e))->edit_file(); }, this);
 
   ws.register_notify_update(this);
@@ -305,9 +307,9 @@ void PrintPanel::consume(json &j) {
   std::lock_guard<std::mutex> lock(lv_lock);
   if (pstat_state.template get<std::string>() != "printing"
     && pstat_state.template get<std::string>() != "paused") {
-    status_btn.disable();
+    show_status_btn(false);
   } else {
-    status_btn.enable();
+    show_status_btn(true);
   }
 }
 
@@ -344,19 +346,14 @@ void PrintPanel::foreground() {
   spdlog::debug("print panel print stats {}",
     pstat_state.is_null() ? "nil" : pstat_state.template get<std::string>());
 
-  if (!pstat_state.is_null()
-    && pstat_state.template get<std::string>() != "printing"
-    && pstat_state.template get<std::string>() != "paused") {
-    status_btn.disable();
-  } else {
-    status_btn.enable();
-  }
+  const std::string st = pstat_state.is_string() ? pstat_state.template get<std::string>() : "";
+  show_status_btn(st == "printing" || st == "paused");
 
   lv_obj_move_foreground(files_cont);
 #ifdef SIMULATOR
   if (root.children.empty()) {
     const char *mock[] = {"Calibration_cube.gcode", "Benchy_v2.gcode", "Toolhead_cover.gcode",
-                          "Voron_cube_PETG.gcode", "Phone_stand_v3.gcode"};
+                          "Voron_cube_PETG.gcode", getenv("GUPPY_SIM_LONG") ? "Soporte_telefono_plegable_PETG_0.2mm_v3.gcode" : "Phone_stand_v3.gcode"};
     uint32_t t = 1766000000;
     for (const char *m : mock) { root.add_path({m}, m, t); t -= 86400; }
     cur_dir = &root;
@@ -772,6 +769,16 @@ void PrintPanel::handle_filament_btns(lv_event_t *event) {
     sm.request_select_for_print([this]() { this->show_filament_dialog(); });
     sm.foreground();
   }
+}
+
+/* Status solo existe mientras se imprime; si no, Print ocupa su sitio */
+void PrintPanel::show_status_btn(bool on) {
+  lv_obj_t *s = status_btn.get_container();
+  if (on == !lv_obj_has_flag(s, LV_OBJ_FLAG_HIDDEN) && lv_obj_has_flag(s, LV_OBJ_FLAG_USER_3)) return;
+  lv_obj_add_flag(s, LV_OBJ_FLAG_USER_3);   // ya colocado una vez
+  if (on) lv_obj_clear_flag(s, LV_OBJ_FLAG_HIDDEN);
+  else    lv_obj_add_flag(s, LV_OBJ_FLAG_HIDDEN);
+  lv_obj_set_grid_cell(print_btn.get_container(), LV_GRID_ALIGN_STRETCH, 0, on ? 1 : 2, LV_GRID_ALIGN_STRETCH, 1, 1);
 }
 
 void PrintPanel::enable_spoolman() {

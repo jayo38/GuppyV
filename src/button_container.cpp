@@ -123,10 +123,21 @@ ButtonContainer::ButtonContainer(lv_obj_t *parent,
       // horizontal bajo (480x272): el icono y el texto no caben en 50 px; se juntan
       lv_obj_t *ic = lv_obj_get_child(c, 0);
       if (ui::landscape() && ic != NULL && !lv_obj_has_flag(ic, LV_OBJ_FLAG_HIDDEN)
-          && lv_obj_get_style_flex_flow(c, 0) == LV_FLEX_FLOW_COLUMN && (lv_obj_get_height)(c) < ui::px(66)) {
-        lv_obj_set_style_pad_ver(c, 2, 0);
-        lv_obj_set_style_pad_row(c, 0, 0);
-        lv_obj_set_height(ic, 26);
+          && lv_obj_get_style_flex_flow(c, 0) == LV_FLEX_FLOW_COLUMN) {
+        // al montar la pantalla el boton pasa por tamanos pequenos: si luego crece, se deshace
+        const bool low = (lv_obj_get_height)(c) < ui::px(66);
+        if (low && !lv_obj_has_flag(ic, LV_OBJ_FLAG_USER_2)) {
+          lv_obj_add_flag(ic, LV_OBJ_FLAG_USER_2);
+          lv_obj_set_user_data(ic, (void *)(intptr_t)lv_obj_get_style_height(ic, 0));
+          lv_obj_set_style_pad_ver(c, 2, 0);
+          lv_obj_set_style_pad_row(c, 0, 0);
+          lv_obj_set_height(ic, 26);
+        } else if (!low && lv_obj_has_flag(ic, LV_OBJ_FLAG_USER_2)) {
+          lv_obj_clear_flag(ic, LV_OBJ_FLAG_USER_2);
+          lv_obj_set_style_pad_ver(c, 6, 0);
+          lv_obj_set_style_pad_row(c, 6, 0);
+          (lv_obj_set_height)(ic, (lv_coord_t)(intptr_t)lv_obj_get_user_data(ic));
+        }
       }
       lv_coord_t avail = lv_obj_get_content_width(c) - ui::px(4);
       bool wide_icon = (lv_obj_get_style_flex_flow(c, 0) == LV_FLEX_FLOW_ROW)

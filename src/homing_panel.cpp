@@ -80,13 +80,14 @@ HomingPanel::HomingPanel(KWebSocketClient &websocket_client, std::mutex &lock)
     /* Horizontal: mandos a la izquierda, pasos a la derecha y los 4 botones en fila abajo */
     const bool land = ui::landscape();
     const lv_coord_t area = ui::height() - 20 - 54 - 6;   // horizontal: alto libre sobre los botones
-    const lv_coord_t joy_d = !land ? 168
+    const lv_coord_t joy_d = !land ? (ui::roomy() ? 176 : 168)
       : std::max(168, std::min({ui::height() - 142, ui::width() - 335, 240}));
     // hueco sobre los mandos: el titulo y el nombre del eje, y el resto repartido
-    const lv_coord_t joy_top = std::min(area - joy_d, 46 + std::max(0, (area - 46 - joy_d) / 2));
+    const lv_coord_t joy_top = std::min(area - joy_d, 22 + std::max(0, (area - 22 - joy_d) / 2));
     const lv_coord_t third = (joy_d + 16) / 3;
+    /* izquierda: velocidad y distancia, llenando el alto; derecha: los mandos */
     static lv_coord_t l_row[] = {LV_GRID_FR(1), LV_GRID_FR(1), 54, LV_GRID_TEMPLATE_LAST};
-    static lv_coord_t l_col[] = {third, third, third, 64, LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
+    static lv_coord_t l_col[] = {LV_GRID_FR(1), third, third, third, 64, LV_GRID_TEMPLATE_LAST};
     lv_obj_set_grid_dsc_array(homing_cont, land ? l_col : p_col, land ? l_row : p_row);
     lv_obj_set_style_pad_all(homing_cont, 10, 0);
     lv_obj_set_style_pad_row(homing_cont, 6, 0);
@@ -96,15 +97,17 @@ HomingPanel::HomingPanel(KWebSocketClient &websocket_client, std::mutex &lock)
     lv_label_set_text(mtitle, "Move");
     lv_obj_set_style_text_font(mtitle, &lv_font_montserrat_18, 0);
     lv_obj_set_style_text_color(mtitle, lv_color_hex(TC_WHITE), 0);
+    if (land) lv_obj_add_flag(mtitle, LV_OBJ_FLAG_HIDDEN);   // el sitio es para los botones
     lv_obj_set_grid_cell(mtitle, LV_GRID_ALIGN_START, 0, 4, land ? LV_GRID_ALIGN_START : LV_GRID_ALIGN_CENTER, 0, 1);
 
-    lv_obj_set_grid_cell(speed_selector.get_container(), LV_GRID_ALIGN_STRETCH, land ? 4 : 0, land ? 2 : 4, land ? LV_GRID_ALIGN_END : LV_GRID_ALIGN_STRETCH, land ? 0 : 1, 1);
-    lv_obj_set_grid_cell(distance_selector.get_container(), LV_GRID_ALIGN_STRETCH, land ? 4 : 0, land ? 2 : 4, land ? LV_GRID_ALIGN_START : LV_GRID_ALIGN_STRETCH, land ? 1 : 2, 1);
+    lv_obj_set_grid_cell(speed_selector.get_container(), LV_GRID_ALIGN_STRETCH, 0, land ? 1 : 4, LV_GRID_ALIGN_STRETCH, land ? 0 : 1, 1);
+    lv_obj_set_grid_cell(distance_selector.get_container(), LV_GRID_ALIGN_STRETCH, 0, land ? 1 : 4, LV_GRID_ALIGN_STRETCH, land ? 1 : 2, 1);
+    if (land) { speed_selector.make_tiles(3); distance_selector.make_tiles(3); }
 
     /* Joystick circular XY */
     lv_obj_t *joy = lv_obj_create(homing_cont);
     lv_obj_set_size(joy, joy_d, joy_d);
-    lv_obj_set_grid_cell(joy, LV_GRID_ALIGN_CENTER, 0, 3, land ? LV_GRID_ALIGN_START : LV_GRID_ALIGN_CENTER, land ? 0 : 3, land ? 2 : 1);
+    lv_obj_set_grid_cell(joy, LV_GRID_ALIGN_CENTER, land ? 1 : 0, 3, land ? LV_GRID_ALIGN_START : LV_GRID_ALIGN_CENTER, land ? 0 : 3, land ? 2 : 1);
     if (land) lv_obj_set_style_translate_y(joy, ui::px(joy_top), 0);
     lv_obj_clear_flag(joy, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_set_style_pad_all(joy, 0, 0);
@@ -117,12 +120,8 @@ HomingPanel::HomingPanel(KWebSocketClient &websocket_client, std::mutex &lock)
     /* Capsula Z */
     lv_obj_t *zcap = lv_obj_create(homing_cont);
     lv_obj_set_size(zcap, 56, joy_d);
-    lv_obj_set_grid_cell(zcap, LV_GRID_ALIGN_CENTER, 3, 1, land ? LV_GRID_ALIGN_START : LV_GRID_ALIGN_CENTER, land ? 0 : 3, land ? 2 : 1);
-    if (land) {
-      lv_obj_set_style_translate_y(zcap, ui::px(joy_top), 0);
-      for (Selector *s : {&speed_selector, &distance_selector})   // a la altura del centro de los mandos
-        lv_obj_set_style_translate_y(s->get_container(), ui::px(joy_top + joy_d / 2 - area / 2), 0);
-    }
+    lv_obj_set_grid_cell(zcap, LV_GRID_ALIGN_CENTER, land ? 4 : 3, 1, land ? LV_GRID_ALIGN_START : LV_GRID_ALIGN_CENTER, land ? 0 : 3, land ? 2 : 1);
+    if (land) lv_obj_set_style_translate_y(zcap, ui::px(joy_top), 0);
     lv_obj_clear_flag(zcap, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_set_style_pad_all(zcap, 0, 0);
     lv_obj_set_style_radius(zcap, 28, 0);
@@ -141,8 +140,8 @@ HomingPanel::HomingPanel(KWebSocketClient &websocket_client, std::mutex &lock)
       lv_obj_set_grid_cell(l, LV_GRID_ALIGN_CENTER, col, span, LV_GRID_ALIGN_START, land ? 0 : 3, 1);
       if (land) lv_obj_set_style_translate_y(l, ui::px(joy_top - 22), 0);
     };
-    axis_label("XY", 0, 3);
-    axis_label("Z", 3, 1);
+    axis_label("XY", land ? 1 : 0, 3);
+    axis_label("Z", land ? 4 : 3, 1);
 
     auto flat = [](ButtonContainer &b, lv_obj_t *parent, lv_align_t al, int dx, int dy, lv_color_t ic_col) {
       lv_obj_t *c = b.get_container();
@@ -201,7 +200,7 @@ HomingPanel::HomingPanel(KWebSocketClient &websocket_client, std::mutex &lock)
     style_act(motoroff_btn, TC_WARN, true);
     style_act(emergency_btn, TC_DANGER, true);
     style_act(back_btn, TC_TEXT2, false);
-    const int c0 = land ? 4 : 0, c1 = land ? 5 : 2, cs = land ? 1 : 2, r0 = land ? 2 : 4;
+    const int c0 = land ? 0 : 0, c1 = land ? 1 : 2, cs = land ? 1 : 2, r0 = land ? 1 : 4;
     lv_obj_set_grid_cell(home_all_btn.get_container(),  LV_GRID_ALIGN_STRETCH, c0, cs, LV_GRID_ALIGN_STRETCH, r0, 1);
     lv_obj_set_grid_cell(motoroff_btn.get_container(),  LV_GRID_ALIGN_STRETCH, c1, cs, LV_GRID_ALIGN_STRETCH, r0, 1);
     lv_obj_set_grid_cell(emergency_btn.get_container(), LV_GRID_ALIGN_STRETCH, c0, cs, LV_GRID_ALIGN_STRETCH, r0 + 1, 1);
@@ -210,7 +209,7 @@ HomingPanel::HomingPanel(KWebSocketClient &websocket_client, std::mutex &lock)
     if (land) {   // los cuatro en una fila propia, a todo el ancho
       lv_obj_t *bar = lv_obj_create(homing_cont);
       lv_obj_remove_style_all(bar);
-      lv_obj_set_grid_cell(bar, LV_GRID_ALIGN_STRETCH, 0, 6, LV_GRID_ALIGN_STRETCH, 2, 1);
+      lv_obj_set_grid_cell(bar, LV_GRID_ALIGN_STRETCH, 0, 5, LV_GRID_ALIGN_STRETCH, 2, 1);
       lv_obj_set_flex_flow(bar, LV_FLEX_FLOW_ROW);
       lv_obj_set_style_pad_column(bar, 8, 0);
       for (ButtonContainer *b : {&home_all_btn, &motoroff_btn, &emergency_btn, &back_btn}) {

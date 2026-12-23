@@ -26,6 +26,8 @@ class Selector {
   ~Selector();
   lv_obj_t *get_container();
   void set_accent(lv_color_t c);
+  // botones grandes que llenan el hueco, repartidos en filas de `cols`
+  void make_tiles(int cols, const lv_font_t *font = &lv_font_montserrat_16);
   lv_obj_t *get_selector();
   lv_obj_t *get_label();
   uint32_t get_selected_idx();
@@ -40,6 +42,7 @@ class Selector {
   void sync_slider();
   static void _slider_cb(lv_event_t *e);
   std::vector<const char*> map;
+  std::vector<const char*> tile_map;   // el mismo, con saltos de fila
   uint32_t selector_idx;
 };
 

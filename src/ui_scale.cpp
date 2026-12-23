@@ -24,6 +24,7 @@ void set_screen(int w, int h) {
 
 double scale() { return S; }
 bool landscape() { return W >= H; }
+bool roomy() { return !landscape() && width() >= 320 && height() >= 460; }
 lv_coord_t width() { return (lv_coord_t)lround(W / S); }
 lv_coord_t height() { return (lv_coord_t)lround(H / S); }
 

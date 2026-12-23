@@ -318,6 +318,8 @@ void MainPanel::update_status_row() {
   lv_color_t c = lv_color_hex(col);
   if (lv_obj_get_style_bg_color(status_dot, 0).full != c.full)
     lv_obj_set_style_bg_color(status_dot, c, 0);
+  const char *ptxt = paused || KUtils::is_printing() ? "Print status  " LV_SYMBOL_RIGHT : "Print G-code  " LV_SYMBOL_RIGHT;
+  if (strcmp(lv_label_get_text(print_btn.get_label()), ptxt) != 0) print_btn.set_text(ptxt);
   // sin sensor de placa, el nombre de la impresora
   if (!mcu_seen) {
     const std::string name = KUtils::printer_name();
@@ -407,6 +409,27 @@ void MainPanel::show_mmu() {
 /* Print es el boton principal: el mas alto, abajo del todo o bajo las
  * temperaturas. Cooldown (y Preheat, si hay MMU) va en el otro extremo. */
 void MainPanel::layout_home() {
+  if (ui::roomy()) {   // vertical ancho: tres por fila, para que no queden estirados
+    static lv_coord_t c6[] = {LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
+    static lv_coord_t up[] = {76, LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
+    static lv_coord_t down[] = {LV_GRID_FR(1), LV_GRID_FR(1), 76, LV_GRID_TEMPLATE_LAST};
+    const bool low = KUtils::print_below();
+    const int r = low ? 0 : 1;
+    const bool mmu = !lv_obj_has_flag(preheat_btn.get_container(), LV_OBJ_FLAG_HIDDEN);
+    auto put = [](lv_obj_t *o, int c, int span, int row) {
+      lv_obj_set_grid_cell(o, LV_GRID_ALIGN_STRETCH, c, span, LV_GRID_ALIGN_STRETCH, row, 1);
+    };
+    lv_obj_set_grid_dsc_array(lv_obj_get_parent(print_btn.get_container()), c6, low ? down : up);
+    put(print_btn.get_container(), 0, 6, low ? 2 : 0);
+    put(homing_btn.get_container(), 0, 2, r);
+    put(extrude_btn.get_container(), 2, 2, r);
+    put(action_btn.get_container(), 4, 2, r);
+    put(slot_btn.get_container(), 0, mmu ? 2 : 3, r + 1);
+    put(preheat_btn.get_container(), 2, 2, r + 1);
+    put(cooldown_btn.get_container(), mmu ? 4 : 3, mmu ? 2 : 3, r + 1);
+    put(print_status_panel.get_mini_container(), 0, 4, r);
+    return;
+  }
   static lv_coord_t col[] = {LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
   static lv_coord_t row_up[] = {66, LV_GRID_FR(1), LV_GRID_FR(1), 34, LV_GRID_TEMPLATE_LAST};
   static lv_coord_t row_down[] = {34, LV_GRID_FR(1), LV_GRID_FR(1), 66, LV_GRID_TEMPLATE_LAST};
@@ -433,7 +456,9 @@ void MainPanel::cooldown() {
 void MainPanel::handle_print_cb(lv_event_t *event) {
   if (lv_event_get_code(event) == LV_EVENT_CLICKED) {
     spdlog::trace("clicked print");
-    print_panel.foreground();
+    // con una impresion en marcha, el boton lleva de vuelta a su pantalla
+    if (KUtils::is_printing() || KUtils::is_paused()) print_status_panel.foreground();
+    else print_panel.foreground();
   }
 }
 
@@ -604,6 +629,13 @@ void MainPanel::create_main(lv_obj_t *parent)
     lv_obj_set_flex_align(cooldown_btn.get_container(), LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_text_color(cooldown_btn.get_label(), lv_color_hex(TC_TEXT2), 0);
 
+    if (ui::roomy()) {   // aqui son botones como los demas: icono arriba y texto debajo
+      for (ButtonContainer *b : {&preheat_btn, &cooldown_btn}) {
+        lv_obj_set_flex_flow(b->get_container(), LV_FLEX_FLOW_COLUMN);
+        lv_obj_set_size(lv_obj_get_child(b->get_container(), 0), 34, 34);
+        lv_obj_set_style_text_color(b->get_label(), lv_color_hex(TC_TITLE), 0);
+      }
+    }
     lv_obj_set_grid_cell(homing_btn.get_container(),   LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, 1, 1);
     lv_obj_set_grid_cell(extrude_btn.get_container(),  LV_GRID_ALIGN_STRETCH, 1, 1, LV_GRID_ALIGN_STRETCH, 1, 1);
     lv_obj_set_grid_cell(action_btn.get_container(),   LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, 2, 1);
@@ -641,7 +673,8 @@ void MainPanel::create_main(lv_obj_t *parent)
   if (portrait) {
     // tarjeta a todo el ancho sobre Move/Extrude (fila 1), bloqueados al imprimir
     lv_obj_clear_flag(mini, LV_OBJ_FLAG_FLOATING);
-    lv_obj_set_grid_cell(mini, LV_GRID_ALIGN_STRETCH, 0, 2, LV_GRID_ALIGN_STRETCH, 1, 1);
+    if (ui::roomy()) layout_home();
+    else lv_obj_set_grid_cell(mini, LV_GRID_ALIGN_STRETCH, 0, 2, LV_GRID_ALIGN_STRETCH, 1, 1);
     lv_obj_set_style_bg_color(mini, lv_color_hex(TC_CARD), 0);
     lv_obj_set_style_border_width(mini, 1, 0);
     lv_obj_set_style_border_color(mini, lv_color_hex(TC_ACCENT), 0);

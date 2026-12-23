@@ -177,7 +177,7 @@ BedMeshPanel::BedMeshPanel(KWebSocketClient &c, std::mutex &l)
   // Detect input capabilities and configure zoom behavior
 #ifdef SIMULATOR
   // In simulation mode, add mouse wheel zoom support via encoder polling
-  use_gesture_zoom = true;
+  use_gesture_zoom = getenv("GUPPY_SIM_ZOOM_BTNS") == NULL;
   // Create timer to continuously check for mouse wheel input in 3D view mode
   scroll_check_timer = lv_timer_create(&BedMeshPanel::_scroll_check_timer_cb, 50, this);  // Check every 50ms
   spdlog::debug("Simulator mode detected - mouse wheel zoom enabled (use_gesture_zoom={}) with 50ms timer always active", use_gesture_zoom);
@@ -868,8 +868,8 @@ void BedMeshPanel::resize_canvas()
 
   // Canvas fills the display container. In fullscreen 3D the zoom controls live
   // in the right-side strip, so no bottom reservation is needed here.
-  auto cont_width = lv_obj_get_width(display_cont);
-  auto cont_height = lv_obj_get_height(display_cont);
+  auto cont_width = lv_obj_get_content_width(display_cont);   // sin el margen: si no, se corta abajo
+  auto cont_height = lv_obj_get_content_height(display_cont);
 
   // Floor must stay below the small-screen height (272) or the canvas overflows.
   int min_dim = (lv_disp_get_physical_hor_res(NULL) < 800) ? 100 : 300;
@@ -1003,7 +1003,7 @@ void BedMeshPanel::draw_axes_and_labels(const std::vector<std::vector<BedMeshPan
   lv_draw_label_dsc_t label_dsc;
   lv_draw_label_dsc_init(&label_dsc);
   label_dsc.color = lv_color_hex(TC_WHITE);
-  label_dsc.font = &lv_font_montserrat_12;
+  label_dsc.font = ui::font(&lv_font_montserrat_12);
 
 
   // Draw Z-axis (vertical) - connect to X/Y axes origin with centered Z range
@@ -1095,12 +1095,12 @@ void BedMeshPanel::draw_axes_and_labels(const std::vector<std::vector<BedMeshPan
     lv_draw_label_dsc_t z_label_dsc;
     lv_draw_label_dsc_init(&z_label_dsc);
     z_label_dsc.color = lv_color_hex(TC_WHITE);
-    z_label_dsc.font = &lv_font_montserrat_12;
+    z_label_dsc.font = ui::font(&lv_font_montserrat_12);
 
     lv_draw_label_dsc_t z_axis_label_dsc;
     lv_draw_label_dsc_init(&z_axis_label_dsc);
     z_axis_label_dsc.color = lv_color_hex(TC_WHITE);
-    z_axis_label_dsc.font = &lv_font_montserrat_12;
+    z_axis_label_dsc.font = ui::font(&lv_font_montserrat_12);
 
     double left_x = (0 - cols / 2.0) * MESH_SCALE;
     double front_y = ((rows-1) - rows / 2.0) * MESH_SCALE;
@@ -1131,19 +1131,19 @@ void BedMeshPanel::draw_axes_and_labels(const std::vector<std::vector<BedMeshPan
   lv_draw_label_dsc_t small_label_dsc;
   lv_draw_label_dsc_init(&small_label_dsc);
   small_label_dsc.color = lv_color_hex(TC_WHITE);
-  small_label_dsc.font = &lv_font_montserrat_12;
+  small_label_dsc.font = ui::font(&lv_font_montserrat_12);
 
   // Left-justified mesh info
   lv_area_t mesh_info_area;
-  if (create_and_check_label_area(mesh_info_area, 10, canvas_height - 25, 100, LABEL_HEIGHT, canvas_width, canvas_height)) {
-    lv_canvas_draw_text(mesh_canvas, mesh_info_area.x1, mesh_info_area.y1, 100, &small_label_dsc, mesh_info);
+  if (create_and_check_label_area(mesh_info_area, 10, canvas_height - ui::px(20), ui::px(100), ui::px(LABEL_HEIGHT), canvas_width, canvas_height)) {
+    lv_canvas_draw_text(mesh_canvas, mesh_info_area.x1, mesh_info_area.y1, ui::px(100), &small_label_dsc, mesh_info);
   }
 
   // Right-justified Z info
   lv_draw_label_dsc_t right_label_dsc;
   lv_draw_label_dsc_init(&right_label_dsc);
   right_label_dsc.color = lv_color_hex(TC_WHITE);
-  right_label_dsc.font = &lv_font_montserrat_12;
+  right_label_dsc.font = ui::font(&lv_font_montserrat_12);
 
 #ifndef CROSS_COMPILE
   // Debug info for simulation mode: show current viewing angles at top
@@ -1155,7 +1155,7 @@ void BedMeshPanel::draw_axes_and_labels(const std::vector<std::vector<BedMeshPan
   lv_draw_label_dsc_t debug_label_dsc;
   lv_draw_label_dsc_init(&debug_label_dsc);
   debug_label_dsc.color = lv_color_make(255, 255, 0); // Yellow for visibility
-  debug_label_dsc.font = &lv_font_montserrat_12;
+  debug_label_dsc.font = ui::font(&lv_font_montserrat_12);
 
   lv_area_t debug_area;
   if (create_and_check_label_area(debug_area, 10, 10, 200, LABEL_HEIGHT, canvas_width, canvas_height)) {
@@ -1165,8 +1165,8 @@ void BedMeshPanel::draw_axes_and_labels(const std::vector<std::vector<BedMeshPan
   right_label_dsc.align = LV_TEXT_ALIGN_RIGHT;
 
   lv_area_t z_info_area;
-  if (create_and_check_label_area(z_info_area, canvas_width - 160, canvas_height - 25, 150, LABEL_HEIGHT, canvas_width, canvas_height)) {
-    lv_canvas_draw_text(mesh_canvas, z_info_area.x1, z_info_area.y1, 150, &right_label_dsc, z_info);
+  if (create_and_check_label_area(z_info_area, canvas_width - ui::px(170), canvas_height - ui::px(20), ui::px(160), ui::px(LABEL_HEIGHT), canvas_width, canvas_height)) {
+    lv_canvas_draw_text(mesh_canvas, z_info_area.x1, z_info_area.y1, ui::px(160), &right_label_dsc, z_info);
   }
 }
 
@@ -2026,7 +2026,7 @@ void BedMeshPanel::draw_horizontal_axes(double mesh_origin_x, double mesh_origin
   lv_draw_label_dsc_t label_dsc;
   lv_draw_label_dsc_init(&label_dsc);
   label_dsc.color = lv_color_hex(TC_WHITE);
-  label_dsc.font = &lv_font_montserrat_12;
+  label_dsc.font = ui::font(&lv_font_montserrat_12);
 
   double front_y = ((rows-1) - rows / 2.0) * MESH_SCALE;
 
@@ -2037,7 +2037,7 @@ void BedMeshPanel::draw_horizontal_axes(double mesh_origin_x, double mesh_origin
   lv_draw_label_dsc_t axis_label_dsc;
   lv_draw_label_dsc_init(&axis_label_dsc);
   axis_label_dsc.color = lv_color_hex(TC_WHITE);
-  axis_label_dsc.font = &lv_font_montserrat_12;
+  axis_label_dsc.font = ui::font(&lv_font_montserrat_12);
 
   double middle_x_coord = ((cols/2) - cols / 2.0) * MESH_SCALE;
   draw_axis_label("X", middle_x_coord, front_y + TICK_MARK_LENGTH * 6, grid_reference_z, -10, 0, canvas_width, canvas_height, axis_label_dsc);
@@ -2103,7 +2103,7 @@ void BedMeshPanel::draw_color_gradient_band(int canvas_width, int canvas_height,
   lv_draw_label_dsc_init(&label_dsc);
   label_dsc.color = lv_color_hex(TC_WHITE);
   label_dsc.opa = LV_OPA_COVER;
-  label_dsc.font = &lv_font_montserrat_12;
+  label_dsc.font = ui::font(&lv_font_montserrat_12);
 
   // Max value label at the top (showing extended color scale max)
   char max_label[16];
@@ -2111,11 +2111,11 @@ void BedMeshPanel::draw_color_gradient_band(int canvas_width, int canvas_height,
   lv_area_t max_area;
   max_area.x1 = band_x + band_width + 5;
   max_area.y1 = band_y - 5;
-  max_area.x2 = max_area.x1 + 40;
-  max_area.y2 = max_area.y1 + LABEL_HEIGHT;
+  max_area.x2 = max_area.x1 + ui::px(46);
+  max_area.y2 = max_area.y1 + ui::px(LABEL_HEIGHT);
 
   if (max_area.x2 < canvas_width && max_area.y1 >= 0) {
-    lv_canvas_draw_text(mesh_canvas, max_area.x1, max_area.y1, 40, &label_dsc, max_label);
+    lv_canvas_draw_text(mesh_canvas, max_area.x1, max_area.y1, ui::px(46), &label_dsc, max_label);
   }
 
   // Min value label at the bottom (showing extended color scale min)
@@ -2123,12 +2123,12 @@ void BedMeshPanel::draw_color_gradient_band(int canvas_width, int canvas_height,
   snprintf(min_label, sizeof(min_label), "%.2f", color_scale_min);
   lv_area_t min_area;
   min_area.x1 = band_x + band_width + 5;
-  min_area.y1 = band_y + band_height - LABEL_HEIGHT + 5;
-  min_area.x2 = min_area.x1 + 40;
-  min_area.y2 = min_area.y1 + LABEL_HEIGHT;
+  min_area.y1 = band_y + band_height - ui::px(LABEL_HEIGHT);
+  min_area.x2 = min_area.x1 + ui::px(46);
+  min_area.y2 = min_area.y1 + ui::px(LABEL_HEIGHT);
 
   if (min_area.x2 < canvas_width && min_area.y2 < canvas_height) {
-    lv_canvas_draw_text(mesh_canvas, min_area.x1, min_area.y1, 40, &label_dsc, min_label);
+    lv_canvas_draw_text(mesh_canvas, min_area.x1, min_area.y1, ui::px(46), &label_dsc, min_label);
   }
 }
 
@@ -2355,8 +2355,8 @@ void BedMeshPanel::draw_axis_tick_values(int count, bool is_x_axis, int rows, in
     int offset_x = is_x_axis ? -15 : 0;
     int offset_y = is_x_axis ? 0 : -5;
 
-    if (create_and_check_label_area(label_area, label_pos.screen_x + offset_x, label_pos.screen_y + offset_y, 30, LABEL_HEIGHT, canvas_width, canvas_height)) {
-      lv_canvas_draw_text(mesh_canvas, label_area.x1, label_area.y1, 30, &label_dsc, label_text);
+    if (create_and_check_label_area(label_area, label_pos.screen_x + ui::px(offset_x), label_pos.screen_y + ui::px(offset_y), ui::px(30), ui::px(LABEL_HEIGHT), canvas_width, canvas_height)) {
+      lv_canvas_draw_text(mesh_canvas, label_area.x1, label_area.y1, ui::px(30), &label_dsc, label_text);
     }
   }
 }
@@ -2377,8 +2377,8 @@ void BedMeshPanel::draw_z_axis_tick_values(double left_x, double front_y, double
     snprintf(label_text, sizeof(label_text), "%.2f", actual_z);
 
     lv_area_t label_area;
-    if (create_and_check_label_area(label_area, label_pos.screen_x - 20, label_pos.screen_y - 5, 40, LABEL_HEIGHT, canvas_width, canvas_height)) {
-      lv_canvas_draw_text(mesh_canvas, label_area.x1, label_area.y1, 40, &label_dsc, label_text);
+    if (create_and_check_label_area(label_area, label_pos.screen_x - ui::px(20), label_pos.screen_y - ui::px(5), ui::px(40), ui::px(LABEL_HEIGHT), canvas_width, canvas_height)) {
+      lv_canvas_draw_text(mesh_canvas, label_area.x1, label_area.y1, ui::px(40), &label_dsc, label_text);
     }
   }
 }
@@ -2389,8 +2389,8 @@ void BedMeshPanel::draw_axis_label(const char* label_text, double x, double y, d
   Point3D label_pos = project_3d_to_2d(x, y, z, canvas_width, canvas_height);
 
   lv_area_t label_area;
-  if (create_and_check_label_area(label_area, label_pos.screen_x + offset_x, label_pos.screen_y + offset_y, 20, LABEL_HEIGHT, canvas_width, canvas_height)) {
-    lv_canvas_draw_text(mesh_canvas, label_area.x1, label_area.y1, 20, &label_dsc, label_text);
+  if (create_and_check_label_area(label_area, label_pos.screen_x + ui::px(offset_x), label_pos.screen_y + ui::px(offset_y), ui::px(20), ui::px(LABEL_HEIGHT), canvas_width, canvas_height)) {
+    lv_canvas_draw_text(mesh_canvas, label_area.x1, label_area.y1, ui::px(20), &label_dsc, label_text);
   }
 }
 
@@ -2468,7 +2468,9 @@ void BedMeshPanel::show_3d_fullscreen() {
   if (ui::modern()) {
     // Vertical: lienzo arriba con altura exacta (sin flex_grow para evitar bug LVGL 8 al volver a tabla)
     lv_coord_t ver = ui::height();
-    lv_coord_t top_h = ver - 110;  // deja hueco fijo para controles de zoom + Back abajo
+    // hueco para los botones de abajo: zoom y Back en una fila, o en dos si es vertical
+    const bool one_row = ui::landscape() || use_gesture_zoom;
+    const lv_coord_t top_h = ver - (one_row ? 78 : 130);
     lv_obj_set_flex_flow(cont, LV_FLEX_FLOW_COLUMN);
     lv_obj_add_flag(portrait_title, LV_OBJ_FLAG_HIDDEN);
     lv_obj_set_flex_grow(top_cont, 0);
@@ -2480,11 +2482,15 @@ void BedMeshPanel::show_3d_fullscreen() {
     lv_obj_set_style_bg_opa(display_cont, LV_OPA_TRANSP, 0);
     lv_obj_set_style_border_width(display_cont, 0, 0);
     lv_obj_set_size(controls_cont, LV_PCT(100), LV_SIZE_CONTENT);
-    lv_obj_set_flex_flow(controls_cont, LV_FLEX_FLOW_ROW_WRAP);
+    lv_obj_set_flex_flow(controls_cont, one_row ? LV_FLEX_FLOW_ROW : LV_FLEX_FLOW_ROW_WRAP);
     lv_obj_set_flex_align(controls_cont, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_column(controls_cont, 8, 0);
     lv_obj_set_flex_flow(rotation_cont, LV_FLEX_FLOW_ROW);
-    lv_obj_set_flex_grow(back_btn.get_container(), 0);
-    lv_obj_set_size(back_btn.get_container(), LV_PCT(100), 40);
+    lv_obj_set_size(rotation_cont, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+    lv_obj_set_style_pad_all(rotation_cont, 0, 0);
+    if (use_gesture_zoom) lv_obj_add_flag(rotation_cont, LV_OBJ_FLAG_HIDDEN);   // se queda sin botones
+    lv_obj_set_flex_grow(back_btn.get_container(), one_row ? 1 : 0);
+    lv_obj_set_size(back_btn.get_container(), one_row ? 10 : LV_PCT(100), one_row ? 52 : 40);
   }
 
   // Recompute layout so the canvas resize fires against the new (larger) area.
@@ -2509,9 +2515,12 @@ void BedMeshPanel::reset_scroll() {
     lv_obj_get_coords(back_btn.get_container(), &a);
     lv_coord_t limit = lv_disp_get_ver_res(NULL);
     if (show_3d_view && a.y2 > limit) {
-      lv_coord_t h = lv_obj_get_height(mesh_canvas) - (a.y2 - limit) - 8;
+      // se dibuja de nuevo mas bajo: encoger solo el objeto cortaba los datos de abajo
+      lv_coord_t h = lv_obj_get_height(top_cont) - (a.y2 - limit) - 12;
       if (h > 60) {
-        (lv_obj_set_size)(mesh_canvas, lv_obj_get_width(mesh_canvas), h);
+        (lv_obj_set_height)(top_cont, h);
+        lv_obj_update_layout(cont);
+        resize_canvas();
       }
     }
   }

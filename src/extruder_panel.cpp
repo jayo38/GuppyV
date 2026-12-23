@@ -209,17 +209,36 @@ ExtruderPanel::ExtruderPanel(KWebSocketClient &websocket_client,
     extrude_btn.set_accent(lv_color_hex(TC_ACCENT));
     retract_btn.set_accent(lv_color_hex(TC_PURPLE));
     if (ui::landscape()) {
-      /* Horizontal: ajustes en 2x2 arriba y las dos filas de botones abajo */
-      static lv_coord_t l_row[] = {54, 54, LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
-      static lv_coord_t l_col[] = {LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
+      /* Horizontal: los tres ajustes, grandes, a la izquierda; temperatura y botones a la derecha */
+      static lv_coord_t l_row[] = {LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
+      static lv_coord_t l_col[] = {LV_GRID_FR(8), LV_GRID_FR(5), LV_GRID_TEMPLATE_LAST};
       lv_obj_set_grid_dsc_array(panel_cont, l_col, l_row);
-      lv_obj_set_style_pad_column(panel_cont, 12, 0);
-      lv_obj_set_grid_cell(extruder_temp.get_sensor(), LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, 0, 1);
-      lv_obj_set_grid_cell(temp_selector.get_container(), LV_GRID_ALIGN_STRETCH, 1, 1, LV_GRID_ALIGN_STRETCH, 0, 1);
-      lv_obj_set_grid_cell(speed_selector.get_container(), LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, 1, 1);
-      lv_obj_set_grid_cell(length_selector.get_container(), LV_GRID_ALIGN_STRETCH, 1, 1, LV_GRID_ALIGN_STRETCH, 1, 1);
-      lv_obj_set_grid_cell(leftside_btns_cont, LV_GRID_ALIGN_STRETCH, 0, 2, LV_GRID_ALIGN_STRETCH, 2, 1);
-      lv_obj_set_grid_cell(rightside_btns_cont, LV_GRID_ALIGN_STRETCH, 0, 2, LV_GRID_ALIGN_STRETCH, 3, 1);
+      lv_obj_set_style_pad_column(panel_cont, 14, 0);
+      lv_obj_set_style_pad_row(panel_cont, 12, 0);
+      Selector *sel[] = {&temp_selector, &length_selector, &speed_selector};
+      for (int i = 0; i < 3; i++) {
+        sel[i]->make_tiles(4);
+        lv_obj_set_grid_cell(sel[i]->get_container(), LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, i, 1);
+      }
+      lv_obj_t *right = lv_obj_create(panel_cont);
+      lv_obj_remove_style_all(right);
+      lv_obj_clear_flag(right, LV_OBJ_FLAG_SCROLLABLE);
+      lv_obj_set_grid_cell(right, LV_GRID_ALIGN_STRETCH, 1, 1, LV_GRID_ALIGN_STRETCH, 0, 3);
+      static lv_coord_t r_row[] = {54, LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
+      static lv_coord_t r_col[] = {LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
+      lv_obj_set_grid_dsc_array(right, r_col, r_row);
+      lv_obj_set_style_pad_gap(right, 8, 0);
+      lv_obj_set_parent(extruder_temp.get_sensor(), right);
+      extruder_temp.hide_name();   // el icono basta y el nombre no cabe
+      lv_obj_set_grid_cell(extruder_temp.get_sensor(), LV_GRID_ALIGN_STRETCH, 0, 2, LV_GRID_ALIGN_STRETCH, 0, 1);
+      ButtonContainer *act[] = {&extrude_btn, &retract_btn, &load_btn, &unload_btn, &cooldown_btn, &back_btn};
+      for (int i = 0; i < 6; i++) {
+        lv_obj_set_parent(act[i]->get_container(), right);
+        lv_obj_set_flex_grow(act[i]->get_container(), 0);
+        lv_obj_set_grid_cell(act[i]->get_container(), LV_GRID_ALIGN_STRETCH, i % 2, 1, LV_GRID_ALIGN_STRETCH, 1 + i / 2, 1);
+      }
+      lv_obj_add_flag(leftside_btns_cont, LV_OBJ_FLAG_HIDDEN);
+      lv_obj_add_flag(rightside_btns_cont, LV_OBJ_FLAG_HIDDEN);
     }
   }
 
