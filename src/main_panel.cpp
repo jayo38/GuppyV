@@ -204,11 +204,13 @@ void MainPanel::create_panel() {
     const char *names[] = {"Home", "Macros", "Console", "Tune", "Settings"};
     const void *icons[] = {&tab_home_22, &tab_macros_22, &tab_console_22, &tab_tune_22, &tab_settings_22};
     const bool land = ui::landscape();
-    // seis casillas: las cinco pestanas y la parada de emergencia; en horizontal la barra va a la izquierda
-    const lv_coord_t tab_len = (land ? ui::height() : ui::width() - 2) / 6;
+    // horizontal: barra a la izquierda con las cinco pestanas y STOP abajo.
+    // vertical: cinco casillas; STOP tapa la del centro (Console), que se abre desde Settings
+    const lv_coord_t tab_len = land ? ui::height() / 6 : (ui::width() - 2) / 5;
     if (land) lv_obj_set_style_pad_bottom(tab_btns, ui::height() - 5 * tab_len, LV_PART_MAIN);
-    else      lv_obj_set_style_pad_right(tab_btns, ui::width() - 5 * tab_len, LV_PART_MAIN);
+    else      lv_btnmatrix_set_btn_ctrl(tab_btns, 2, LV_BTNMATRIX_CTRL_DISABLED);
     for (int i = 0; i < 5; i++) {
+      if (!land && i == 2) continue;
       int cx = 1 + i * tab_len;
       const int cy = i * tab_len + (tab_len - 40) / 2;
       lv_obj_t *bar = lv_obj_create(tab_btns);
@@ -250,7 +252,7 @@ void MainPanel::create_panel() {
     lv_obj_add_flag(stop, LV_OBJ_FLAG_FLOATING);
     lv_obj_set_size(stop, land ? 50 : tab_len - 4, land ? std::min<int>(tab_len - 8, 56) : 42);
     if (land) lv_obj_align(stop, LV_ALIGN_TOP_LEFT, 6, 5 * tab_len + (tab_len - std::min<int>(tab_len - 8, 56)) / 2);
-    else      lv_obj_align(stop, LV_ALIGN_TOP_LEFT, 5 * tab_len + 2, 4);
+    else      lv_obj_align(stop, LV_ALIGN_TOP_MID, 0, 4);
     lv_obj_set_style_radius(stop, 10, 0);
     lv_obj_set_style_pad_all(stop, 0, 0);
     lv_obj_set_style_shadow_width(stop, 0, 0);
@@ -285,6 +287,8 @@ void MainPanel::create_panel() {
   lv_obj_set_style_pad_all(console_tab, 0, 0);
   lv_obj_set_style_pad_all(printertune_tab, 0, 0);
   lv_obj_set_style_pad_all(setting_tab, 0, 0);
+
+  setting_panel.on_console([this]() { show_console(); });
 
   create_main(main_tab);
   retheme_bg(tabview);
@@ -338,7 +342,8 @@ void MainPanel::update_status_row() {
 void MainPanel::update_tab_labels() {
   uint32_t act = lv_tabview_get_tab_act(tabview);
   for (int i = 0; i < 5; i++) {
-    bool on = ((uint32_t)i == act);
+    // en vertical Console vive dentro de Settings
+    bool on = ((uint32_t)i == act) || (act == 2 && i == 4 && !ui::landscape());
     if (tab_labels[i])
       lv_obj_set_style_text_color(tab_labels[i], lv_color_hex(on ? TC_ACCENT : TC_MUTED), 0);
     if (tab_icons[i])

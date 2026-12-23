@@ -51,11 +51,11 @@ ExtruderPanel::ExtruderPanel(KWebSocketClient &websocket_client,
   , extruder_temp(ws, panel_cont, &extruder, 150,
     "Extruder", lv_palette_main(LV_PALETTE_RED), false, true, numpad, "extruder", NULL, NULL)
   , temp_selector(panel_cont, "Hotend target (°C)",
-    {"180", "200", "220", "240", "260", "280", "300", ""}, 3, &ExtruderPanel::_handle_callback, this)
+    {"180", "200", "220", "240", "260", "280", ""}, 3, &ExtruderPanel::_handle_callback, this)
   , length_selector(panel_cont, "Extrude / Retract length (mm)",
-    {"5", "10", "15", "20", "25", "30", "35", ""}, 1, &ExtruderPanel::_handle_callback, this)
+    {"5", "10", "15", "20", "25", "30", ""}, 1, &ExtruderPanel::_handle_callback, this)
   , speed_selector(panel_cont, "Extrude / Retract speed (mm/s)",
-    {"1", "2", "5", "10", "25", "35", "50", ""}, 2, &ExtruderPanel::_handle_callback, this)
+    {"1", "2", "5", "10", "25", "50", ""}, 2, &ExtruderPanel::_handle_callback, this)
   , rightside_btns_cont(lv_obj_create(panel_cont))
   , leftside_btns_cont(lv_obj_create(panel_cont))
   , load_btn(leftside_btns_cont, &load_filament_img, "Load", &ExtruderPanel::_handle_callback, this)
@@ -211,15 +211,17 @@ ExtruderPanel::ExtruderPanel(KWebSocketClient &websocket_client,
     if (ui::landscape()) {
       /* Horizontal: los tres ajustes, grandes, a la izquierda; temperatura y botones a la derecha */
       static lv_coord_t l_row[] = {LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
-      static lv_coord_t l_col[] = {LV_GRID_FR(8), LV_GRID_FR(5), LV_GRID_TEMPLATE_LAST};
+      static lv_coord_t l_col[] = {LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
       lv_obj_set_grid_dsc_array(panel_cont, l_col, l_row);
       lv_obj_set_style_pad_column(panel_cont, 14, 0);
       lv_obj_set_style_pad_row(panel_cont, 12, 0);
       Selector *sel[] = {&temp_selector, &length_selector, &speed_selector};
       for (int i = 0; i < 3; i++) {
-        sel[i]->make_tiles(4);
+        sel[i]->make_tiles(3, &lv_font_montserrat_14);
         lv_obj_set_grid_cell(sel[i]->get_container(), LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, i, 1);
       }
+      lv_label_set_text(length_selector.get_label(), "Length (mm)");   // en una linea
+      lv_label_set_text(speed_selector.get_label(), "Speed (mm/s)");
       lv_obj_t *right = lv_obj_create(panel_cont);
       lv_obj_remove_style_all(right);
       lv_obj_clear_flag(right, LV_OBJ_FLAG_SCROLLABLE);
@@ -236,41 +238,53 @@ ExtruderPanel::ExtruderPanel(KWebSocketClient &websocket_client,
         lv_obj_set_parent(act[i]->get_container(), right);
         lv_obj_set_flex_grow(act[i]->get_container(), 0);
         lv_obj_set_grid_cell(act[i]->get_container(), LV_GRID_ALIGN_STRETCH, i % 2, 1, LV_GRID_ALIGN_STRETCH, 1 + i / 2, 1);
+        if (i < 4) {   // las acciones mandan: tenidas de su color
+          const lv_color_t c = lv_obj_get_style_img_recolor(act[i]->get_button(), 0);
+          lv_obj_set_style_bg_color(act[i]->get_container(), lv_color_mix(c, lv_color_hex(TC_CARD), 46), 0);
+          lv_obj_set_style_border_color(act[i]->get_container(), lv_color_mix(c, lv_color_hex(TC_BORDER), 135), 0);
+        }
       }
       lv_obj_add_flag(leftside_btns_cont, LV_OBJ_FLAG_HIDDEN);
       lv_obj_add_flag(rightside_btns_cont, LV_OBJ_FLAG_HIDDEN);
     }
   }
 
-  // Busy spinner: floating overlay centered on the panel, big enough to be
-  // unmissable but not so big it covers the selectors behind it. Hidden until
-  // refresh_button_state() shows it.
-  busy_spinner = lv_spinner_create(panel_cont, 1000, 60);
-  lv_obj_add_flag(busy_spinner, LV_OBJ_FLAG_FLOATING);
-  lv_obj_set_size(busy_spinner, 80, 80);
-  lv_obj_align(busy_spinner, LV_ALIGN_CENTER, 0, -10);
-  lv_obj_add_flag(busy_spinner, LV_OBJ_FLAG_HIDDEN);
+  // Aviso de ocupado: una tarjeta opaca sobre los ajustes (bloqueados mientras
+  // tanto), con el circulo arriba y el texto debajo. No tapa Cooldown, que cancela.
+  busy_card = lv_obj_create(panel_cont);
+  lv_obj_add_flag(busy_card, LV_OBJ_FLAG_FLOATING | LV_OBJ_FLAG_HIDDEN);
+  KUtils::style_dialog_box(busy_card);
+  lv_obj_clear_flag(busy_card, LV_OBJ_FLAG_SCROLLABLE);
+  lv_obj_set_style_pad_all(busy_card, 14, 0);
+  lv_obj_set_style_pad_row(busy_card, 14, 0);
+  lv_obj_set_flex_flow(busy_card, LV_FLEX_FLOW_COLUMN);
+  lv_obj_set_flex_align(busy_card, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+  const lv_coord_t busy_col = (ui::width() - 34) / 2;   // horizontal: ancho de la columna de ajustes
+  const lv_coord_t busy_w = ui::landscape() ? std::min<lv_coord_t>(busy_col, 230) : 230;
+  lv_obj_set_size(busy_card, busy_w, 172);
+  if (ui::landscape()) lv_obj_align(busy_card, LV_ALIGN_LEFT_MID, (busy_col - busy_w) / 2, 0);
+  else lv_obj_align(busy_card, LV_ALIGN_TOP_MID, 0, 56);
 
-  // Caption just below the spinner. Wrapped + centered so the two-line heating
-  // message fits. Uses the shared dialog-card styling so it matches the app's
-  // toasts/dialogs (grey card, radius 8, border) instead of an ad-hoc look.
-  busy_label = lv_label_create(panel_cont);
-  lv_obj_add_flag(busy_label, LV_OBJ_FLAG_FLOATING);
+  busy_spinner = lv_spinner_create(busy_card, 1000, 60);
+  lv_obj_set_size(busy_spinner, 72, 72);
+  lv_obj_set_style_arc_width(busy_spinner, 9, LV_PART_MAIN);
+  lv_obj_set_style_arc_width(busy_spinner, 9, LV_PART_INDICATOR);
+
+  busy_label = lv_label_create(busy_card);
   lv_label_set_long_mode(busy_label, LV_LABEL_LONG_WRAP);
-  lv_obj_set_width(busy_label, 200);
+  lv_obj_set_width(busy_label, LV_PCT(100));
   lv_obj_set_style_text_align(busy_label, LV_TEXT_ALIGN_CENTER, 0);
-  KUtils::style_dialog_box(busy_label);
-  lv_obj_align(busy_label, LV_ALIGN_CENTER, 0, 55);
-  lv_obj_add_flag(busy_label, LV_OBJ_FLAG_HIDDEN);
+  lv_obj_set_style_text_font(busy_label, &lv_font_montserrat_14, 0);
+  lv_obj_set_style_text_color(busy_label, lv_color_hex(TC_WHITE), 0);
 
   ws.register_notify_update(this);
 
   auto def_ext_temp_v = conf->get_json("/default_extruder_temp");
   if (!def_ext_temp_v.is_null()) {
     int def_temp = def_ext_temp_v.template get<int>();
-    int temps[] = {180, 200, 220, 240, 260, 280, 300};
-    for (int i = 0; i < 7; i++) {
-      if (temps[i] == def_temp) {
+    int temps[] = {180, 200, 220, 240, 260, 280};
+    for (int i = 0; i < 6; i++) {
+      if (temps[i] == def_temp || (i == 5 && def_temp > temps[i])) {   // 300, de versiones anteriores: 280
         temp_selector.set_selected_idx(i);
         break;
       }
@@ -495,11 +509,11 @@ void ExtruderPanel::refresh_button_state() {
     cooldown_btn.enable();
   }
 
-  if (busy_spinner != NULL) {
+  if (busy_card != NULL) {
     if (busy) {
-      lv_obj_clear_flag(busy_spinner, LV_OBJ_FLAG_HIDDEN);
+      lv_obj_clear_flag(busy_card, LV_OBJ_FLAG_HIDDEN);
     } else {
-      lv_obj_add_flag(busy_spinner, LV_OBJ_FLAG_HIDDEN);
+      lv_obj_add_flag(busy_card, LV_OBJ_FLAG_HIDDEN);
     }
   }
 

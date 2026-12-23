@@ -15,6 +15,7 @@ LV_IMG_DECLARE(network_img);
 LV_IMG_DECLARE(refresh_img);
 LV_IMG_DECLARE(spoolman_img);
 LV_IMG_DECLARE(update_img);
+LV_IMG_DECLARE(tab_console_22);
 
 #ifdef ZBOLT
 LV_IMG_DECLARE(info_img);
@@ -44,6 +45,7 @@ SettingPanel::SettingPanel(KWebSocketClient &c, std::mutex &l, lv_obj_t *parent,
   , guppy_restart_btn(cont, &refresh_img, "Restart GuppyV", &SettingPanel::_handle_callback, this)
   , guppy_update_btn(cont, &update_img, "Update GuppyV", &SettingPanel::_handle_callback, this)
   , printer_select_btn(cont, &print, "Printers", &SettingPanel::_handle_callback, this)
+  , console_btn(cont, &tab_console_22, "Console", &SettingPanel::_handle_callback, this)
 {
   lv_obj_set_style_bg_color(cont, lv_color_hex(TC_BG), 0); lv_obj_set_style_bg_opa(cont, LV_OPA_COVER, 0);
   lv_obj_clear_flag(cont, LV_OBJ_FLAG_SCROLLABLE);
@@ -167,6 +169,16 @@ SettingPanel::SettingPanel(KWebSocketClient &c, std::mutex &l, lv_obj_t *parent,
       }
     }
 
+    // Console: una linea fina de lado a lado
+    if (ui::landscape()) console_btn.hide();
+    else {
+      console_btn.set_accent(lv_color_hex(TC_CYAN));
+      console_btn.make_wide(NULL, 22);
+      lv_obj_set_size(console_btn.get_container(), LV_PCT(100), 40);
+      lv_obj_set_style_pad_ver(console_btn.get_container(), 4, 0);
+      lv_obj_move_foreground(console_btn.get_container());   // justo debajo de las tarjetas
+    }
+
     // Seccion inferior: System & Updates en rejilla 2x2
     lv_obj_t *sl = lv_label_create(cont);
     lv_label_set_text(sl, "RESTART & UPDATES");
@@ -264,6 +276,8 @@ void SettingPanel::handle_callback(lv_event_t *event) {
 #ifndef OS_ANDROID
       wifi_panel.foreground();
 #endif
+    } else if (btn == console_btn.get_container()) {
+      if (console_cb) console_cb();
     } else if (btn == sysinfo_btn.get_container()) {
       spdlog::trace("setting system info pressed");
       sysinfo_panel.foreground();

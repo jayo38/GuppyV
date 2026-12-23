@@ -131,8 +131,9 @@ ButtonContainer::ButtonContainer(lv_obj_t *parent,
           lv_obj_set_user_data(ic, (void *)(intptr_t)lv_obj_get_style_height(ic, 0));
           lv_obj_set_style_pad_ver(c, 2, 0);
           lv_obj_set_style_pad_row(c, 0, 0);
-          lv_obj_set_height(ic, 26);
-        } else if (!low && lv_obj_has_flag(ic, LV_OBJ_FLAG_USER_2)) {
+        }
+        if (low) lv_obj_set_height(ic, (lv_obj_get_height)(c) >= ui::px(53) ? 32 : 26);
+        else if (lv_obj_has_flag(ic, LV_OBJ_FLAG_USER_2)) {
           lv_obj_clear_flag(ic, LV_OBJ_FLAG_USER_2);
           lv_obj_set_style_pad_ver(c, 6, 0);
           lv_obj_set_style_pad_row(c, 6, 0);

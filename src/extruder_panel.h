@@ -121,6 +121,7 @@ class ExtruderPanel : public NotifyConsumer {
 
   // Floating spinner shown over the panel while we're heating or executing a
   // gcode script, so the user sees something is still happening (#48).
+  lv_obj_t *busy_card = NULL;
   lv_obj_t *busy_spinner = NULL;
 
   // Caption under the spinner describing the current phase ("Heating 25->220C,

@@ -12,6 +12,7 @@
 #include "printer_select_panel.h"
 #include "button_container.h"
 #include "websocket_client.h"
+#include <functional>
 #include "lvgl/lvgl.h"
 
 #include <mutex>
@@ -23,6 +24,7 @@ class SettingPanel {
 
   lv_obj_t *get_container();
   void enable_spoolman();
+  void on_console(std::function<void()> cb) { console_cb = cb; }
   SysInfoPanel &get_sysinfo_panel() { return sysinfo_panel; }
 
   void handle_callback(lv_event_t *event);
@@ -58,6 +60,8 @@ class SettingPanel {
   ButtonContainer guppy_restart_btn;
   ButtonContainer guppy_update_btn;
   ButtonContainer printer_select_btn;
+  ButtonContainer console_btn;   // solo en vertical: en horizontal tiene su pestana
+  std::function<void()> console_cb;
   
 };
 

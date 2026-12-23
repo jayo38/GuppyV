@@ -31,11 +31,12 @@ Numpad::Numpad(lv_obj_t *parent)
     lv_obj_set_style_bg_color(edit_cont, lv_color_hex(TC_BG), 0);
     lv_obj_set_style_bg_opa(edit_cont, LV_OPA_COVER, 0);
     if (ui::landscape() || ui::roomy()) {   // sobra ancho: tarjeta compacta que deja ver el resto
-      const int w = ui::landscape() ? std::max(190, std::min(270, (ui::width() - 62) / 2 - 14)) : 270;
-      lv_obj_set_size(edit_cont, w, std::min<int>(ui::height() - 16, 320));
-      if (ui::landscape()) lv_obj_align(edit_cont, LV_ALIGN_RIGHT_MID, -8, 0);
+      const int w = ui::landscape() ? std::max(200, (ui::width() - 62) / 2 + 2) : 270;
+      lv_obj_set_size(edit_cont, w, ui::landscape() ? ui::height() : std::min<int>(ui::height() - 16, 320));
+      if (ui::landscape()) lv_obj_align(edit_cont, LV_ALIGN_RIGHT_MID, 8, 0);   // todo el lado derecho
       else lv_obj_align(edit_cont, LV_ALIGN_CENTER, 0, 0);
-      lv_obj_set_style_radius(edit_cont, 16, 0);
+      lv_obj_set_style_radius(edit_cont, ui::landscape() ? 0 : 16, 0);
+      if (ui::landscape()) lv_obj_set_style_border_side(edit_cont, LV_BORDER_SIDE_LEFT, 0);
     } else lv_obj_set_style_border_side(edit_cont, LV_BORDER_SIDE_TOP, 0);
     lv_obj_set_style_border_width(edit_cont, 1, 0);
     lv_obj_set_style_border_color(edit_cont, lv_color_hex(TC_BORDER), 0);

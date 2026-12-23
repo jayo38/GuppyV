@@ -366,7 +366,7 @@ SysInfoPanel::SysInfoPanel()
   lv_label_set_text(l, "Def. Temp");
   lv_obj_align(l, LV_ALIGN_LEFT_MID, 0, 0);
   lv_obj_align(def_temp_dd, LV_ALIGN_RIGHT_MID, 0, 0);
-  lv_dropdown_set_options(def_temp_dd, "180\n200\n220\n240\n260\n280\n300");
+  lv_dropdown_set_options(def_temp_dd, "180\n200\n220\n240\n260\n280");
   auto def_ext_temp = conf->get_json("/default_extruder_temp");
   if (!def_ext_temp.is_null()) {
     std::string val = std::to_string(def_ext_temp.template get<int>());

@@ -316,11 +316,11 @@ PrintStatusPanel::PrintStatusPanel(KWebSocketClient &websocket_client,
     pause_btn.set_text(LV_SYMBOL_PAUSE "  Pause");
     resume_btn.set_text(LV_SYMBOL_PLAY "  Resume");
     cancel_btn.set_text(LV_SYMBOL_STOP "  Cancel");
-    emergency_btn.set_text("E-Stop");
+    emergency_btn.set_text("STOP");
     finetune_btn.set_text("Tune");
     pause_btn.set_accent(lv_color_hex(TC_TEXT2));
     resume_btn.set_accent(lv_color_hex(TC_OK));
-    cancel_btn.set_accent(lv_color_hex(TC_DANGER));
+    cancel_btn.set_accent(lv_color_hex(TC_ORANGE));   // el rojo, solo para la parada de emergencia
     ButtonContainer *top[] = {&pause_btn, &resume_btn, &cancel_btn};
     for (ButtonContainer *b : top) {
       b->make_wide(NULL, 0);
@@ -330,15 +330,19 @@ PrintStatusPanel::PrintStatusPanel(KWebSocketClient &websocket_client,
     }
     ButtonContainer *rest[] = {&finetune_btn, &objects_btn, &emergency_btn, &back_btn};
     for (ButtonContainer *b : rest) {
-      b->make_wide(NULL, 0);
+      b->make_wide(NULL, b == &emergency_btn ? 22 : 0);
       lv_obj_set_parent(b->get_container(), row2);
-      // misma letra en los cuatro: "Objects" solo cabe a 12
-      lv_obj_add_flag(b->get_container(), LV_OBJ_FLAG_USER_1);
       lv_obj_set_style_pad_hor(b->get_container(), 2, 0);
-      lv_obj_set_size(b->get_container(), 56, 44);
-      lv_obj_set_flex_grow(b->get_container(), 1);
-      lv_obj_set_style_text_font(b->get_label(), &lv_font_montserrat_12, 0);
+      lv_obj_set_size(b->get_container(), 10, 44);
+      lv_obj_set_flex_grow(b->get_container(), b == &emergency_btn ? 4 : 3);   // STOP lleva icono
     }
+    lv_obj_set_style_pad_column(emergency_btn.get_container(), 4, 0);
+    lv_obj_set_style_bg_color(emergency_btn.get_container(), lv_color_hex(TC_DANGER_DARK), 0);   // como el STOP de la barra
+    lv_obj_set_style_border_color(emergency_btn.get_container(), lv_color_hex(TC_DANGER), 0);
+    lv_obj_set_style_img_recolor(emergency_btn.get_button(), lv_color_white(), 0);
+    lv_obj_set_style_text_color(emergency_btn.get_label(), lv_color_white(), 0);
+    emergency_btn.make_compact(24, 100);   // icono entero, sin recortar
+    fit_btn_font();
   }
 
   if (ui::landscape()) {
@@ -354,14 +358,14 @@ PrintStatusPanel::PrintStatusPanel(KWebSocketClient &websocket_client,
     lv_obj_set_flex_flow(buttons_cont, LV_FLEX_FLOW_ROW);
     lv_obj_set_style_pad_column(buttons_cont, 6, 0);
     lv_obj_t *r1 = lv_obj_get_parent(pause_btn.get_container()), *r2 = lv_obj_get_parent(back_btn.get_container());
-    lv_obj_set_size(r1, LV_PCT(41), 54);
+    lv_obj_set_size(r1, LV_PCT(38), 54);
     lv_obj_set_size(r2, 10, 54);
     lv_obj_set_flex_grow(r2, 1);
     for (ButtonContainer *b : {&pause_btn, &resume_btn, &cancel_btn, &finetune_btn, &objects_btn, &emergency_btn, &back_btn})
       lv_obj_set_height(b->get_container(), 54);
     lv_obj_set_flex_align(thumbnail_cont, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_row(thumbnail_cont, 12, 0);
-    lv_obj_set_size(progress_arc, 170, 170);
+    lv_obj_set_size(progress_arc, std::min(170, ui::height() - 160), std::min(170, ui::height() - 160));
     lv_obj_set_style_arc_width(progress_arc, 14, LV_PART_MAIN);
     lv_obj_set_style_arc_width(progress_arc, 14, LV_PART_INDICATOR);
     lv_obj_set_style_text_font(progress_label, &lv_font_montserrat_32, 0);
@@ -659,6 +663,7 @@ void PrintStatusPanel::consume(json &j) {
   } else {
     lv_obj_add_flag(objects_btn.get_container(), LV_OBJ_FLAG_HIDDEN);
   }
+  fit_btn_font();
 
   auto printfile = j["/params/0/print_stats/filename"_json_pointer];
   if (!printfile.is_null()) {
@@ -963,6 +968,34 @@ void PrintStatusPanel::handle_callback(lv_event_t *event) {
 void PrintStatusPanel::set_spool_action(std::function<void()> action) {
   spool_action = action;
   update_spool_btn();
+}
+
+/* La misma letra en todos los botones: la mas grande que quepa en el mas justo. */
+void PrintStatusPanel::fit_btn_font() {
+  const bool land = ui::landscape(), objs = !lv_obj_has_flag(objects_btn.get_container(), LV_OBJ_FLAG_HIDDEN);
+  const int n = objs ? 4 : 3;
+  const int row = land ? (ui::width() - 16) * 62 / 100 - 6 : ui::width() - 20;
+  const int top = (land ? (ui::width() - 16) * 38 / 100 : row) * 48 / 100 - 20, unit = (row - 6 * (n - 1)) / (3 * n + 1), low = 3 * unit - 6;
+  static const lv_font_t *fonts[] = {&lv_font_montserrat_16, &lv_font_montserrat_14, &lv_font_montserrat_12};
+  auto fits = [](const char *t, const lv_font_t *f, int w) {
+    lv_point_t sz;
+    lv_txt_get_size(&sz, t, f, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+    return sz.x <= ui::px(w);
+  };
+  const lv_font_t *f = fonts[2];
+  for (const lv_font_t *c : fonts)
+    if (fits(LV_SYMBOL_PLAY "  Resume", c, top) && fits(LV_SYMBOL_LEFT "  Back", c, low)
+        && (!objs || fits("Objects", c, low))) { f = c; break; }
+  // el icono de STOP, solo si cabe con el texto
+  lv_obj_t *ic = lv_obj_get_child(emergency_btn.get_container(), 0);
+  if (fits("STOP", f, 4 * unit - 32)) lv_obj_clear_flag(ic, LV_OBJ_FLAG_HIDDEN);
+  else lv_obj_add_flag(ic, LV_OBJ_FLAG_HIDDEN);
+  if (f == btn_font) return;
+  btn_font = f;
+  for (ButtonContainer *b : {&pause_btn, &resume_btn, &cancel_btn, &finetune_btn, &objects_btn, &emergency_btn, &back_btn}) {
+    lv_obj_add_flag(b->get_container(), LV_OBJ_FLAG_USER_1);   // letra fijada aqui
+    lv_obj_set_style_text_font(b->get_label(), f, 0);
+  }
 }
 
 void PrintStatusPanel::update_spool_btn() {

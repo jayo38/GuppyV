@@ -48,6 +48,8 @@ class PrintStatusPanel : public NotifyConsumer {
   // Boton de la bobina: con Spoolman abre su lista; con MMU, lo que diga action
   void set_spoolman(SpoolmanPanel *sm) { spoolman = sm; }
   void update_spool_btn();
+  void fit_btn_font();
+  const lv_font_t *btn_font = NULL;
   void set_spool_action(std::function<void()> action);
   FineTunePanel &get_finetune_panel();
   ZOffsetPanel &get_zoffset_panel();
