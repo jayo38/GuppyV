@@ -10,6 +10,7 @@
 #include <mutex>
 
 #include <atomic>
+#include <functional>
 #include <map>
 #include <memory>
 #include <string>
@@ -66,6 +67,16 @@ public:
 private:
   void hide_prompt();
   void rebuild_wifi_rows();
+  void ask_password(const std::string &ssid);
+
+  // Con NetworkManager (nm_wifi.h). nm_* corre en su propio hilo, de uno en uno.
+  void nm_run(std::function<void()> job);
+  void nm_refresh(bool rescan);
+  void nm_connect(const std::string &ssid, const std::string &password, const std::string &uuid);
+  std::atomic<bool> use_nm{false};
+  std::atomic<int> nm_connecting{0};
+  std::string nm_dev;
+  std::mutex nm_mutex;
 
   std::mutex &lv_lock;
   WpaEvent wpa_event;
@@ -89,6 +100,7 @@ private:
   std::string selected_network;
   std::string cur_network;
   std::string pending_remove_nid;
+  std::string pending_remove_ssid;
   std::map<std::string, std::string> list_networks;
 
   // Everything the list needs to know about one SSID seen in a scan.

@@ -2,6 +2,7 @@
 #include "theme_colors.h"
 #include "utils.h"
 #include "config.h"
+#include "nm_wifi.h"
 #include "portrait_ui.h"
 #include "spdlog/spdlog.h"
 
@@ -318,12 +319,83 @@ void WifiPanel::foreground() {
     return;
   }
 #endif
+  if (!use_nm) nm_dev = nm::device();
+  use_nm = !nm_dev.empty();
+  if (use_nm) {
+    nm_run([this]() { nm_refresh(false); nm_refresh(true); });   // primero lo que ya sabe
+    return;
+  }
   std::string resp = wpa_event.send_command("SCAN");
   if (resp.empty() || resp.find("FAIL") != std::string::npos) {
     lv_obj_add_flag(spinner, LV_OBJ_FLAG_HIDDEN);
     lv_label_set_text(wifi_label, "Failed to start wifi scan.\nIs wpa_supplicant running?");
     lv_obj_clear_flag(prompt_cont, LV_OBJ_FLAG_HIDDEN);
   }
+}
+
+void WifiPanel::nm_run(std::function<void()> job) {
+  std::thread([this, job]() {
+    std::lock_guard<std::mutex> one(nm_mutex);
+    job();
+  }).detach();
+}
+
+void WifiPanel::nm_refresh(bool rescan) {
+  if (nm_connecting && rescan) return;   // buscar cortaria la conexion en marcha
+  const auto nets = nm::scan(nm_dev, rescan);
+  const auto known = nm::saved();
+  const auto ip = KUtils::interface_ip(nm_dev);
+  std::lock_guard<std::mutex> lock(lv_lock);
+  if (entering_password) return;
+  if (nets.empty() && !rescan) return;   // aun sin datos: sigue el circulo
+  cur_network.clear();
+  wifi_name_db.clear();
+  list_networks = known;
+  for (const auto &n : nets) {
+    wifi_name_db[n.ssid] = {n.signal / 2 - 100, n.secured, 0};   // % a dBm
+    if (n.in_use) cur_network = n.ssid;
+  }
+  if (!nm_connecting) {
+    lv_label_set_text(wifi_label, cur_network.empty() ? "Not connected.\nTap a network to connect."
+      : fmt::format("Connected to network {}\nIP: {}", cur_network, ip).c_str());
+    lv_obj_add_flag(pw_row, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_clear_flag(prompt_cont, LV_OBJ_FLAG_HIDDEN);
+  }
+  rebuild_wifi_rows();
+  lv_obj_clear_flag(wifi_list_cont, LV_OBJ_FLAG_HIDDEN);
+  if (!nm_connecting) lv_obj_add_flag(spinner, LV_OBJ_FLAG_HIDDEN);
+}
+
+void WifiPanel::nm_connect(const std::string &ssid, const std::string &password, const std::string &uuid) {
+  lv_label_set_text(wifi_label, fmt::format("Connecting to {} ...", ssid).c_str());
+  lv_obj_clear_flag(prompt_cont, LV_OBJ_FLAG_HIDDEN);
+  lv_obj_clear_flag(spinner, LV_OBJ_FLAG_HIDDEN);
+  nm_connecting++;
+  nm_run([this, ssid, password, uuid]() {
+    bool bad = false;
+    const std::string err = nm::connect(nm_dev, ssid, password, uuid, bad);
+    nm_connecting--;
+    nm_refresh(false);
+    if (err.empty()) return;
+    std::lock_guard<std::mutex> lock(lv_lock);
+    lv_obj_add_flag(spinner, LV_OBJ_FLAG_HIDDEN);
+    if (bad && !entering_password) {   // mal escrita, o guardada con una contrasena antigua
+      ask_password(ssid);
+      lv_label_set_text(wifi_label, fmt::format("Wrong password. Try again for {}", ssid).c_str());
+    } else {
+      KUtils::notify_toast("Couldn't connect to " + ssid + "\n" + err, 5000);
+    }
+  });
+}
+
+void WifiPanel::ask_password(const std::string &ssid) {
+  selected_network = ssid;
+  entering_password = true;
+  lv_label_set_text(wifi_label, fmt::format("Enter password for {}", ssid).c_str());
+  lv_obj_clear_flag(pw_row, LV_OBJ_FLAG_HIDDEN);
+  lv_obj_add_flag(pm_cont, LV_OBJ_FLAG_HIDDEN);
+  lv_obj_clear_flag(prompt_cont, LV_OBJ_FLAG_HIDDEN);
+  lv_event_send(password_input, LV_EVENT_FOCUSED, NULL);
 }
 
 /* En horizontal la columna derecha se ve siempre */
@@ -426,6 +498,15 @@ void WifiPanel::handle_row_activated(const std::string &ssid) {
   }
 
   selected_network = ssid;
+  if (use_nm) {
+    auto known = list_networks.find(ssid);
+    auto seen = wifi_name_db.find(ssid);
+    if (nm_connecting) return;
+    if (known != list_networks.end()) nm_connect(ssid, "", known->second);
+    else if (seen != wifi_name_db.end() && !seen->second.secured) nm_connect(ssid, "", "");
+    else ask_password(ssid);
+    return;
+  }
   if (list_networks.count(ssid)) {
     auto nid = list_networks.find(ssid)->second;
     lv_label_set_text(wifi_label, fmt::format("Connecting to {} ...", ssid).c_str());
@@ -434,11 +515,7 @@ void WifiPanel::handle_row_activated(const std::string &ssid) {
     wpa_event.send_command("SAVE_CONFIG");
     wpa_event.send_command("REASSOCIATE");
   } else {
-    entering_password = true;
-    lv_label_set_text(wifi_label, fmt::format("Enter password for {}", ssid).c_str());
-    lv_obj_clear_flag(pw_row, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_add_flag(pm_cont, LV_OBJ_FLAG_HIDDEN);
-    lv_event_send(password_input, LV_EVENT_FOCUSED, NULL);
+    ask_password(ssid);
   }
   lv_obj_clear_flag(prompt_cont, LV_OBJ_FLAG_HIDDEN);
 }
@@ -468,6 +545,20 @@ void WifiPanel::confirm_remove_network(const std::string &ssid, const std::strin
     lv_msgbox_close(obj);
     if (!confirmed) return;
 
+    if (self->use_nm) {
+      const std::string ssid = self->pending_remove_ssid;
+      self->network_detail_panel.hide();
+      lv_obj_clear_flag(self->spinner, LV_OBJ_FLAG_HIDDEN);
+      self->nm_run([self, ssid]() {
+        const std::string err = nm::forget(ssid);
+        self->nm_refresh(false);
+        std::lock_guard<std::mutex> lock(self->lv_lock);
+        lv_obj_add_flag(self->spinner, LV_OBJ_FLAG_HIDDEN);
+        KUtils::notify_toast(err.empty() ? "Network forgotten" : "Couldn't forget " + ssid + "\n" + err, 3000);
+      });
+      return;
+    }
+
     self->wpa_event.send_command(fmt::format("REMOVE_NETWORK {}", nid));
     self->wpa_event.send_command("SAVE_CONFIG");
     self->cur_network.clear();
@@ -480,6 +571,7 @@ void WifiPanel::confirm_remove_network(const std::string &ssid, const std::strin
     self->wpa_event.send_command("SCAN");
   }, LV_EVENT_VALUE_CHANGED, this);
   pending_remove_nid = nid;
+  pending_remove_ssid = ssid;
   KUtils::style_lock_mbox(mbox);
 }
 
@@ -487,6 +579,7 @@ void WifiPanel::handle_wpa_event(const std::string &event) {
   if (entering_password) {
     return;
   }
+  if (use_nm && event.rfind("<3>CTRL-EVENT-CONNECTED", 0) != 0) return;   // la lista la da NetworkManager
   if (event.rfind("<3>CTRL-EVENT-SCAN-RESULTS", 0) == 0) {
     // result ready
     spdlog::trace("got scan result event");
@@ -573,6 +666,7 @@ void WifiPanel::handle_wpa_event(const std::string &event) {
       KUtils::set_wifi_low_latency(true);
     }
 
+    if (use_nm) return;
     if (find_current_network()) {
       spdlog::trace("cur_network {}", cur_network);
       std::lock_guard<std::mutex> lock(lv_lock);
@@ -624,6 +718,7 @@ void WifiPanel::handle_kb_input(lv_event_t *e)
     lv_obj_clear_flag(pm_cont, LV_OBJ_FLAG_HIDDEN);
     lv_obj_clear_flag(wifi_list_cont, LV_OBJ_FLAG_HIDDEN);
     lv_obj_clear_flag(back_btn.get_container(), LV_OBJ_FLAG_HIDDEN);
+    if (use_nm) nm_run([this]() { nm_refresh(false); });   // vuelve a poner a que red esta conectada
   } else if (code == LV_EVENT_READY) {
     const char *password = lv_textarea_get_text(password_input);
     if (password == NULL || password[0] == 0) {
@@ -686,6 +781,11 @@ void WifiPanel::handle_eye_btn(lv_event_t *e) {
 }
 
 void WifiPanel::connect(const char *password) {
+  if (use_nm) {
+    auto known = list_networks.find(selected_network);
+    nm_connect(selected_network, password, known != list_networks.end() ? known->second : "");
+    return;
+  }
   std::string nid = wpa_event.send_command("ADD_NETWORK");
   spdlog::trace("add_nework {}", nid);
   if (nid.length() > 0) {

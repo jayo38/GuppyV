@@ -146,6 +146,7 @@ PrintPanel::PrintPanel(KWebSocketClient &websocket, std::mutex &lock, PrintStatu
       lv_obj_set_style_pad_hor(c, 10, 0);
       lv_obj_set_style_radius(c, LV_RADIUS_CIRCLE, 0);
       lv_obj_set_style_bg_color(c, lv_color_hex(TC_ACCENT_BG2), 0);
+      lv_obj_set_style_text_color(c, lv_color_hex(TC_TITLE), 0);   // en los temas claros salia blanco
       lv_obj_set_style_bg_opa(c, LV_OPA_COVER, 0);
       lv_obj_set_style_shadow_width(c, 0, 0);
     }
