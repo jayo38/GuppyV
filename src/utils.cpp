@@ -243,6 +243,26 @@ namespace KUtils {
     return d.is_string() ? d.template get<std::string>() : "";
   }
 
+  static const char *print_below_key() {
+    return ui::landscape() ? "/print_below_landscape" : "/print_below_portrait";
+  }
+
+  static std::function<void()> print_below_cb;
+
+  bool print_below() {
+    auto v = Config::get_instance()->get_json(print_below_key());
+    return v.is_boolean() ? v.template get<bool>() : ui::landscape();
+  }
+
+  void set_print_below(bool below) {
+    Config *conf = Config::get_instance();
+    conf->set<bool>(print_below_key(), below);
+    conf->save();
+    if (print_below_cb) print_below_cb();
+  }
+
+  void on_print_below_changed(const std::function<void()> &cb) { print_below_cb = cb; }
+
   bool is_running_local() {
     Config *conf = Config::get_instance();
     std::string df_host = conf->get<std::string>(conf->df() + "moonraker_host");

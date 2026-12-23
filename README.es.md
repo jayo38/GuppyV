@@ -19,9 +19,9 @@ Hace falta Klipper (o Kalico) con Moonraker, un sistema Debian con systemd (Main
 curl -fsSL https://raw.githubusercontent.com/jayo38/GuppyV/guppyv/universal/install.sh | sudo sh
 ```
 
-El instalador detecta tu pantalla, usa su resolución completa y mantiene la orientación que tenía KlipperScreen. La primera vez, toca las 3 cruces para calibrar. Nada más.
+El instalador detecta tu pantalla, usa su resolución completa e intenta mantener la orientación que tenía (si no, se cambia en Settings > System > Rotation). La primera vez, toca las 3 cruces para calibrar. Nada más.
 
-**KlipperScreen no se borra, solo se apaga.** Vuelve sola si GuppyV no puede arrancar, o al desinstalar:
+**¿Ya usas KlipperScreen, HelixScreen u otra pantalla?** El instalador la detecta, te pregunta y solo la apaga. En Home sale un botón pequeño, **Keep GuppyV?**, para quedarte con GuppyV, volver a la anterior o borrar KlipperScreen, todo desde la pantalla. La anterior también vuelve sola si GuppyV no puede arrancar, o al desinstalar:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/jayo38/GuppyV/guppyv/universal/install.sh | sudo sh -s uninstall
@@ -35,15 +35,17 @@ curl -fsSL https://raw.githubusercontent.com/jayo38/GuppyV/guppyv/kobra3/install
 
 ## Todo desde la pantalla
 
-- **Settings > System:** resolución (la recomendada sale marcada), giro, tema, color, brillo y apagado de pantalla. Si una resolución o un giro no funcionan, a los 15 segundos vuelve a lo anterior.
+- **Settings > System:** resolución (la mejor sale marcada), giro, sitio del botón Print (arriba o abajo), tema, color, brillo y apagado de pantalla. Si una resolución o un giro no funcionan, a los 15 segundos vuelve a lo anterior.
 - **Settings > WiFi, Printers, Spoolman.**
 - **Settings > Update GuppyV:** baja la última versión y se reinicia.
+
+**Al imprimir**, toca la boquilla, la cama, la velocidad, el flujo, el ventilador, el Z offset o la bobina para cambiarlos sin salir de la pantalla.
 
 El panel MMU aparece solo si la impresora tiene Happy Hare.
 
 ## Qué está probado
 
-- **Kobra 3 (272x480 vertical):** en uso diario.
+- **Kobra 3 (272x480 vertical):** tamaño principal del diseño; la v16 aún no se ha probado en la impresora.
 - **Manta M4P + CB1:** probada en ventana de 272x480; a pantalla completa es nuevo en la v16.2.0.
 - **480x320, 800x480, 1024x600, 1280x720 y sus versiones verticales:** nuevas en la v16.2.0, comprobadas en el simulador.
 

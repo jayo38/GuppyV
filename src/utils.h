@@ -39,6 +39,12 @@ namespace KUtils {
   // and only runs cb if the user confirms the override.
   void confirm(const std::string &msg, const std::function<void()> &cb);  // pregunta siempre
   void confirm_if_printing(const std::string &msg, const std::function<void()> &cb);
+  // Sitio del boton Print en Home: true = abajo del todo, false = bajo las
+  // temperaturas. Se elige en Ajustes para cada orientacion; si no, vertical
+  // arriba y horizontal abajo.
+  bool print_below();
+  void set_print_below(bool below);
+  void on_print_below_changed(const std::function<void()> &cb);
   bool is_running_local();
   // Nombre de la impresora: el de Mainsail o Fluidd, si no el del equipo y si
   // no el de guppyconfig.json.

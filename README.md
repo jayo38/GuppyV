@@ -27,9 +27,9 @@ You need Klipper (or Kalico) with Moonraker, a Debian-based system with systemd 
 curl -fsSL https://raw.githubusercontent.com/jayo38/GuppyV/guppyv/universal/install.sh | sudo sh
 ```
 
-The installer finds your screen, uses its full resolution, and keeps the orientation KlipperScreen had. The first time, touch the 3 crosses to calibrate. That's all.
+The installer finds your screen, uses its full resolution, and tries to keep the orientation it had (if not, change it in Settings > System > Rotation). The first time, touch the 3 crosses to calibrate. That's all.
 
-**KlipperScreen is not removed, only switched off.** It comes back by itself if GuppyV cannot start, or when you uninstall:
+**Already using KlipperScreen, HelixScreen or another screen?** The installer finds it, asks you, and only switches it off. Home then shows a small **Keep GuppyV?** button: keep GuppyV, go back to the old screen, or delete KlipperScreen, all by touch. The old screen also comes back by itself if GuppyV cannot start, or when you uninstall:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/jayo38/GuppyV/guppyv/universal/install.sh | sudo sh -s uninstall
@@ -43,7 +43,7 @@ curl -fsSL https://raw.githubusercontent.com/jayo38/GuppyV/guppyv/kobra3/install
 
 ## Set everything from the screen
 
-- **Settings > System:** resolution (the recommended one is marked), rotation, theme (Dark / Medium / Light), accent color, brightness and display sleep. If a new resolution or rotation doesn't work, GuppyV goes back to the previous one after 15 seconds.
+- **Settings > System:** resolution (the best one is marked), rotation, place of the Print button (top or bottom), theme (Dark / Medium / Light), accent color, brightness and display sleep. If a new resolution or rotation doesn't work, GuppyV goes back to the previous one after 15 seconds.
 - **Settings > WiFi, Printers, Spoolman.**
 - **Settings > Update GuppyV:** downloads the latest version and restarts.
 
@@ -51,7 +51,7 @@ curl -fsSL https://raw.githubusercontent.com/jayo38/GuppyV/guppyv/kobra3/install
 
 - **Home:** real printer status, temperatures, chart (landscape), print progress and ETA.
 - **Move, Extrude, Fans, Preheat** (PLA, PETG, ABS/ASA and TPU, editable).
-- **Print:** file list with thumbnails, pause, cancel, exclude objects and live fine tuning.
+- **Print:** file list with thumbnails, pause, cancel and exclude objects. While printing, touch the nozzle, bed, speed, flow, fan, Z offset or spool to change it without leaving the screen.
 - **Tune:** speed, flow, Z offset, bed mesh with 3D view, calibrations, LEDs and power.
 - **Macros** with favorites and **Console** with keyboard.
 - **MMU (Happy Hare):** appears by itself if your printer has one. Load, unload, eject, recover, edit each gate (material, color, spool) and see why it paused.
@@ -60,7 +60,7 @@ curl -fsSL https://raw.githubusercontent.com/jayo38/GuppyV/guppyv/kobra3/install
 
 | | Status |
 |---|---|
-| Anycubic Kobra 3, 272x480 portrait | Used daily |
+| Anycubic Kobra 3, 272x480 portrait | Main design size; v16 not tested yet on the printer |
 | BTT Manta M4P + CB1 | Tested in a 272x480 window; full screen is new in v16.2.0 |
 | 480x320, 800x480, 1024x600, 1280x720 and their portrait versions | New in v16.2.0, checked in the simulator |
 
@@ -78,7 +78,8 @@ Write them after `sudo`, for example `| sudo TOUCH=/dev/input/event2 sh`:
 - `SCREEN=/dev/fb1`: another screen.
 - `TOUCH=/dev/input/event2`: another touch device.
 - `PORT=7126`: another Moonraker port.
-- `KS=name`: the service that uses the screen now, if it isn't KlipperScreen.
+- `KS=name`: the service that uses the screen now, if the installer doesn't find it.
+- `YES=1`: don't ask anything.
 </details>
 
 ## Build

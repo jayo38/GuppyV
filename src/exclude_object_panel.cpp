@@ -400,7 +400,7 @@ void ExcludeObjectPanel::confirm_exclude(const std::string &name) {
       delay = fmt::format("\n\nBed heating: {:.0f}/{:.0f}°C\n"
                           "Cancel is queued and will run when heating finishes.", btemp, btarget);
     else if (in_startup)
-      delay = "\n\nStartup in progress — cancel is queued\n"
+      delay = "\n\nStartup in progress: cancel is queued\n"
               "and will run when startup finishes.";
 
     msg  = fmt::format("\"{}\" is the last object.\n"

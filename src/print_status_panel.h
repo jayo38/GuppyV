@@ -9,10 +9,12 @@
 #include "zoffset_panel.h"
 #include "exclude_object_panel.h"
 #include "mini_print_status.h"
+#include "spoolman_panel.h"
 #include "lvgl/lvgl.h"
 
 #include <mutex>
 #include <ctime>
+#include <functional>
 #include <map>
 
 class PrintStatusPanel : public NotifyConsumer {
@@ -43,6 +45,10 @@ class PrintStatusPanel : public NotifyConsumer {
   int max_layer(json &info);
   int current_layer(json &info);
 
+  // Boton de la bobina: con Spoolman abre su lista; con MMU, lo que diga action
+  void set_spoolman(SpoolmanPanel *sm) { spoolman = sm; }
+  void update_spool_btn();
+  void set_spool_action(std::function<void()> action);
   FineTunePanel &get_finetune_panel();
   ZOffsetPanel &get_zoffset_panel();
   // The floating print overlay container, so the home panel can position it
@@ -125,6 +131,12 @@ class PrintStatusPanel : public NotifyConsumer {
   int heater_bed_target;
   int chamber_target;
   json current_file;
+
+  void open_adjust(lv_obj_t *metric);
+  SpoolmanPanel *spoolman = NULL;
+  std::function<void()> spool_action;
+  lv_obj_t *spool_btn = NULL;
+  uint32_t spool_rgb = 0;
 
   std::map<std::string, int> fan_speeds;
 };

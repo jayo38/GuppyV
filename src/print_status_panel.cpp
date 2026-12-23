@@ -1,4 +1,5 @@
 #include "print_status_panel.h"
+#include "quick_adjust.h"
 #include "theme_colors.h"
 #include "finetune_panel.h"
 #include "state.h"
@@ -24,6 +25,7 @@ LV_IMG_DECLARE(resume);
 LV_IMG_DECLARE(cancel);
 LV_IMG_DECLARE(emergency);
 LV_IMG_DECLARE(back);
+LV_IMG_DECLARE(spoolman_img);
 
 double pi() { return std::atan(1)*4; }
 
@@ -225,7 +227,12 @@ PrintStatusPanel::PrintStatusPanel(KWebSocketClient &websocket_client,
 
     // --- tarjeta de datos: 2 columnas x 5 filas, sin bordes ---
     lv_obj_set_width(detail_cont, LV_PCT(100));
-    lv_obj_set_height(detail_cont, 5 * 27 + 12);
+    lv_obj_set_height(detail_cont, 174);
+    // lo que se puede cambiar va en las tres primeras filas, mas altas y con color
+    static lv_coord_t m_row[] = {LV_GRID_FR(3), LV_GRID_FR(3), LV_GRID_FR(3), LV_GRID_FR(2), LV_GRID_FR(2), LV_GRID_TEMPLATE_LAST};
+    static lv_coord_t m_col[] = {LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
+    lv_obj_set_grid_dsc_array(detail_cont, m_col, m_row);
+    lv_obj_set_style_pad_row(detail_cont, 4, 0);
     style_card(detail_cont);
     lv_obj_set_style_pad_all(detail_cont, 6, 0);
     lv_obj_set_style_pad_column(detail_cont, 8, 0);
@@ -246,6 +253,47 @@ PrintStatusPanel::PrintStatusPanel(KWebSocketClient &websocket_client,
       lv_obj_set_style_img_recolor(im, lv_color_hex(TC_TEXT2), 0);
       lv_obj_set_style_img_recolor_opa(im, LV_OPA_COVER, 0);
     }
+
+    struct Tap { ImageLabel *m; uint32_t color; int col, row; };
+    const Tap taps[] = {{&extruder_temp, TC_ORANGE, 0, 0}, {&bed_temp, TC_PURPLE, 1, 0},
+                        {&print_speed, TC_ACCENT, 0, 1}, {&flow_rate, TC_WARN, 1, 1},
+                        {&fan0, TC_TEAL, 0, 2}, {&z_offset, TC_CYAN, 1, 2}};
+    for (const Tap &t : taps) {
+      lv_obj_t *c = t.m->get_container();
+      lv_obj_set_grid_cell(c, LV_GRID_ALIGN_STRETCH, t.col, 1, LV_GRID_ALIGN_STRETCH, t.row, 1);
+      lv_obj_set_style_radius(c, 10, 0);
+      lv_obj_set_style_pad_hor(c, 8, 0);
+      lv_obj_set_style_bg_color(c, lv_color_hex(TC_BTN_NEUTRAL), 0);
+      lv_obj_set_style_bg_opa(c, LV_OPA_70, 0);
+      lv_obj_set_style_bg_opa(c, LV_OPA_COVER, LV_STATE_PRESSED);
+      lv_obj_set_style_img_recolor(lv_obj_get_child(c, 0), lv_color_hex(t.color), 0);
+      if (t.m == &z_offset) continue;   // ya tenia su pantalla
+      lv_obj_add_flag(c, LV_OBJ_FLAG_CLICKABLE);
+      lv_obj_add_event_cb(c, &PrintStatusPanel::_handle_callback, LV_EVENT_CLICKED, this);
+    }
+    lv_obj_set_grid_cell(chamber_temp.get_container(), LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, 3, 1);
+    lv_obj_set_grid_cell(layers.get_container(), LV_GRID_ALIGN_STRETCH, 1, 1, LV_GRID_ALIGN_STRETCH, 3, 1);
+    lv_obj_set_grid_cell(elapsed.get_container(), LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, 4, 1);
+
+    // bobina puesta: aro de su color, en la esquina de la tarjeta del anillo
+    spool_btn = lv_btn_create(thumbnail_cont);
+    lv_obj_add_flag(spool_btn, LV_OBJ_FLAG_FLOATING | LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_size(spool_btn, 50, 50);
+    lv_obj_align(spool_btn, LV_ALIGN_BOTTOM_RIGHT, 0, 0);
+    lv_obj_set_style_radius(spool_btn, LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_shadow_width(spool_btn, 0, 0);
+    lv_obj_set_style_pad_all(spool_btn, 0, 0);
+    lv_obj_set_style_bg_color(spool_btn, lv_color_hex(TC_BTN_NEUTRAL), 0);
+    lv_obj_set_style_border_width(spool_btn, 4, 0);
+    lv_obj_set_style_border_color(spool_btn, lv_color_hex(TC_BORDER), 0);
+    lv_obj_t *sic = lv_img_create(spool_btn);
+    lv_img_set_src(sic, &spoolman_img);
+    lv_img_set_size_mode(sic, LV_IMG_SIZE_MODE_REAL);
+    lv_img_set_zoom(sic, (uint16_t)(24 * 256 / spoolman_img.header.w));
+    lv_obj_set_style_img_recolor(sic, lv_color_hex(TC_TITLE), 0);
+    lv_obj_set_style_img_recolor_opa(sic, LV_OPA_COVER, 0);
+    lv_obj_center(sic);
+    lv_obj_add_event_cb(spool_btn, &PrintStatusPanel::_handle_callback, LV_EVENT_CLICKED, this);
 
     // --- botones: fila 1 Pause/Resume + Cancel, fila 2 resto ---
     lv_obj_set_size(buttons_cont, LV_PCT(100), 2 * 44 + 6);
@@ -433,6 +481,18 @@ void PrintStatusPanel::reset() {
 }
 
 void PrintStatusPanel::init(json &fans) {
+  // sin camara no hay temperatura que ensenar: Layers ocupa la fila
+  if (ui::modern()) {
+    State *st = State::get_instance();
+    bool chamber = !st->get_data("/printer_state/temperature_sensor chamber_temp"_json_pointer).is_null();
+    json sensors = st->get_display_sensors();
+    for (auto &i : sensors.items())
+      if (i.value().contains("display_name") && i.value()["display_name"] == "Chamber") chamber = true;
+    if (chamber) lv_obj_clear_flag(chamber_temp.get_container(), LV_OBJ_FLAG_HIDDEN);
+    else lv_obj_add_flag(chamber_temp.get_container(), LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_grid_cell(layers.get_container(), LV_GRID_ALIGN_STRETCH, chamber ? 1 : 0, chamber ? 1 : 2, LV_GRID_ALIGN_STRETCH, 3, 1);
+  }
+
   fan_speeds.clear();
   std::vector<std::string> values;
   for (auto &f : fans.items()) {
@@ -589,6 +649,8 @@ void PrintStatusPanel::handle_metadata(const std::string &gcode_file, json &j) {
 void PrintStatusPanel::consume(json &j) {
   std::lock_guard<std::mutex> lock(lv_lock);
 
+  update_spool_btn();
+
   // Only surface the Exclude Objects button when the active print actually has
   // labelled objects - otherwise it just crowds the button row.
   auto objs = State::get_instance()->get_data("/printer_state/exclude_object/objects"_json_pointer);
@@ -610,6 +672,7 @@ void PrintStatusPanel::consume(json &j) {
   if (!pstate.is_null()) {
     auto print_status = pstate.template get<std::string>();
     if (print_status != "printing" && print_status != "paused") {
+      QuickAdjust::close();
       mini_print_status.hide();
       mini_print_status.hide_chip();
       // Print just ended (#94). Show a completion summary (result + stats +
@@ -812,6 +875,19 @@ void PrintStatusPanel::handle_callback(lv_event_t *event) {
   } else if (btn == z_offset.get_container()) {
     zoffset_panel.foreground();
 
+  } else if (spool_btn != NULL && btn == spool_btn) {
+    if (spool_action) {
+      spool_action();
+    } else if (spoolman != NULL) {
+      spoolman->request_select_for_print([]() {});   // al elegir, vuelve aqui
+      spoolman->foreground();
+    }
+
+  } else if (btn == extruder_temp.get_container() || btn == bed_temp.get_container()
+             || btn == print_speed.get_container() || btn == flow_rate.get_container()
+             || btn == fan0.get_container()) {
+    open_adjust(btn);
+
   } else if (btn == emergency_btn.get_container()) {
     ws.send_jsonrpc("printer.emergency_stop");
   } else if (btn == pause_btn.get_container()) {
@@ -848,7 +924,7 @@ void PrintStatusPanel::handle_callback(lv_event_t *event) {
       delay = fmt::format("\n\nBed heating: {:.0f}/{:.0f}°C\n"
                           "Cancel is queued and will run when heating finishes.", btemp, btarget);
     else if (in_startup)
-      delay = "\n\nStartup in progress — cancel is queued\n"
+      delay = "\n\nStartup in progress: cancel is queued\n"
               "and will run when startup finishes.";
 
     static const char *cancel_dlg_btns[] = {"Stop", "Back", ""};
@@ -882,6 +958,101 @@ void PrintStatusPanel::handle_callback(lv_event_t *event) {
              || btn == mini_print_status.get_chip()) {
     foreground();
   }
+}
+
+void PrintStatusPanel::set_spool_action(std::function<void()> action) {
+  spool_action = action;
+  update_spool_btn();
+}
+
+void PrintStatusPanel::update_spool_btn() {
+  if (spool_btn == NULL) return;
+  if (!spool_action && !(spoolman != NULL && spoolman->available())) {
+    lv_obj_add_flag(spool_btn, LV_OBJ_FLAG_HIDDEN);
+    return;
+  }
+  lv_obj_clear_flag(spool_btn, LV_OBJ_FLAG_HIDDEN);
+  uint32_t rgb = TC_BORDER;
+  if (spoolman != NULL) {
+    json sp = spoolman->get_active_spool();
+    if (sp.is_object()) {
+      auto c = sp["/filament/color_hex"_json_pointer];
+      if (c.is_string()) { try { rgb = std::stoul(c.template get<std::string>().substr(0, 6), nullptr, 16); } catch (...) {} }
+    }
+  }
+  if (rgb != spool_rgb) {
+    spool_rgb = rgb;
+    lv_obj_set_style_border_color(spool_btn, lv_color_hex(rgb), 0);
+  }
+}
+
+/* Cambiar un dato sin salir de la impresion */
+void PrintStatusPanel::open_adjust(lv_obj_t *m) {
+  State *s = State::get_instance();
+  auto num = [s](const std::string &p, double def) {
+    auto v = s->get_data(json::json_pointer("/printer_state/" + p));
+    if (v.is_number()) return v.template get<double>();
+    if (v.is_string()) { try { return std::stod(v.template get<std::string>()); } catch (...) {} }
+    return def;
+  };
+  QuickAdjust::Spec q;
+  q.unit = "%";
+  q.step = 1;
+  q.big_step = 10;
+  if (m == extruder_temp.get_container()) {
+    // por debajo de min_extrude_temp Klipper cancelaria la impresion
+    q.title = "Nozzle";
+    q.unit = "°C";
+    q.color = TC_ORANGE;
+    q.min = (int)std::ceil(num("configfile/settings/extruder/min_extrude_temp", 170));
+    q.max = (int)num("configfile/settings/extruder/max_temp", 300) - 5;
+    q.value = (int)num("extruder/target", 0);
+    q.note = "The G-code can change it again, for example after the first layer.";
+    q.apply = [this](int v) { ws.gcode_script(fmt::format("SET_HEATER_TEMPERATURE HEATER=extruder TARGET={}", v)); };
+  } else if (m == bed_temp.get_container()) {
+    q.title = "Bed";
+    q.unit = "°C";
+    q.color = TC_PURPLE;
+    q.min = 0;
+    q.max = (int)num("configfile/settings/heater_bed/max_temp", 120) - 5;
+    q.value = (int)num("heater_bed/target", 0);
+    q.note = "The G-code can change it again, for example after the first layer.";
+    q.apply = [this](int v) { ws.gcode_script(fmt::format("SET_HEATER_TEMPERATURE HEATER=heater_bed TARGET={}", v)); };
+  } else if (m == print_speed.get_container()) {
+    q.title = "Print speed";
+    q.color = TC_ACCENT;
+    q.min = 10;
+    q.max = 300;
+    q.value = (int)std::lround(num("gcode_move/speed_factor", 1) * 100);
+    q.presets = {50, 75, 100, 125, 150};
+    q.apply = [this](int v) { ws.gcode_script(fmt::format("M220 S{}", v)); };
+  } else if (m == flow_rate.get_container()) {
+    q.title = "Flow";
+    q.color = TC_WARN;
+    q.min = 50;
+    q.max = 150;
+    q.big_step = 5;
+    q.value = (int)std::lround(num("gcode_move/extrude_factor", 1) * 100);
+    q.presets = {90, 95, 100, 105, 110};
+    q.apply = [this](int v) { ws.gcode_script(fmt::format("M221 S{}", v)); };
+  } else {
+    // solo el ventilador de capa; los demas los lleva Klipper
+    if (s->get_data("/printer_state/fan"_json_pointer).is_null()) {
+      KUtils::notify_toast("Change this fan in Home > Fans", 2500);
+      return;
+    }
+    q.title = "Part fan";
+    q.color = TC_TEAL;
+    q.min = 0;
+    q.max = 100;
+    q.step = 5;
+    q.big_step = 25;
+    q.value = (int)std::lround(num("fan/speed", 0) * 100);
+    q.presets = {0, 25, 50, 75, 100};
+    q.note = "The G-code can change it again on the next layer.";
+    q.apply = [this](int v) { ws.gcode_script(fmt::format("M106 S{}", (int)std::lround(v * 2.55))); };
+  }
+  QuickAdjust::open(q);
 }
 
 void PrintStatusPanel::update_time_progress(uint32_t time_passed) {

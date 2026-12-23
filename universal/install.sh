@@ -5,16 +5,15 @@
 #   Uninstall:          curl -fsSL https://raw.githubusercontent.com/jayo38/GuppyV/guppyv/universal/install.sh | sudo sh -s uninstall
 #   See the log:        curl -fsSL https://raw.githubusercontent.com/jayo38/GuppyV/guppyv/universal/install.sh | sudo sh -s log
 #
-# KlipperScreen is only switched off, never removed: it comes back when you uninstall,
-# and also by itself if GuppyV cannot start. Everything else is set on the screen
-# (System > Resolution / Rotation / Theme). Options, only for unusual hardware,
-# go after sudo: SCREEN=/dev/fbN TOUCH=/dev/input/eventN KS=service PORT=7125
+# If there is already another screen program (KlipperScreen, HelixScreen or any other),
+# it is only switched off, never removed: GuppyV shows a "Keep GuppyV?" button to decide
+# later, and the old one comes back by itself if GuppyV cannot start. Everything else is
+# set on the screen (System > Resolution / Rotation / Theme). Options, only for unusual
+# hardware, go after sudo: SCREEN=/dev/fbN TOUCH=/dev/input/eventN KS=service PORT=7125 YES=1
 set -e
 REPO=jayo38/GuppyV
 U=guppyv
-KS=${KS:-KlipperScreen}
 UNITS=${UNITS:-/etc/systemd/system}
-FB=${SCREEN:-/dev/fb0}
 fail() { echo "ERROR: $*" >&2; exit 1; }
 
 [ "$(id -u)" = 0 ] || fail "run it with sudo"
@@ -22,12 +21,21 @@ command -v systemctl >/dev/null || fail "systemd is needed"
 H=$(getent passwd "${SUDO_USER:-root}" | cut -d: -f6)
 [ -n "$H" ] || fail "home folder not found"
 D=$H/guppyv
+LIST=$D/.other_screens     # services that were using the screen before GuppyV
 
-# Switch GuppyV off and give the screen back to KlipperScreen (if it was in use)
+# v16.2.0 only remembered KlipperScreen, with an empty file
+if [ -f "$D/.klipperscreen" ]; then
+  echo KlipperScreen >> "$LIST"
+  rm -f "$D/.klipperscreen"
+fi
+
+# Switch GuppyV off and give the screen back to the program that was there
 go_back() {
-  systemctl disable --now $U 2>/dev/null || true
-  if [ -f "$D/.klipperscreen" ]; then
-    systemctl enable --now "$KS" && echo "KlipperScreen is back."
+  if [ -f "$D/screens.sh" ]; then
+    sh "$D/screens.sh" back force || true
+  else
+    systemctl disable --now $U 2>/dev/null || true
+    for s in $(cat "$LIST" 2>/dev/null); do systemctl enable --now "$s" && echo "$s is back."; done
   fi
 }
 
@@ -44,6 +52,9 @@ case "${1:-install}" in
 esac
 
 [ ! -e /etc/init.d/S90guppyscreen ] || fail "this is a Kobra 3 installation: use kobra3/install.sh"
+FB=$SCREEN
+[ -n "$FB" ] || FB=$(sed -n 's/.*"fb_device": *"\([^"]*\)".*/\1/p' "$D/guppyconfig.json" 2>/dev/null || true)
+FB=${FB:-/dev/fb0}
 [ -e "$FB" ] || fail "$FB does not exist: no screen found"
 command -v curl >/dev/null || fail "curl is missing (sudo apt install curl)"
 command -v python3 >/dev/null || fail "python3 is missing (sudo apt install python3)"
@@ -52,6 +63,21 @@ mkdir -p "$D/themes" "$D/thumbnails"
 cd "$D"
 REL=https://github.com/$REPO/releases/latest/download
 RAW=https://raw.githubusercontent.com/$REPO/guppyv
+curl -fsSL --retry 2 -o screens.sh "$RAW/universal/screens.sh"
+chmod +x screens.sh
+
+# Is there another screen program?
+NEW=$( { sh screens.sh find; for s in $KS; do echo "$s"; done; } | awk '!seen[$0]++')
+if [ -n "$NEW" ]; then
+  NAMES=$(echo $NEW | sed 's/ / and /g')
+  echo "This printer already has another screen: $NAMES."
+  if [ -z "$YES" ] && (: < /dev/tty) 2>/dev/null; then
+    printf 'Switch it off and try GuppyV? You can go back at any time from the screen. [Y/n] '
+    read -r a < /dev/tty || a=
+    case "$a" in [nN]*) echo "Nothing changed."; exit 0 ;; esac
+  fi
+fi
+
 echo "Downloading GuppyV..."
 curl -fsSL --retry 2 -o guppyscreen.descarga "$REL/guppyscreen"
 chmod +x guppyscreen.descarga
@@ -77,15 +103,19 @@ exit 0
 G
 chmod +x update.sh guppy.sh console.sh
 
+[ -z "$NEW" ] || { cat "$LIST" 2>/dev/null || true; echo "$NEW"; } | awk 'NF && !seen[$0]++' > .list
+[ -z "$NEW" ] || mv .list "$LIST"
+OTHERS=$(sed 's/$/.service/' "$LIST" 2>/dev/null | tr '\n' ' ' | sed 's/ $//')
+
 cat > "$UNITS/$U.service" <<G
 [Unit]
 Description=GuppyV touch screen for Klipper
 After=multi-user.target
-Conflicts=$KS.service
-# if it cannot start 6 times in a minute, KlipperScreen takes over
+Conflicts=$OTHERS
+# if it cannot start 6 times in a minute, the previous screen takes over
 StartLimitIntervalSec=60
 StartLimitBurst=6
-$([ -f .klipperscreen ] || systemctl is-enabled --quiet "$KS" 2>/dev/null || systemctl is-active --quiet "$KS" 2>/dev/null && echo "OnFailure=$KS.service")
+OnFailure=$OTHERS
 
 [Service]
 WorkingDirectory=$D
@@ -94,22 +124,23 @@ ExecStart=$D/guppyscreen
 ExecStopPost=/bin/sh $D/console.sh 0
 Restart=always
 RestartSec=2
+# systemd 254+: do not call the previous screen between retries, only at the end
+RestartMode=direct
 
 [Install]
 WantedBy=multi-user.target
 G
 
-if systemctl is-enabled --quiet "$KS" 2>/dev/null || systemctl is-active --quiet "$KS" 2>/dev/null; then
-  touch .klipperscreen
-  echo "Switching KlipperScreen off (it is not removed)..."
-  systemctl disable --now "$KS" 2>/dev/null || true
-fi
+for s in $NEW; do
+  echo "Switching $s off (it is not removed)..."
+  systemctl disable --now "$s" 2>/dev/null || true
+done
 systemctl stop $U 2>/dev/null || true
 systemctl reset-failed $U 2>/dev/null || true
 mv guppyscreen.descarga guppyscreen
 
 # with GuppyV stopped, because it saves this file when it closes
-FB="$FB" FIRST="$FIRST" XORG="${XORG:-/etc/X11/xorg.conf.d}" TOUCH="$TOUCH" PORT="$PORT" python3 - "$D" <<'PY'
+FB="$FB" FIRST="$FIRST" NEW="$NEW" CUSTOM="$SCREEN" HOMEDIR="$H" XORG="${XORG:-/usr/share/X11/xorg.conf.d:/etc/X11/xorg.conf.d}" TOUCH="$TOUCH" PORT="$PORT" python3 - "$D" <<'PY'
 import fcntl, glob, json, os, re, struct, sys
 d = sys.argv[1]; f = d + '/guppyconfig.json'; e = os.environ
 c = json.load(open(f))
@@ -121,9 +152,15 @@ try:
 except OSError:
     w = h = 0
 rot = 0
-m = re.search(r'fbcon=(?:\S*,)?rotate:([123])', open('/proc/cmdline').read())
-if m: rot = {'1': 3, '2': 2, '3': 1}[m.group(1)]
-for x in sorted(glob.glob(e['XORG'] + '/*.conf')):                 # the one KlipperScreen uses
+try:                                                               # how the text console is turned
+    rot = {1: 3, 2: 2, 3: 1}.get(int(open(e.get('FBROT', '/sys/class/graphics/fbcon/rotate')).read()), 0)
+except (OSError, ValueError):
+    line = open(e.get('CMDLINE', '/proc/cmdline')).read()
+    m = re.search(r'fbcon=(?:\S*,)?rotate:([123])', line)
+    if m: rot = {'1': 3, '2': 2, '3': 1}[m.group(1)]
+    m = re.search(r'video=\S*,rotate=(90|180|270)', line)
+    if m: rot = int(m.group(1)) // 90
+for x in [x for p in e['XORG'].split(':') for x in sorted(glob.glob(p + '/*.conf'))]:   # the one KlipperScreen uses
     m = re.search(r'^\s*Option\s+"Rotate"\s+"(normal|left|right|inverted)"', open(x, errors='ignore').read(), re.M | re.I)
     if m: rot = {'normal': 0, 'left': 1, 'inverted': 2, 'right': 3}[m.group(1).lower()]
 if w:
@@ -132,7 +169,14 @@ if w:
 c['recommended_rotate'] = rot
 if e['FIRST']: c['display_rotate'] = rot      # later on, your choice in Settings is kept
 c.update(log_path=d + '/guppyscreen.log', thumbnail_path=d + '/thumbnails',
-         guppy_init_script=d + '/guppy.sh', fb_device=e['FB'])
+         guppy_init_script=d + '/guppy.sh')
+if e['CUSTOM']: c['fb_device'] = e['FB']
+c.setdefault('fb_device', e['FB'])
+new = e['NEW'].split()
+if new:                            # Home shows "Keep GuppyV?" until the user decides
+    nice = {'lightdm': 'the desktop', 'gdm3': 'the desktop', 'sddm': 'the desktop', 'helixscreen': 'HelixScreen', 'guppyscreen': 'GuppyScreen'}
+    c['screen_trial'] = {'name': ' and '.join(nice.get(n, n) for n in new),
+                         'removable': new == ['KlipperScreen'] and os.path.isfile(e['HOMEDIR'] + '/KlipperScreen/screen.py')}
 c.setdefault('window_width', 0)    # 0 = whole screen
 c.setdefault('window_height', 0)
 if e['TOUCH']:
@@ -148,6 +192,7 @@ sleep ${WAIT:-8}
 if systemctl is-active --quiet $U && [ "$(systemctl show -p NRestarts --value $U)" = 0 ]; then
   echo "GuppyV is running and will start by itself."
   echo "The first time, touch the 3 crosses to calibrate the screen."
+  [ -z "$NEW" ] || echo "To keep it or go back to $NAMES, touch \"Keep GuppyV?\" on the screen."
 else
   echo "GuppyV could not start:"
   tail -n 10 guppyscreen.log 2>/dev/null || true

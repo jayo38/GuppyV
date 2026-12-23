@@ -15,6 +15,7 @@ class Numpad {
   /* initial >= 0 pre-fills the input field (useful for showing current set temp
    * so the user can adjust rather than retype). Pass -1 (default) for blank. */
   void foreground_reset(int initial = -1);
+  void hide();
 
   static void _handle_input(lv_event_t *event) {
     Numpad *panel = (Numpad*)event->user_data;

@@ -57,6 +57,7 @@ class MainPanel : public NotifyConsumer {
   void handle_print_cb(lv_event_t *event);
   void handle_cooldown_cb(lv_event_t *event);
   void cooldown();
+  void layout_home();
   static void _handle_cooldown_cb(lv_event_t *event) {
     ((MainPanel*)event->user_data)->handle_cooldown_cb(event);
   };

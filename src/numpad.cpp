@@ -183,6 +183,11 @@ void Numpad::handle_input(lv_event_t *e) {
 //   }
 // }
 
+void Numpad::hide() {
+  lv_obj_add_flag(edit_cont, LV_OBJ_FLAG_HIDDEN);
+  lv_textarea_set_text(input, "");
+}
+
 void Numpad::foreground_reset(int initial) {
   spdlog::trace("resetting foreground with initial {}", initial);
   if (initial > 0) {

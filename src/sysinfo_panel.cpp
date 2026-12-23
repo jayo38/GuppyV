@@ -407,12 +407,35 @@ SysInfoPanel::SysInfoPanel()
     lv_obj_align(l, LV_ALIGN_LEFT_MID, 0, 0);
     lv_obj_align(r == res_cont ? res_dd : rot_dd, LV_ALIGN_RIGHT_MID, 0, 0);
   }
+  // El sentido de Y y Z se decide por impresora en guppyconfig.json
+  // (invert_y_direction, invert_z_direction); no se ensena en Ajustes
+  lv_obj_add_flag(z_icon_toggle_cont, LV_OBJ_FLAG_HIDDEN);
+  lv_obj_add_flag(y_icon_toggle_cont, LV_OBJ_FLAG_HIDDEN);
+
+  // Boton Print de Home: bajo las temperaturas o abajo del todo (por orientacion)
+  {
+    print_pos_cont = lv_obj_create(right_cont);
+    lv_obj_t *r = print_pos_cont;
+    lv_obj_set_size(r, LV_PCT(100), LV_SIZE_CONTENT);
+    lv_obj_set_style_pad_all(r, 0, 0);
+    l = lv_label_create(r);
+    lv_label_set_text(l, "Print Button");
+    lv_obj_align(l, LV_ALIGN_LEFT_MID, 0, 0);
+    print_pos_dd = lv_dropdown_create(r);
+    lv_dropdown_set_options(print_pos_dd, "Top\nBottom");
+    lv_dropdown_set_selected(print_pos_dd, KUtils::print_below() ? 1 : 0);
+    lv_obj_align(print_pos_dd, LV_ALIGN_RIGHT_MID, 0, 0);
+    lv_obj_add_event_cb(print_pos_dd, [](lv_event_t *e) {
+      KUtils::set_print_below(lv_dropdown_get_selected(lv_event_get_target(e)) == 1);
+    }, LV_EVENT_VALUE_CHANGED, NULL);
+  }
+
   // recommended_rotate lo pone el instalador universal al detectar la pantalla
   auto rec = Config::get_instance()->get_json("/recommended_rotate");
   std::string rots;
   for (int i = 0; i < 4; i++) {
     rots += fmt::format("{}{}°{}", i ? "\n" : "", i * 90,
-      rec.is_number_integer() && rec.get<int>() == i ? " (recommended)" : "");
+      rec.is_number_integer() && rec.get<int>() == i ? " (best)" : "");
   }
   lv_dropdown_set_options(rot_dd, rots.c_str());
   lv_dropdown_set_selected(rot_dd, DisplayConfig::rotation());
@@ -421,7 +444,7 @@ SysInfoPanel::SysInfoPanel()
   lv_dropdown_set_text(rot_dd, rot_text.c_str());
   std::string sizes;
   for (auto &s : DisplayConfig::sizes(DisplayConfig::rotation())) {
-    sizes += fmt::format("{}{}x{}{}", sizes.empty() ? "" : "\n", s.w, s.h, s.recommended ? " (recommended)" : "");
+    sizes += fmt::format("{}{}x{}{}", sizes.empty() ? "" : "\n", s.w, s.h, s.recommended ? " (best)" : "");
   }
   if (sizes.empty()) {
     lv_obj_add_flag(res_cont, LV_OBJ_FLAG_HIDDEN);
@@ -452,8 +475,8 @@ SysInfoPanel::SysInfoPanel()
     lv_obj_t *card = pui_card(list);
     lv_obj_set_style_pad_all(card, 4, 0);
     lv_obj_set_style_pad_row(card, 0, 0);
-    lv_obj_t *rows[] = {disp_sleep_cont, brightness_cont, res_cont, rot_cont, ui_theme_cont, theme_cont,
-                        def_temp_cont, estop_toggle_cont, z_icon_toggle_cont, y_icon_toggle_cont,
+    lv_obj_t *rows[] = {disp_sleep_cont, brightness_cont, res_cont, rot_cont, ui_theme_cont, theme_cont, print_pos_cont,
+                        def_temp_cont, estop_toggle_cont,
                         touch_beep_cont, ll_cont};
     for (lv_obj_t *r : rows) {
       lv_obj_set_parent(r, card);
@@ -466,7 +489,7 @@ SysInfoPanel::SysInfoPanel()
       lv_obj_set_style_border_color(r, lv_color_hex(TC_LINE), 0);
       lv_obj_clear_flag(r, LV_OBJ_FLAG_SCROLLABLE);
     }
-    for (lv_obj_t *dd : {display_sleep_dd, brightness_dd, loglevel_dd, ui_theme_dd, theme_dd, def_temp_dd}) {
+    for (lv_obj_t *dd : {display_sleep_dd, brightness_dd, loglevel_dd, ui_theme_dd, theme_dd, print_pos_dd, def_temp_dd}) {
       lv_obj_set_width(dd, 118);
       lv_obj_set_style_text_font(dd, &lv_font_montserrat_14, 0);
     }

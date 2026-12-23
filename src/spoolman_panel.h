@@ -26,6 +26,7 @@ class SpoolmanPanel {
   // Full JSON of the currently active spool (filament material/color, remaining
   // weight/length, ...), or a null json if none is selected.
   json get_active_spool();
+  bool available() const { return !spools.empty(); }
   // Register a one-shot callback fired after the next spool selection. Used by
   // PrintPanel to re-confirm the filament before starting a pending print.
   void request_select_for_print(std::function<void()> cb);

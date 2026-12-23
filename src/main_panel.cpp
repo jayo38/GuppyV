@@ -2,6 +2,7 @@
 #include "config.h"
 #include "theme_colors.h"
 #include "main_panel.h"
+#include "screen_trial.h"
 #include "state.h"
 #include "utils.h"
 #include "lvgl/lvgl.h"
@@ -77,6 +78,7 @@ MainPanel::MainPanel(KWebSocketClient &websocket,
   ws.register_notify_update(this);
   printertune_panel.set_led_cb([this]() { led_panel.foreground(); });
   preheat_panel.set_cooldown_cb([this]() { cooldown(); });
+  print_status_panel.set_spoolman(&sm);
   extruder_panel.set_cooldown_guard([this]() { return mmu_panel.cooldown_guard(); });
 }
 
@@ -368,7 +370,23 @@ void MainPanel::show_mmu() {
   slot_btn.set_accent(lv_color_hex(TC_WARN));
   if (!ui::modern()) return;
   lv_obj_clear_flag(preheat_btn.get_container(), LV_OBJ_FLAG_HIDDEN);
-  lv_obj_set_grid_cell(cooldown_btn.get_container(), LV_GRID_ALIGN_STRETCH, 1, 1, LV_GRID_ALIGN_STRETCH, 3, 1);
+  layout_home();
+  print_status_panel.set_spool_action([this]() { mmu_panel.foreground(); });
+}
+
+/* Print es el boton principal: el mas alto, abajo del todo o bajo las
+ * temperaturas. Cooldown (y Preheat, si hay MMU) va en el otro extremo. */
+void MainPanel::layout_home() {
+  static lv_coord_t col[] = {LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
+  static lv_coord_t row_up[] = {66, LV_GRID_FR(1), LV_GRID_FR(1), 34, LV_GRID_TEMPLATE_LAST};
+  static lv_coord_t row_down[] = {34, LV_GRID_FR(1), LV_GRID_FR(1), 66, LV_GRID_TEMPLATE_LAST};
+  const bool below = KUtils::print_below();
+  const bool two = !lv_obj_has_flag(preheat_btn.get_container(), LV_OBJ_FLAG_HIDDEN);
+  const int pr = below ? 3 : 0, cr = below ? 0 : 3;
+  lv_obj_set_grid_dsc_array(lv_obj_get_parent(print_btn.get_container()), col, below ? row_down : row_up);
+  lv_obj_set_grid_cell(print_btn.get_container(), LV_GRID_ALIGN_STRETCH, 0, 2, LV_GRID_ALIGN_STRETCH, pr, 1);
+  lv_obj_set_grid_cell(cooldown_btn.get_container(), LV_GRID_ALIGN_STRETCH, two ? 1 : 0, two ? 1 : 2, LV_GRID_ALIGN_STRETCH, cr, 1);
+  lv_obj_set_grid_cell(preheat_btn.get_container(), LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, cr, 1);
 }
 
 void MainPanel::cooldown() {
@@ -487,6 +505,12 @@ void MainPanel::create_main(lv_obj_t *parent)
     lv_obj_set_style_text_font(mcu_temp_lbl, &lv_font_montserrat_12, 0);
     lv_obj_set_style_text_color(mcu_temp_lbl, lv_color_hex(TC_TEXT2), 0);
 
+    // a prueba junto a otra pantalla: el boton ocupa el sitio del nombre
+    if (ScreenTrial::pending()) {
+      lv_obj_add_flag(mcu_temp_lbl, LV_OBJ_FLAG_HIDDEN);
+      ScreenTrial::create_chip(status_row);
+    }
+
     // el timer corre dentro de lv_timer_handler, que ya tiene lv_lock
     lv_timer_create([](lv_timer_t *t) {
       ((MainPanel *)t->user_data)->update_status_row();
@@ -517,10 +541,6 @@ void MainPanel::create_main(lv_obj_t *parent)
     lv_obj_set_style_pad_row(btn_wrapper, 8, 0);
     lv_obj_set_style_pad_column(btn_wrapper, 8, 0);
 
-    static lv_coord_t p_btn_col[] = {LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
-    static lv_coord_t p_btn_row[] = {44, LV_GRID_FR(1), LV_GRID_FR(1), 38, LV_GRID_TEMPLATE_LAST};
-    lv_obj_set_grid_dsc_array(btn_wrapper, p_btn_col, p_btn_row);
-
     lv_obj_set_parent(print_btn.get_container(), btn_wrapper);
     lv_obj_set_parent(homing_btn.get_container(), btn_wrapper);
     lv_obj_set_parent(extrude_btn.get_container(), btn_wrapper);
@@ -531,7 +551,9 @@ void MainPanel::create_main(lv_obj_t *parent)
 
     homing_btn.set_text("Move");
     print_btn.set_text("Print G-code  " LV_SYMBOL_RIGHT);
-    print_btn.make_wide(NULL, 26);
+    print_btn.make_wide(NULL, 34);
+    lv_obj_add_flag(print_btn.get_container(), LV_OBJ_FLAG_USER_1);   // letra fija
+    lv_obj_set_style_text_font(print_btn.get_label(), land && ui::width() < 520 ? &lv_font_montserrat_16 : &lv_font_montserrat_20, 0);
     lv_obj_set_style_bg_color(print_btn.get_container(), lv_color_hex(TC_BTN_PRIMARY), 0);
     lv_obj_set_style_border_color(print_btn.get_container(), lv_color_hex(TC_BTN_PRIMARY), 0);
     lv_obj_set_style_img_recolor(print_btn.get_button(), lv_color_white(), 0);
@@ -552,13 +574,10 @@ void MainPanel::create_main(lv_obj_t *parent)
     lv_obj_set_flex_align(cooldown_btn.get_container(), LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_text_color(cooldown_btn.get_label(), lv_color_hex(TC_TEXT2), 0);
 
-    lv_obj_set_grid_cell(print_btn.get_container(),    LV_GRID_ALIGN_STRETCH, 0, 2, LV_GRID_ALIGN_STRETCH, 0, 1);
     lv_obj_set_grid_cell(homing_btn.get_container(),   LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, 1, 1);
     lv_obj_set_grid_cell(extrude_btn.get_container(),  LV_GRID_ALIGN_STRETCH, 1, 1, LV_GRID_ALIGN_STRETCH, 1, 1);
     lv_obj_set_grid_cell(action_btn.get_container(),   LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, 2, 1);
     lv_obj_set_grid_cell(slot_btn.get_container(),      LV_GRID_ALIGN_STRETCH, 1, 1, LV_GRID_ALIGN_STRETCH, 2, 1);
-    lv_obj_set_grid_cell(cooldown_btn.get_container(), LV_GRID_ALIGN_STRETCH, 0, 2, LV_GRID_ALIGN_STRETCH, 3, 1);
-    lv_obj_set_grid_cell(preheat_btn.get_container(),  LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, 3, 1);
   } else {
     lv_obj_set_grid_cell(btn_wrapper, LV_GRID_ALIGN_STRETCH, 2, 2, LV_GRID_ALIGN_STRETCH, 0, 2);
     static lv_coord_t btn_col_dsc[] = {LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
@@ -580,6 +599,10 @@ void MainPanel::create_main(lv_obj_t *parent)
   }
 
   lv_obj_add_flag(preheat_btn.get_container(), LV_OBJ_FLAG_HIDDEN);
+  if (portrait) {
+    layout_home();
+    KUtils::on_print_below_changed([this]() { layout_home(); });
+  }
 
   // The print overlay (shown only while printing, when Homing/Extrude are
   // locked) lives in the button cluster, left-aligned with the Homing box.
@@ -960,6 +983,10 @@ void MainPanel::sim_setup_mock_data() {
 
   /* Drive the print status panel when requested by env var for visual QA. */
   if (getenv("GUPPY_SIM_PRINT_STATUS")) {
+    json sim_fans = {{"fan", 1}};
+    json fan_state = {{"params", {{{"fan", {{"speed", 0.8}}}}}}};
+    State::get_instance()->consume(fan_state);
+    print_status_panel.init(sim_fans);
     print_status_panel.sim_setup_mock_data();
   }
   {
@@ -982,6 +1009,7 @@ void MainPanel::sim_setup_mock_data() {
   extruder_panel.enable_spoolman();
   print_panel.enable_spoolman();
   spoolman_panel.sim_setup_mock_data();
+  print_status_panel.update_spool_btn();
   if (getenv("GUPPY_SIM_NO_MMU") == NULL) mmu_panel.sim_setup_mock_data();
   if (getenv("GUPPY_SIM_NO_MMU") == NULL) show_mmu();
   // spoolman_panel.foreground();

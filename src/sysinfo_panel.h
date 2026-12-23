@@ -55,6 +55,8 @@ class SysInfoPanel {
   lv_obj_t *ui_theme_dd;
   uint32_t ui_theme;
 
+  lv_obj_t *print_pos_cont = NULL;
+  lv_obj_t *print_pos_dd = NULL;
   lv_obj_t *theme_cont;
   lv_obj_t *theme_dd;
   uint32_t theme;

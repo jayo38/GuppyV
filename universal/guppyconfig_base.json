@@ -3,6 +3,10 @@
   "display_rotate": 0,
   "window_width": 0,
   "window_height": 0,
+  "invert_y_direction": false,
+  "invert_y_ke_default_applied": true,
+  "invert_z_direction": false,
+  "invert_z_ke_default_applied": true,
   "wpa_supplicant": "/run/wpa_supplicant",
   "printers": {
     "printer": {
