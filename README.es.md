@@ -5,10 +5,19 @@
 GuppyV es una alternativa a KlipperScreen: botones grandes para el dedo, todo se ajusta desde la pantalla, y sin escritorio (X11) ni Python por detrás. Llena la pantalla en horizontal o en vertical e incluye un **panel MMU para Happy Hare**.
 
 <p align="center">
-  <img src="docs/guppyv/h-home.png" width="400">
-  <img src="docs/guppyv/h-print.png" width="400">
-  <img src="docs/guppyv/h-move.png" width="400">
-  <img src="docs/guppyv/h-mmu.png" width="400">
+  <img src="docs/guppyv/h-home-mmu.png" width="400" alt="Home with MMU, dark theme, red">
+  <img src="docs/guppyv/h-home-light.png" width="400" alt="Home without MMU, light theme, blue">
+  <img src="docs/guppyv/h-print.png" width="400" alt="Print screen, purple">
+  <img src="docs/guppyv/h-mmu-light.png" width="400" alt="MMU panel, light theme">
+  <img src="docs/guppyv/h-move.png" width="400" alt="Move, green">
+  <img src="docs/guppyv/h-mesh.png" width="400" alt="Bed mesh">
+</p>
+<p align="center">
+  <img src="docs/guppyv/v-home.png" width="155" alt="Home in portrait">
+  <img src="docs/guppyv/v-adjust.png" width="155" alt="Changing the speed while printing">
+  <img src="docs/guppyv/v-mmu.png" width="155" alt="MMU in portrait">
+  <img src="docs/guppyv/v-spools.png" width="155" alt="Spoolman">
+  <img src="docs/guppyv/v-keep.png" width="155" alt="Keep GuppyV or go back">
 </p>
 
 ## Instalar
@@ -35,7 +44,7 @@ curl -fsSL https://raw.githubusercontent.com/jayo38/GuppyV/guppyv/kobra3/install
 
 ## Todo desde la pantalla
 
-- **Settings > System:** resolución (la mejor sale marcada), giro, sitio del botón Print (arriba o abajo), tema, color, brillo y apagado de pantalla. Si una resolución o un giro no funcionan, a los 15 segundos vuelve a lo anterior.
+- **Settings > System:** resolución (la mejor sale marcada), giro, sitio del botón Print (arriba o abajo), tema (oscuro, medio o claro), color (azul, rojo, verde, morado o rosa), brillo y apagado de pantalla. Si una resolución o un giro no funcionan, a los 15 segundos vuelve a lo anterior.
 - **Settings > WiFi, Printers, Spoolman.**
 - **Settings > Update GuppyV:** baja la última versión y se reinicia.
 

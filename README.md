@@ -5,18 +5,19 @@
 GuppyV is an alternative to KlipperScreen: big buttons made for fingers, everything set from the screen, and no desktop (X11) or Python running behind it. It fills the screen in landscape or portrait, and includes a full **MMU panel for Happy Hare**.
 
 <p align="center">
-  <img src="docs/guppyv/h-home.png" width="400">
-  <img src="docs/guppyv/h-print.png" width="400">
-  <img src="docs/guppyv/h-move.png" width="400">
-  <img src="docs/guppyv/h-mmu.png" width="400">
-  <img src="docs/guppyv/h-tune.png" width="400">
-  <img src="docs/guppyv/h-mesh.png" width="400">
+  <img src="docs/guppyv/h-home-mmu.png" width="400" alt="Home with MMU, dark theme, red">
+  <img src="docs/guppyv/h-home-light.png" width="400" alt="Home without MMU, light theme, blue">
+  <img src="docs/guppyv/h-print.png" width="400" alt="Print screen, purple">
+  <img src="docs/guppyv/h-mmu-light.png" width="400" alt="MMU panel, light theme">
+  <img src="docs/guppyv/h-move.png" width="400" alt="Move, green">
+  <img src="docs/guppyv/h-mesh.png" width="400" alt="Bed mesh">
 </p>
 <p align="center">
-  <img src="docs/guppyv/inicio.png" width="190">
-  <img src="docs/guppyv/mover.png" width="190">
-  <img src="docs/guppyv/impresion.png" width="190">
-  <img src="docs/guppyv/mmu.png" width="190">
+  <img src="docs/guppyv/v-home.png" width="155" alt="Home in portrait">
+  <img src="docs/guppyv/v-adjust.png" width="155" alt="Changing the speed while printing">
+  <img src="docs/guppyv/v-mmu.png" width="155" alt="MMU in portrait">
+  <img src="docs/guppyv/v-spools.png" width="155" alt="Spoolman">
+  <img src="docs/guppyv/v-keep.png" width="155" alt="Keep GuppyV or go back">
 </p>
 
 ## Install
@@ -43,7 +44,7 @@ curl -fsSL https://raw.githubusercontent.com/jayo38/GuppyV/guppyv/kobra3/install
 
 ## Set everything from the screen
 
-- **Settings > System:** resolution (the best one is marked), rotation, place of the Print button (top or bottom), theme (Dark / Medium / Light), accent color, brightness and display sleep. If a new resolution or rotation doesn't work, GuppyV goes back to the previous one after 15 seconds.
+- **Settings > System:** resolution (the best one is marked), rotation, place of the Print button (top or bottom), theme (Dark / Medium / Light), accent color (blue, red, green, purple or pink), brightness and display sleep. If a new resolution or rotation doesn't work, GuppyV goes back to the previous one after 15 seconds.
 - **Settings > WiFi, Printers, Spoolman.**
 - **Settings > Update GuppyV:** downloads the latest version and restarts.
 
