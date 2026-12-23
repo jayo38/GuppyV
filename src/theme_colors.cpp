@@ -79,14 +79,66 @@ static uint32_t accent_of(const std::string &name) {
   return 0x3B82F6; // blue (iOS / Linear)
 }
 
-void tc_apply(const std::string &ui_theme, const std::string &accent) {
+/* Presets. Los colores de estado (OK, WARN, DANGER) no cambian: significan lo
+ * mismo en todos. ACC lleva texto blanco encima, asi que no puede ser muy claro. */
+struct Preset {
+  const char *name;
+  bool dark;
+  uint32_t bg, card, border, text2, acc;
+  uint32_t nozzle, violet, teal, sky, gold;   // iconos
+};
+
+static const Preset PRESETS[] = {
+  {"Volt",      true,  0x060A14, 0x101A2E, 0x27406E, 0x9DB2D6, 0x2563EB, 0xFF8A1F, 0x5AA2FF, 0xFF8A1F, 0x8CC8FF, 0xFFC46B},   // azul y naranja
+  {"Unit 01",   true,  0x0A0711, 0x181026, 0x432C70, 0xB0A2D0, 0x7C3AED, 0x8CF03C, 0xA98BFF, 0x8CF03C, 0xFF8A1F, 0x8CF03C},   // negro, morado, verde y naranja
+  {"Gold",      true,  0x0A0907, 0x181510, 0x4A3D22, 0xBDB29A, 0xA87A14, 0xF2C14E, 0xE8DCC0, 0xD9A62E, 0xE8DCC0, 0xF2C14E},   // negro y dorado
+  {"Ocean",     true,  0x04121C, 0x0B2233, 0x1C4660, 0x8FB4C9, 0x0E86C4, 0xFF8A5C, 0x7C9CFF, 0x2DD4BF, 0x67E8F9, 0xFFD166},
+  {"Synthwave", true,  0x120A24, 0x1F1338, 0x452B73, 0xB6A3DB, 0xD9309F, 0xFF7A59, 0xA78BFA, 0x22D3EE, 0x60A5FA, 0xFDE047},
+  {"Sunset",    true,  0x1A0D10, 0x2A171B, 0x573037, 0xD0A9A6, 0xE2572B, 0xFFA94D, 0xF472B6, 0xFBBF24, 0xFDA4AF, 0xFFD166},
+  {"Forest",    true,  0x09130D, 0x13231A, 0x2B4A38, 0x9DBBA8, 0x2E8B57, 0xF0A15E, 0xB9A3E3, 0x5EEAD4, 0xA3E635, 0xE9C46A},
+  {"Nord",      true,  0x242933, 0x2E3440, 0x4C566A, 0xB4BECF, 0x5E81AC, 0xD08770, 0xB48EAD, 0x8FBCBB, 0x88C0D0, 0xEBCB8B},
+  {"Ruby",      true,  0x0B0809, 0x1A1315, 0x43282E, 0xB9A3A7, 0xD61F3C, 0xFF8552, 0xE879A6, 0xC9ADA7, 0xF9A8B4, 0xE5B769},
+  {"Sakura",    false, 0xFBEFF3, 0xFFFFFF, 0xEBC7D3, 0x74505E, 0xC93A6E, 0xC8590F, 0x8A4FC4, 0x1D8577, 0x3578B8, 0x9A7000},
+  {"Sand",      false, 0xF5EFE4, 0xFFFCF6, 0xDDCFB6, 0x685A44, 0xA8622A, 0xC2500F, 0x7D5AA6, 0x2F7F6D, 0x3A74A0, 0x8F6B00},
+};
+
+const std::vector<std::string> &tc_presets() {
+  static const std::vector<std::string> names = [] {
+    std::vector<std::string> v;
+    for (auto &q : PRESETS) v.push_back(q.name);
+    return v;
+  }();
+  return names;
+}
+
+static void apply_preset(TcPalette &p, const Preset &q) {
+  if (q.dark) theme_oscuro(p); else theme_claro(p);
+  auto up = [&](float t) { return mix(q.border, q.card, t); };
+  p.BG = q.bg; p.CARD = q.card; p.BORDER = q.border;
+  p.CARD_HI = up(0.25f); p.JOY_GRAD = up(0.25f); p.LINE = p.SCROLL_TRACK = up(0.6f);
+  p.BACK_BG = p.BTN_NEUTRAL = p.PILL = up(0.4f); p.CARD_PRESSED = up(0.85f);
+  p.DEEP = q.dark ? mix(q.bg, q.card, 0.6f) : up(0.35f);
+  p.DISABLED = q.dark ? mix(q.bg, q.card, 0.35f) : up(0.35f);
+  p.BAR_BG = mix(q.card, q.bg, 0.4f); p.ROW_ALT = mix(q.bg, q.card, 0.5f);
+  p.CONSOLE_BG = q.dark ? mix(q.bg, q.card, 0.7f) : q.card;
+  p.TEXT2 = q.text2; p.MUTED = mix(q.text2, q.card, q.dark ? 0.72f : 0.85f);
+  p.ICON_DISABLED = mix(q.text2, q.card, 0.5f);
+  p.ORANGE = p.ORANGE2 = q.nozzle; p.PURPLE = p.INDIGO = q.violet; p.TEAL = q.teal;
+  p.CYAN = p.BLUE2 = q.sky; p.YELLOW = q.gold;
+}
+
+void tc_apply(const std::string &ui_theme, const std::string &accent, const std::string &preset) {
   TcPalette p{};
-  if (ui_theme == "medio")      theme_medio(p);
+  const Preset *pre = nullptr;
+  for (auto &q : PRESETS) if (preset == q.name) pre = &q;
+  if (pre)                      apply_preset(p, *pre);
+  else if (ui_theme == "medio")      theme_medio(p);
   else if (ui_theme == "claro") theme_claro(p);
   else                          theme_oscuro(p);
 
   uint32_t acc = accent_of(accent);
-  if (!p.dark) acc = mix(acc, 0x000000, 0.78f);
+  if (pre) acc = pre->acc;
+  else if (!p.dark) acc = mix(acc, 0x000000, 0.78f);
   p.ACCENT = p.BTN_PRIMARY = p.BTN_PRIMARY2 = p.ACCENT_GRAD = acc;
   p.ACCENT_LIGHT = p.dark ? mix(acc, 0xFFFFFF, 0.55f) : mix(acc, 0x000000, 0.8f);
   p.ACCENT_BG  = mix(acc, p.CARD, p.dark ? 0.22f : 0.16f);

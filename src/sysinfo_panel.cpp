@@ -412,6 +412,33 @@ SysInfoPanel::SysInfoPanel()
   lv_obj_add_flag(z_icon_toggle_cont, LV_OBJ_FLAG_HIDDEN);
   lv_obj_add_flag(y_icon_toggle_cont, LV_OBJ_FLAG_HIDDEN);
 
+  // Color Preset: gama completa; elegir Theme o Accent Color la quita
+  {
+    preset_cont = lv_obj_create(right_cont);
+    lv_obj_set_size(preset_cont, LV_PCT(100), LV_SIZE_CONTENT);
+    lv_obj_set_style_pad_all(preset_cont, 0, 0);
+    l = lv_label_create(preset_cont);
+    lv_label_set_text(l, "Color Preset");
+    lv_obj_align(l, LV_ALIGN_LEFT_MID, 0, 0);
+    preset_dd = lv_dropdown_create(preset_cont);
+    lv_dropdown_set_options(preset_dd, fmt::format("None\n{}", fmt::join(tc_presets(), "\n")).c_str());
+    v = conf->get_json("/color_preset");
+    const auto &names = tc_presets();
+    auto it = std::find(names.begin(), names.end(), v.is_string() ? v.template get<std::string>() : "");
+    lv_dropdown_set_selected(preset_dd, it == names.end() ? 0 : it - names.begin() + 1);
+    lv_obj_align(preset_dd, LV_ALIGN_RIGHT_MID, 0, 0);
+    lv_obj_add_event_cb(preset_dd, [](lv_event_t *e) {
+      const int i = lv_dropdown_get_selected(lv_event_get_target(e));
+      const std::string name = i > 0 ? tc_presets()[i - 1] : "";
+      Config *c = Config::get_instance();
+      auto old = c->get_json("/color_preset");
+      if (name == (old.is_string() ? old.template get<std::string>() : "")) return;
+      c->set<std::string>("/color_preset", name);
+      c->save();
+      _exit(0);   // como Theme: los colores se fijan al crear cada pantalla
+    }, LV_EVENT_VALUE_CHANGED, NULL);
+  }
+
   // Boton Print de Home: bajo las temperaturas o abajo del todo (por orientacion)
   {
     print_pos_cont = lv_obj_create(right_cont);
@@ -475,7 +502,7 @@ SysInfoPanel::SysInfoPanel()
     lv_obj_t *card = pui_card(list);
     lv_obj_set_style_pad_all(card, 4, 0);
     lv_obj_set_style_pad_row(card, 0, 0);
-    lv_obj_t *rows[] = {disp_sleep_cont, brightness_cont, res_cont, rot_cont, ui_theme_cont, theme_cont, print_pos_cont,
+    lv_obj_t *rows[] = {disp_sleep_cont, brightness_cont, res_cont, rot_cont, preset_cont, ui_theme_cont, theme_cont, print_pos_cont,
                         def_temp_cont, estop_toggle_cont,
                         touch_beep_cont, ll_cont};
     for (lv_obj_t *r : rows) {
@@ -489,7 +516,7 @@ SysInfoPanel::SysInfoPanel()
       lv_obj_set_style_border_color(r, lv_color_hex(TC_LINE), 0);
       lv_obj_clear_flag(r, LV_OBJ_FLAG_SCROLLABLE);
     }
-    for (lv_obj_t *dd : {display_sleep_dd, brightness_dd, loglevel_dd, ui_theme_dd, theme_dd, print_pos_dd, def_temp_dd}) {
+    for (lv_obj_t *dd : {display_sleep_dd, brightness_dd, loglevel_dd, preset_dd, ui_theme_dd, theme_dd, print_pos_dd, def_temp_dd}) {
       lv_obj_set_width(dd, 118);
       lv_obj_set_style_text_font(dd, &lv_font_montserrat_14, 0);
     }
@@ -635,6 +662,7 @@ void SysInfoPanel::handle_callback(lv_event_t *e)
         theme = idx;
         auto selected_theme = themes[theme];
         conf->set<std::string>("/theme", selected_theme);
+        conf->set<std::string>("/color_preset", "");
         conf->save();
         // los colores se fijan al crear cada pantalla: reiniciar Guppy
         // (el bucle de S90guppyscreen lo vuelve a lanzar en ~3 s)
@@ -646,6 +674,7 @@ void SysInfoPanel::handle_callback(lv_event_t *e)
       if (idx != ui_theme) {
         ui_theme = idx;
         conf->set<std::string>("/ui_theme", ui_themes[ui_theme]);
+        conf->set<std::string>("/color_preset", "");
         conf->save();
         spdlog::info("ui theme -> {}, restarting", ui_themes[ui_theme]);
         _exit(0);

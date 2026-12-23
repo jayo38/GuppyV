@@ -105,7 +105,8 @@ GuppyScreen *GuppyScreen::init(std::function<void(lv_color_t, lv_color_t)> hal_i
   theme_conf->init(theme_config);
 
   tc_apply(conf->get_json("/ui_theme").empty() ? "oscuro" : conf->get<std::string>("/ui_theme"),
-           conf->get_json("/theme").empty() ? "blue" : conf->get<std::string>("/theme"));
+           conf->get_json("/theme").empty() ? "blue" : conf->get<std::string>("/theme"),
+           conf->get_json("/color_preset").is_string() ? conf->get<std::string>("/color_preset") : "");
   auto primary_color = lv_color_hex(TC_ACCENT);
 
   auto secondary_color = theme_conf->get_json("/secondary_color").empty()

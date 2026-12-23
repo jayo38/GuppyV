@@ -5,6 +5,7 @@
 // green, purple, pink. Se aplican con tc_apply() antes de crear la UI.
 #include <cstdint>
 #include <string>
+#include <vector>
 
 #define TC_FIELDS(X) \
   X(ACCENT) X(CARD) X(BORDER) X(TITLE) X(WARN) X(TEAL) X(TEXT2) X(DANGER) \
@@ -27,7 +28,10 @@ struct TcPalette {
 extern TcPalette tc_pal;
 
 // ui_theme: oscuro | medio | claro ; accent: blue | red | green | purple | pink
-void tc_apply(const std::string &ui_theme, const std::string &accent);
+// preset: gama completa (fondo, tarjetas, texto e iconos). Si existe, manda sobre
+// los otros dos; vacio o desconocido = tema + acento.
+void tc_apply(const std::string &ui_theme, const std::string &accent, const std::string &preset = "");
+const std::vector<std::string> &tc_presets();
 
 #define TC_ACCENT        (tc_pal.ACCENT)
 #define TC_CARD          (tc_pal.CARD)
