@@ -1,4 +1,5 @@
 #include "print_panel.h"
+#include "portrait_ui.h"
 #include "theme_colors.h"
 #include "file_panel.h"
 #include "spoolman_panel.h"
@@ -268,6 +269,8 @@ PrintPanel::PrintPanel(KWebSocketClient &websocket, std::mutex &lock, PrintStatu
   lv_label_set_text(label, "No");
   lv_obj_center(label);
 
+  file_panel.on_edit([](lv_event_t *e) { ((PrintPanel *)lv_event_get_user_data(e))->edit_file(); }, this);
+
   ws.register_notify_update(this);
 }
 
@@ -459,7 +462,121 @@ void PrintPanel::show_dir(Tree *dir) {
       break;
     }
   }
+  if (cur_file == NULL) file_panel.show_empty();
+}
 
+// ---- renombrar y borrar ----
+
+void PrintPanel::edit_file() {
+  if (cur_file == NULL || !cur_file->is_leaf()) return;
+  auto playing = State::get_instance()->get_data("/printer_state/print_stats/filename"_json_pointer);
+  if (KUtils::is_printing() && playing.is_string() && playing.template get<std::string>() == cur_file->full_path) {
+    KUtils::notify_toast("This file is being printed.", 2500);
+    return;
+  }
+  // se guarda la ruta: la lista puede recargarse con la ventana abierta
+  struct Ctx { PrintPanel *self; std::string path, name; };
+  auto *ctx = new Ctx{this, cur_file->full_path, cur_file->name};
+  static const char *btns[] = {"Rename", "Delete", "Cancel", ""};
+  lv_obj_t *mbox = lv_msgbox_create(NULL, NULL, ctx->name.c_str(), btns, false);
+  lv_obj_add_event_cb(mbox, [](lv_event_t *e) {
+    lv_obj_t *obj = lv_obj_get_parent(lv_event_get_target(e));
+    auto *c = (Ctx *)lv_event_get_user_data(e);
+    const uint16_t b = lv_msgbox_get_active_btn(obj);
+    PrintPanel *self = c->self;
+    const std::string path = c->path, name = c->name;
+    delete c;
+    lv_msgbox_close(obj);
+    if (b == 0) self->ask_rename(path);
+    else if (b == 1) KUtils::confirm("Delete \"" + name + "\"?\nThis can't be undone.", [self, path]() { self->delete_file(path); });
+  }, LV_EVENT_VALUE_CHANGED, ctx);
+  KUtils::style_lock_mbox(mbox);
+}
+
+static size_t stem_end(const std::string &path) {   // donde empieza ".gcode"
+  const size_t slash = path.rfind('/'), dot = path.rfind('.');
+  const size_t start = slash == std::string::npos ? 0 : slash + 1;
+  return dot == std::string::npos || dot <= start ? path.size() : dot;
+}
+
+void PrintPanel::ask_rename(const std::string &path) {
+  if (rename_cont) return;
+  struct Ctx { PrintPanel *self; std::string path; };
+  auto *ctx = new Ctx{this, path};
+  const size_t slash = path.rfind('/'), start = slash == std::string::npos ? 0 : slash + 1;
+
+  rename_cont = lv_obj_create(lv_scr_act());
+  lv_obj_set_size(rename_cont, LV_PCT(100), LV_PCT(100));
+  lv_obj_set_style_radius(rename_cont, 0, 0);
+  lv_obj_set_style_border_width(rename_cont, 0, 0);
+  lv_obj_set_style_pad_all(rename_cont, 8, 0);
+  lv_obj_set_style_pad_row(rename_cont, 8, 0);
+  lv_obj_clear_flag(rename_cont, LV_OBJ_FLAG_SCROLLABLE);
+  lv_obj_set_flex_flow(rename_cont, LV_FLEX_FLOW_COLUMN);
+  pui_title(rename_cont, LV_SYMBOL_EDIT "  Rename");
+  lv_obj_t *ta = lv_textarea_create(rename_cont);
+  lv_textarea_set_one_line(ta, true);
+  lv_textarea_set_max_length(ta, 120);
+  lv_obj_set_width(ta, LV_PCT(100));
+  lv_obj_set_style_text_font(ta, &lv_font_montserrat_16, 0);
+  lv_textarea_set_text(ta, path.substr(start, stem_end(path) - start).c_str());
+  pui_label(rename_cont, LV_SYMBOL_OK " saves, the keyboard icon cancels", &lv_font_montserrat_12, TC_TEXT2);
+  lv_obj_t *kb = lv_keyboard_create(rename_cont);
+  lv_obj_set_width(kb, LV_PCT(100));
+  lv_obj_set_flex_grow(kb, 1);
+  lv_keyboard_set_textarea(kb, ta);
+  lv_obj_add_event_cb(rename_cont, [](lv_event_t *e) { delete (Ctx *)lv_event_get_user_data(e); }, LV_EVENT_DELETE, ctx);
+  lv_obj_add_event_cb(kb, [](lv_event_t *e) {
+    const lv_event_code_t code = lv_event_get_code(e);
+    if (code != LV_EVENT_READY && code != LV_EVENT_CANCEL) return;
+    auto *c = (Ctx *)lv_event_get_user_data(e);
+    PrintPanel *self = c->self;
+    if (self->rename_cont == NULL) return;
+    const std::string path = c->path, stem = lv_textarea_get_text(lv_keyboard_get_textarea(lv_event_get_target(e)));
+    lv_obj_del_async(self->rename_cont);
+    self->rename_cont = NULL;
+    if (code == LV_EVENT_READY) self->rename_file(path, stem);
+  }, LV_EVENT_ALL, ctx);
+}
+
+void PrintPanel::rename_file(const std::string &path, const std::string &new_stem) {
+  const size_t a = new_stem.find_first_not_of(' '), b = new_stem.find_last_not_of(' ');
+  const std::string stem = a == std::string::npos ? "" : new_stem.substr(a, b - a + 1);
+  if (stem.empty() || stem[0] == '.' || stem.find_first_of("/\\") != std::string::npos) {
+    KUtils::notify_toast("That name isn't valid.", 2500);
+    return;
+  }
+  const size_t slash = path.rfind('/');
+  const std::string dir = slash == std::string::npos ? "" : path.substr(0, slash + 1);
+  const std::string dest = dir + stem + path.substr(stem_end(path));
+  if (dest == path) return;
+  // Moonraker sobrescribe sin avisar: se le pregunta antes si ya existe
+  ws.send_jsonrpc("server.files.list", R"({"root":"gcodes"})"_json, [this, path, dest](json &d) {
+    bool taken = !d.contains("result") || !d["result"].is_array();
+    if (!taken) for (auto &f : d["result"]) if (f.value("path", "") == dest) taken = true;
+    if (taken) {
+      std::lock_guard<std::mutex> lock(lv_lock);
+      KUtils::notify_toast(d.contains("result") ? "There is already a file with that name." : "Couldn't rename the file.", 3000);
+      return;
+    }
+    ws.send_jsonrpc("server.files.move", {{"source", "gcodes/" + path}, {"dest", "gcodes/" + dest}},
+                    [this](json &j) { show_error(j, "Couldn't rename the file."); });
+  });
+}
+
+void PrintPanel::delete_file(const std::string &path) {
+  ws.send_jsonrpc("server.files.delete_file", {{"path", "gcodes/" + path}},
+                  [this](json &j) { show_error(j, "Couldn't delete the file."); });
+}
+
+/* Si fue bien no hace falta nada: Moonraker avisa y la lista se recarga sola. */
+void PrintPanel::show_error(json &j, const char *what) {
+  if (!j.contains("error")) return;
+  std::string msg = what;
+  if (j["error"].contains("message") && j["error"]["message"].is_string())
+    msg += "\n" + j["error"]["message"].template get<std::string>();
+  std::lock_guard<std::mutex> lock(lv_lock);
+  KUtils::notify_toast(msg, 4000);
 }
 
 void PrintPanel::show_file_detail(Tree *f) {

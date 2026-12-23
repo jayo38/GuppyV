@@ -1,5 +1,6 @@
 #include "calibration_menu_panel.h"
 #include "portrait_ui.h"
+#include "calib_tools.h"
 #include "theme_colors.h"
 #include "utils.h"
 #include "state.h"
@@ -18,6 +19,8 @@ LV_IMG_DECLARE(inputshaper_img);
 LV_IMG_DECLARE(skew_img);
 LV_IMG_DECLARE(motor_img);
 LV_IMG_DECLARE(bedmesh_img);
+LV_IMG_DECLARE(fine_tune_img);
+LV_IMG_DECLARE(heater);
 
 // Icons are shown at native size (46x46, same material_46 assets the Tune-tab
 // tiles use) - no lv_img_set_zoom/LV_IMG_SIZE_MODE_REAL this time. That
@@ -181,7 +184,10 @@ CalibrationMenuPanel::CalibrationMenuPanel(KWebSocketClient &websocket_client, s
   make_section_label(list_cont, "OTHER");
   bedmesh_row = make_row(list_cont, &bedmesh_img, "Bed Mesh", &CalibrationMenuPanel::_handle_callback, this);
 
-  rows = {axis_twist_row, wizard_row, inputshaper_row, esteps_row, skew_row, tmc_tune_row, bedmesh_row};
+  screws_row = make_row(list_cont, &fine_tune_img, "Bed Screws", &CalibrationMenuPanel::_handle_callback, this);
+  pid_row = make_row(list_cont, &heater, "Heater PID", &CalibrationMenuPanel::_handle_callback, this);
+
+  rows = {axis_twist_row, wizard_row, inputshaper_row, esteps_row, skew_row, tmc_tune_row, bedmesh_row, screws_row, pid_row};
 
   const bool portrait = ui::modern();
   if (portrait) {
@@ -437,6 +443,9 @@ void CalibrationMenuPanel::activate_row(lv_obj_t *row) {
     tmc_tune_panel.foreground();
     return;
   }
+
+  if (row == screws_row) { CalibTools::open_screws(ws); return; }
+  if (row == pid_row) { CalibTools::open_pid(ws); return; }
 
   if (row == bedmesh_row) {
     // Viewing the mesh mid-print is fine; the mutating actions (Calibrate /

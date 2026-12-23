@@ -155,6 +155,9 @@ void FilePanel::refresh_view(json &j, const std::string &gcode_path) {
   v = j["/result/filament_weight_total"_json_pointer];
   int fweight = v.is_null() ? -1 : v.template get<int>();
 
+  v = j["/result/size"_json_pointer];
+  const size_t size = v.is_number() ? v.template get<size_t>() : 0;
+
   auto filename = fs::path(gcode_path).filename();
   // Only set when text changes to avoid restarting the scroll animation mid-scroll
   if (filename.string() != lv_label_get_text(fname_label)) {
@@ -165,12 +168,12 @@ void FilePanel::refresh_view(json &j, const std::string &gcode_path) {
     ? fmt::format("Weight: {} g\nTime: {}\nSize: {} MB\n{}",
         fweight > 0 ? std::to_string(fweight) : "-",
         eta > 0 ? KUtils::eta_string(eta) : "-",
-        KUtils::bytes_to_mb(j["result"]["size"].template get<size_t>()),
+        KUtils::bytes_to_mb(size),
         time_stream.str())
     : fmt::format("Filament Weight: {} g\nPrint Time: {}\nSize: {} MB\nModified: {}",
         fweight > 0 ? std::to_string(fweight) : "(unknown)",
         eta > 0 ? KUtils::eta_string(eta) : "(unknown)",
-        KUtils::bytes_to_mb(j["result"]["size"].template get<size_t>()),
+        KUtils::bytes_to_mb(size),
         time_stream.str());
 
   auto thumb_result = KUtils::get_thumbnail(gcode_path, j);
@@ -189,7 +192,7 @@ void FilePanel::refresh_view(json &j, const std::string &gcode_path) {
     }
     const std::string vals[] = {eta > 0 ? KUtils::eta_string(eta) : "-",
       fweight > 0 ? fmt::format("{} g", fweight) : "-",
-      fmt::format("{} MB", KUtils::bytes_to_mb(j["result"]["size"].template get<size_t>())), when};
+      fmt::format("{} MB", KUtils::bytes_to_mb(size)), when};
     for (int i = 0; i < 4; i++) lv_label_set_text(stat_val[i], vals[i].c_str());
     lv_obj_add_flag(detail_label, LV_OBJ_FLAG_HIDDEN);
     lv_obj_clear_flag(stats, LV_OBJ_FLAG_HIDDEN);
@@ -219,6 +222,24 @@ void FilePanel::refresh_view(json &j, const std::string &gcode_path) {
   } else {
     lv_obj_set_style_opa(thumbnail, LV_OPA_TRANSP, 0);
   }
+}
+
+void FilePanel::on_edit(lv_event_cb_t cb, void *user_data) {
+  edit_btn = lv_btn_create(file_cont);
+  lv_obj_add_flag(edit_btn, LV_OBJ_FLAG_FLOATING);
+  lv_obj_set_size(edit_btn, 40, 40);
+  lv_obj_set_style_radius(edit_btn, 12, 0);
+  lv_obj_set_style_shadow_width(edit_btn, 0, 0);
+  lv_obj_set_style_bg_color(edit_btn, lv_color_hex(TC_BTN_NEUTRAL), 0);
+  lv_obj_align(edit_btn, ui::landscape() ? LV_ALIGN_TOP_RIGHT : LV_ALIGN_BOTTOM_RIGHT, 0, 0);
+  lv_obj_center(pui_label(edit_btn, LV_SYMBOL_EDIT, &lv_font_montserrat_16, TC_TITLE));
+  lv_obj_add_event_cb(edit_btn, cb, LV_EVENT_CLICKED, user_data);
+}
+
+void FilePanel::show_empty() {
+  lv_label_set_text(fname_label, "");
+  show_no_metadata();
+  set_detail("No files here");
 }
 
 void FilePanel::foreground() {

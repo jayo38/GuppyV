@@ -32,7 +32,7 @@ class BusyPanel {
   bool hidden = false;         // el usuario ha pulsado Hide
   uint64_t job = 0;
   uint32_t started = 0;
-  std::string title, line;
+  std::string title, line, heater;
   std::set<std::string> points;
 
   lv_obj_t *overlay = NULL;    // solo desde el hilo de LVGL

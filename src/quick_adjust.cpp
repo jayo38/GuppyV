@@ -18,7 +18,7 @@ Numpad *numpad = NULL;
 void show_value() {
   const std::string v = fmt::format("{}{}", spec.value, spec.unit);
   lv_label_set_text(value_lbl, v.c_str());
-  lv_label_set_text(set_lbl, ("Set " + v).c_str());
+  lv_label_set_text(set_lbl, (spec.verb + " " + v).c_str());
 }
 
 void change_to(int v) {

@@ -17,6 +17,7 @@ namespace QuickAdjust {
     int step, big_step;
     std::vector<int> presets;  // opcional
     std::function<void(int)> apply;
+    std::string verb = "Set";  // texto del boton, delante del valor
   };
   void open(const Spec &spec);
   void close();

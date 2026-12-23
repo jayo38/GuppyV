@@ -192,6 +192,8 @@ namespace KUtils {
         if (t && n_is_neutral(t)) {
           d->rect_dsc->bg_color = lv_color_hex(TC_BTN_NEUTRAL);
           d->label_dsc->color = lv_color_hex(TC_TITLE);
+        } else if (t && strcmp(t, "Delete") == 0) {
+          d->rect_dsc->bg_color = lv_color_hex(TC_DANGER_DARK);
         }
       }, LV_EVENT_DRAW_PART_BEGIN, NULL);
     }

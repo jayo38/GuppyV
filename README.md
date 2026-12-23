@@ -11,12 +11,17 @@ GuppyV is an alternative to KlipperScreen: big buttons made for fingers, everyth
   <img src="docs/guppyv/h-mmu-light.png" width="400" alt="MMU panel, light theme">
   <img src="docs/guppyv/h-move.png" width="400" alt="Move, green">
   <img src="docs/guppyv/h-mesh.png" width="400" alt="Bed mesh">
+  <img src="docs/guppyv/h-files.png" width="400" alt="G-code list with preview, rename and delete">
+  <img src="docs/guppyv/h-calibrating.png" width="400" alt="Calibrating window with progress and STOP">
+  <img src="docs/guppyv/h-screws.png" width="400" alt="Bed screws: which one to turn and how much">
+  <img src="docs/guppyv/h-zoffset.png" width="400" alt="Z offset, Unit 01 preset">
 </p>
 <p align="center">
   <img src="docs/guppyv/v-home.png" width="155" alt="Home in portrait">
   <img src="docs/guppyv/v-adjust.png" width="155" alt="Changing the speed while printing">
   <img src="docs/guppyv/v-mmu.png" width="155" alt="MMU in portrait">
   <img src="docs/guppyv/v-spools.png" width="155" alt="Spoolman">
+  <img src="docs/guppyv/v-pid.png" width="155" alt="Nozzle calibration">
   <img src="docs/guppyv/v-keep.png" width="155" alt="Keep GuppyV or go back">
 </p>
 <p align="center">
@@ -59,9 +64,11 @@ curl -fsSL https://raw.githubusercontent.com/jayo38/GuppyV/guppyv/kobra3/install
 ## What it does
 
 - **Home:** real printer status, temperatures, chart (landscape), print progress and ETA.
+- **Emergency stop** always in the menu bar.
 - **Move, Extrude, Fans, Preheat** (PLA, PETG, ABS/ASA and TPU, editable).
-- **Print:** file list with thumbnails, pause, cancel and exclude objects. While printing, touch the nozzle, bed, speed, flow, fan, Z offset or spool to change it without leaving the screen.
-- **Tune:** speed, flow, Z offset, bed mesh with 3D view, calibrations, LEDs and power.
+- **Print:** file list with big thumbnails, rename, delete, pause, cancel and exclude objects. While printing, touch the nozzle, bed, speed, flow, fan, Z offset or spool to change it without leaving the screen.
+- **Tune:** speed, flow, Z offset, bed mesh with 3D view, LEDs and power.
+- **Calibration:** Z offset, bed mesh, input shaper, bed screws (which one to turn and how much, needs `[screws_tilt_adjust]`), PID (or MPC in Kalico) and more. A window shows the progress, with a STOP button.
 - **Macros** with favorites and **Console** with keyboard.
 - **MMU (Happy Hare):** appears by itself if your printer has one. Load, unload, eject, recover, edit each gate (material, color, spool) and see why it paused.
 
@@ -70,8 +77,8 @@ curl -fsSL https://raw.githubusercontent.com/jayo38/GuppyV/guppyv/kobra3/install
 | | Status |
 |---|---|
 | Anycubic Kobra 3, 272x480 portrait | Main design size; v16 not tested yet on the printer |
-| BTT Manta M4P + CB1 | Tested in a 272x480 window; full screen is new in v16.2.0 |
-| 480x320, 800x480, 1024x600, 1280x720 and their portrait versions | New in v16.2.0, checked in the simulator |
+| BTT Manta M4P + CB1, 1024x768 landscape | v16.4.0 tried on the printer; v16.5.0 fixes what was found there |
+| 480x320, 800x480, 1024x600, 1280x720 and their portrait versions | Checked in the simulator |
 
 It needs an ARM board able to run 32-bit programs (the installer checks it before changing anything) and a screen available as `/dev/fb0`. If something looks wrong on yours, please [open an issue](https://github.com/jayo38/GuppyV/issues) with a photo and this log:
 

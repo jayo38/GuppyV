@@ -69,6 +69,12 @@ private:
   void show_file_detail(Tree *f);
   void show_filament_dialog();
   void start_pending_print();
+  void edit_file();                                   // renombrar o borrar el archivo elegido
+  void ask_rename(const std::string &path);
+  void rename_file(const std::string &path, const std::string &new_stem);
+  void delete_file(const std::string &path);
+  void show_error(json &j, const char *what);
+  lv_obj_t *rename_cont = NULL;
 
   KWebSocketClient &ws;
   SpoolmanPanel &sm;

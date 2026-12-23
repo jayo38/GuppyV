@@ -34,6 +34,7 @@ std::string BusyPanel::title_for(const std::string &gcode) {
     {"BED_MESH_CALIBRATE", "Calibrating bed mesh"},
     {"SHAPER_CALIBRATE", "Calibrating input shaper"},
     {"PID_CALIBRATE", "Calibrating PID"},
+    {"MPC_CALIBRATE", "Calibrating MPC"},
     {"Z_TILT_ADJUST", "Leveling Z"},
     {"QUAD_GANTRY_LEVEL", "Leveling gantry"},
     {"SCREWS_TILT_CALCULATE", "Measuring bed screws"},
@@ -61,6 +62,12 @@ void BusyPanel::on_script(uint64_t id, const std::string &gcode) {
   job = id;
   started = lv_tick_get();
   title = t;
+  heater.clear();
+  if (t == "Calibrating PID" || t == "Calibrating MPC") {
+    const size_t p = gcode.find("HEATER=");
+    if (p != std::string::npos) heater = gcode.substr(p + 7, gcode.find_first_of(" \n", p) == std::string::npos
+                                                      ? std::string::npos : gcode.find_first_of(" \n", p) - p - 7);
+  }
   line.clear();
   points.clear();
 }
@@ -120,7 +127,7 @@ void BusyPanel::open(const std::string &t) {
   lv_obj_set_style_bg_color(bar, lv_color_hex(TC_ACCENT), LV_PART_INDICATOR);
   line_lbl = pui_label(box, "", &lv_font_montserrat_12, TC_TEXT2);
   lv_obj_set_width(line_lbl, LV_PCT(100));
-  lv_obj_set_height(line_lbl, 16);
+  lv_obj_set_height(line_lbl, 32);
   lv_label_set_long_mode(line_lbl, LV_LABEL_LONG_DOT);
   time_lbl = pui_label(box, "", &lv_font_montserrat_14, TC_TEXT2);
 
@@ -163,13 +170,13 @@ void BusyPanel::tick() {
   uint64_t id;
   uint32_t ms;
   size_t n;
-  std::string t, l;
+  std::string t, l, h;
   {
     std::lock_guard<std::mutex> g(m);
     if (active && !(ws.is_online() && ws.is_klippy_connected())) active = false;   // STOP, reinicio o sin red
     if (!active && !overlay) return;
     want = active && !hidden && lv_tick_elaps(started) >= SHOW_AFTER_MS;
-    id = job; ms = lv_tick_elaps(started); n = points.size(); t = title; l = line;
+    id = job; ms = lv_tick_elaps(started); n = points.size(); t = title; l = line; h = heater;
   }
   if (!want || (overlay && id != shown_job)) close();
   if (!want || KUtils::is_printing()) { close(); return; }   // imprimiendo ya hay otra pantalla
@@ -177,7 +184,17 @@ void BusyPanel::tick() {
 
   const int total = t == "Calibrating bed mesh" ? mesh_total() : 0;
   const bool known = total > 0 && n > 0 && (int)n <= total;
-  if (n == 0) lv_label_set_text(step_lbl, "Preparing...");
+  if (!h.empty()) {
+    auto st = State::get_instance();
+    std::string key = h;
+    if (!st->get_data(json::json_pointer("/printer_state/" + key)).is_object()) key = "heater_generic " + h;
+    json d = st->get_data(json::json_pointer("/printer_state/" + key));
+    if (d.is_object() && d.contains("temperature") && d["temperature"].is_number())
+      lv_label_set_text(step_lbl, fmt::format("{:.0f}° / {:.0f}°", d["temperature"].template get<double>(),
+        d.contains("target") && d["target"].is_number() ? d["target"].template get<double>() : 0.0).c_str());
+    if (l.empty()) l = "Heating and cooling in cycles. It takes a few minutes.";
+  }
+  else if (n == 0) lv_label_set_text(step_lbl, "Preparing...");
   else if (known) lv_label_set_text_fmt(step_lbl, "Point %d of %d", (int)n, total);
   else lv_label_set_text_fmt(step_lbl, "%d points measured", (int)n);
   if (known) {

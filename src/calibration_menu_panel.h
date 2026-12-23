@@ -79,6 +79,8 @@ class CalibrationMenuPanel {
   lv_obj_t *tmc_tune_row;
   // unordered utility section
   lv_obj_t *bedmesh_row;
+  lv_obj_t *screws_row;
+  lv_obj_t *pid_row;
 
   // every row above, in on-screen order, for Up/Down to walk through
   std::vector<lv_obj_t*> rows;
