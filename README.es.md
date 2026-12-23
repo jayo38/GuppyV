@@ -19,6 +19,10 @@ GuppyV es una alternativa a KlipperScreen: botones grandes para el dedo, todo se
   <img src="docs/guppyv/v-spools.png" width="155" alt="Spoolman">
   <img src="docs/guppyv/v-keep.png" width="155" alt="Keep GuppyV or go back">
 </p>
+<p align="center">
+  <img src="docs/guppyv/colors.png" width="810" alt="Mezcla cualquier tema con cualquier color"><br>
+  <em>Mezcla cualquier tema con cualquier color.</em>
+</p>
 
 ## Instalar
 
