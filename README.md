@@ -32,7 +32,7 @@ GuppyV is an alternative to KlipperScreen: big buttons made for fingers, everyth
 </p>
 <p align="center">
   <img src="docs/guppyv/presets.png" width="810" alt="31 color presets in Settings > System > Color Preset"><br>
-  <em>31 color presets in Settings > System > Color Preset.</em>
+  <em>31 color presets in Settings > System > Color Preset. <a href="docs/themes/README.md">See each one on six screens</a>.</em>
 </p>
 
 ## Install
