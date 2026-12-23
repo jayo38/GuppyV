@@ -23,6 +23,10 @@ GuppyV es una alternativa a KlipperScreen: botones grandes para el dedo, todo se
   <img src="docs/guppyv/colors.png" width="810" alt="Mezcla cualquier tema con cualquier color"><br>
   <em>Mezcla cualquier tema con cualquier color.</em>
 </p>
+<p align="center">
+  <img src="docs/guppyv/presets.png" width="810" alt="31 combinaciones de colores en Settings > System > Color Preset"><br>
+  <em>31 combinaciones de colores en Settings > System > Color Preset.</em>
+</p>
 
 ## Instalar
 
@@ -48,7 +52,7 @@ curl -fsSL https://raw.githubusercontent.com/jayo38/GuppyV/guppyv/kobra3/install
 
 ## Todo desde la pantalla
 
-- **Settings > System:** resolución (la mejor sale marcada), giro, sitio del botón Print (arriba o abajo), tema (oscuro, medio o claro), color (azul, rojo, verde, morado o rosa), brillo y apagado de pantalla. Si una resolución o un giro no funcionan, a los 15 segundos vuelve a lo anterior.
+- **Settings > System:** resolución (la mejor sale marcada), giro, sitio del botón Print (arriba o abajo), tema (oscuro, medio o claro), color (azul, rojo, verde, morado o rosa) o una de las 31 combinaciones ya hechas (Color Preset), brillo y apagado de pantalla. Si una resolución o un giro no funcionan, a los 15 segundos vuelve a lo anterior.
 - **Settings > WiFi, Printers, Spoolman.**
 - **Settings > Update GuppyV:** baja la última versión y se reinicia.
 
