@@ -1,5 +1,8 @@
 #include "theme_colors.h"
 
+#include <algorithm>
+#include <cmath>
+
 // Tema por defecto (Medio). tc_apply() lo rehace al arrancar.
 TcPalette tc_pal;
 
@@ -183,3 +186,27 @@ void tc_apply(const std::string &ui_theme, const std::string &accent, const std:
 
 // Valores validos antes de leer la config (por si algo se crea antes).
 static struct TcInit { TcInit() { tc_apply("oscuro", "blue"); } } tc_init_once;
+
+static void hue_sat(uint32_t c, float &h, float &s) {
+  const float r = (c >> 16) & 0xFF, g = (c >> 8) & 0xFF, b = c & 0xFF;
+  const float mx = std::max({r, g, b}), mn = std::min({r, g, b}), d = mx - mn;
+  s = mx > 0 ? d / mx : 0;
+  if (d <= 0) h = 0;
+  else if (mx == r) h = 60 * (g - b) / d;
+  else if (mx == g) h = 60 * (b - r) / d + 120;
+  else h = 60 * (r - g) / d + 240;
+  if (h < 0) h += 360;
+}
+
+uint32_t tc_second() {
+  float ha, sa;
+  hue_sat(tc_pal.ACCENT, ha, sa);
+  for (uint32_t c : {tc_pal.PURPLE, tc_pal.CYAN, tc_pal.YELLOW}) {
+    float h, s;
+    hue_sat(c, h, s);
+    if ((s < 0.2f) != (sa < 0.2f)) return c;   // gris o blanco junto a un color
+    const float d = std::fabs(h - ha);
+    if (std::min(d, 360 - d) >= 40) return c;
+  }
+  return tc_pal.TITLE;
+}

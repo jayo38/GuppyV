@@ -64,6 +64,7 @@ public:
   };
 
 private:
+  void hide_prompt();
   void rebuild_wifi_rows();
 
   std::mutex &lv_lock;
@@ -73,6 +74,7 @@ private:
   lv_obj_t *top_cont;
   lv_obj_t *wifi_list_cont;
   lv_obj_t *wifi_right;
+  lv_obj_t *side = NULL;   // horizontal: columna derecha
   lv_obj_t *prompt_cont;
   lv_obj_t *wifi_label;
   lv_obj_t *pw_row;

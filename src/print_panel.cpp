@@ -155,21 +155,21 @@ PrintPanel::PrintPanel(KWebSocketClient &websocket, std::mutex &lock, PrintStatu
     lv_obj_set_style_border_width(file_table, 0, LV_PART_MAIN);
     lv_obj_set_style_pad_all(file_table, 0, LV_PART_MAIN);
     lv_obj_set_style_text_font(file_table, &lv_font_montserrat_16, LV_PART_ITEMS);
-    lv_obj_set_style_text_color(file_table, lv_color_hex(TC_WHITE), LV_PART_ITEMS);
+    lv_obj_set_style_text_color(file_table, lv_color_hex(TC_SEL_TEXT), LV_PART_ITEMS);
     lv_obj_set_style_bg_color(file_table, lv_color_hex(TC_CARD), LV_PART_ITEMS);
     lv_obj_set_style_bg_opa(file_table, LV_OPA_COVER, LV_PART_ITEMS);
-    lv_obj_set_style_pad_ver(file_table, 11, LV_PART_ITEMS);
-    lv_obj_set_style_pad_hor(file_table, 12, LV_PART_ITEMS);
+    // filas altas y sueltas: el borde, del color del fondo, hace de separacion
+    lv_obj_set_style_pad_top(file_table, 18, LV_PART_ITEMS);
+    lv_obj_set_style_pad_bottom(file_table, 18 + 4, LV_PART_ITEMS);
+    lv_obj_set_style_pad_hor(file_table, 14, LV_PART_ITEMS);
     lv_obj_set_style_border_side(file_table, LV_BORDER_SIDE_BOTTOM, LV_PART_ITEMS);
-    lv_obj_set_style_border_width(file_table, 1, LV_PART_ITEMS);
-    lv_obj_set_style_border_color(file_table, lv_color_hex(TC_DISABLED), LV_PART_ITEMS);
+    lv_obj_set_style_border_width(file_table, 8, LV_PART_ITEMS);
+    lv_obj_set_style_border_color(file_table, lv_color_hex(TC_BG), LV_PART_ITEMS);
     lv_obj_add_event_cb(file_table, [](lv_event_t *e) {
       auto *self = static_cast<PrintPanel *>(lv_event_get_user_data(e));
       lv_obj_draw_part_dsc_t *dsc = lv_event_get_draw_part_dsc(e);
       if (dsc->part != LV_PART_ITEMS || self->cur_file == NULL) return;
-      const char *txt = lv_table_get_cell_value(self->file_table, dsc->id, 0);
-      std::string want = std::string(LV_SYMBOL_FILE "  ") + self->cur_file->name;
-      if (txt != NULL && want == txt) {
+      if (dsc->id < self->rows.size() && self->rows[dsc->id].file && self->rows[dsc->id].name == self->cur_file->name) {
         dsc->rect_dsc->bg_color = lv_color_hex(TC_BTN_PRIMARY);
         dsc->label_dsc->color = lv_color_white();
       }
@@ -374,7 +374,6 @@ void PrintPanel::handle_callback(lv_event_t *e) {
   lv_event_code_t code = lv_event_get_code(e);
 
   if (code == LV_EVENT_VALUE_CHANGED) {
-    const char *str_fn = NULL;
     uint16_t row;
     uint16_t col;
 
@@ -384,11 +383,10 @@ void PrintPanel::handle_callback(lv_event_t *e) {
       return;
     }
 
-    str_fn = lv_table_get_cell_value(file_table, row, col);
-
-    const char *filename = str_fn + 5; // +5 skips the LV_SYMBOL and spaces
-    if (std::memcmp(LV_SYMBOL_DIRECTORY, str_fn, 3) == 0) {
-      if ((strcmp(filename, "..") == 0)) {
+    if (row >= rows.size()) return;
+    const std::string filename = rows[row].name;   // copia: show_dir rehace rows
+    if (!rows[row].file) {
+      if (filename == "..") {
         if (cur_dir->parent != cur_dir) {
           cur_dir = cur_dir->parent;
           show_dir(cur_dir);
@@ -412,7 +410,17 @@ void PrintPanel::handle_callback(lv_event_t *e) {
 
 void PrintPanel::show_dir(Tree *dir) {
   uint32_t index = 0;
-  lv_table_set_cell_value_fmt(file_table, index++, 0, LV_SYMBOL_DIRECTORY "  %s", "..");
+  rows.clear();
+  auto add_row = [&](const std::string &name, bool file) {
+    rows.push_back({name, file});
+    // sin ".gcode", que se repetia en todas; el nombre entero sale en la ficha
+    std::string shown = name;
+    if (file && shown.size() > 6 && shown.compare(shown.size() - 6, 6, ".gcode") == 0) shown.erase(shown.size() - 6);
+    lv_table_set_cell_value_fmt(file_table, index, 0, "%s  %s", file ? LV_SYMBOL_FILE : LV_SYMBOL_DIRECTORY, shown.c_str());
+    lv_table_add_cell_ctrl(file_table, index, 0, LV_TABLE_CELL_CTRL_TEXT_CROP);   // una linea por archivo
+    index++;
+  };
+  if (dir != &root) add_row("..", false);
 
   std::vector<Tree> sorted_files;
   if (sort_mode == SORTED_BY_MODIFIED) {
@@ -437,14 +445,13 @@ void PrintPanel::show_dir(Tree *dir) {
       });
   }
   for (const auto &c : sorted_files) {
-    if (c.is_leaf()) {
-      lv_table_set_cell_value_fmt(file_table, index, 0, LV_SYMBOL_FILE "  %s", c.name.c_str());
-    } else {
-      lv_table_set_cell_value_fmt(file_table, index, 0, LV_SYMBOL_DIRECTORY "  %s", c.name.c_str());
-    }
-    index++;
+    add_row(c.name, c.is_leaf());
   }
 
+  if (index == 0) {   // LVGL se cae con una tabla de 0 filas; esta no esta en rows: no hace nada al tocarla
+    lv_table_set_cell_value(file_table, 0, 0, "No files yet");
+    index = 1;
+  }
   lv_table_set_row_cnt(file_table, index);
   lv_obj_scroll_to_y(file_table, 0, LV_ANIM_OFF);
 
@@ -517,11 +524,12 @@ void PrintPanel::ask_rename(const std::string &path) {
   lv_obj_set_width(ta, LV_PCT(100));
   lv_obj_set_style_text_font(ta, &lv_font_montserrat_16, 0);
   lv_textarea_set_text(ta, path.substr(start, stem_end(path) - start).c_str());
-  pui_label(rename_cont, LV_SYMBOL_OK " saves, the keyboard icon cancels", &lv_font_montserrat_12, TC_TEXT2);
+  pui_label(rename_cont, LV_SYMBOL_OK " saves, Back cancels", &lv_font_montserrat_12, TC_TEXT2);
   lv_obj_t *kb = lv_keyboard_create(rename_cont);
   lv_obj_set_width(kb, LV_PCT(100));
   lv_obj_set_flex_grow(kb, 1);
   lv_keyboard_set_textarea(kb, ta);
+  pui_kb_back(kb);
   lv_obj_add_event_cb(rename_cont, [](lv_event_t *e) { delete (Ctx *)lv_event_get_user_data(e); }, LV_EVENT_DELETE, ctx);
   lv_obj_add_event_cb(kb, [](lv_event_t *e) {
     const lv_event_code_t code = lv_event_get_code(e);

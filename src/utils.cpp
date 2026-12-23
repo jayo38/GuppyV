@@ -1,3 +1,4 @@
+#include <vector>
 #include "theme_colors.h"
 #include "hv/requests.h"
 #include "hv/hurl.h"
@@ -210,6 +211,17 @@ namespace KUtils {
     style_lock_mbox(mbox);
   }
 
+  // solo con lv_lock
+  static std::vector<lv_obj_t *> open_toasts;
+  static bool printer_stopped = false;
+
+  void set_printer_stopped(bool on) {
+    printer_stopped = on;
+    while (on && !open_toasts.empty()) lv_msgbox_close(open_toasts.back());
+  }
+
+  bool is_printer_stopped() { return printer_stopped; }
+
   void notify_toast(const std::string &msg, uint32_t timeout_ms) {
     lv_obj_t *mbox = lv_msgbox_create(NULL, NULL, msg.c_str(), NULL, false);
     lv_obj_t *txt = ((lv_msgbox_t *)mbox)->text;
@@ -227,6 +239,13 @@ namespace KUtils {
       }
     }, timeout_ms, mbox);
     lv_timer_set_repeat_count(t, 1);
+    open_toasts.push_back(mbox);
+    // si se cierra antes de tiempo, el temporizador se va con el
+    lv_obj_add_event_cb(mbox, [](lv_event_t *e) {
+      if (lv_event_get_target(e) != lv_event_get_current_target(e)) return;
+      lv_timer_del((lv_timer_t *)lv_event_get_user_data(e));
+      open_toasts.erase(std::remove(open_toasts.begin(), open_toasts.end(), lv_event_get_target(e)), open_toasts.end());
+    }, LV_EVENT_DELETE, t);
   }
 
   void emergency_stop(KWebSocketClient &ws) {

@@ -34,6 +34,9 @@ namespace KUtils {
   void notify_locked();
   // Transient, auto-dismissing message (no buttons). Used for non-blocking
   // feedback like "Heating, press again when ready".
+  // pantalla de emergencia abierta: cierra los avisos sueltos y calla los de Klipper; con lv_lock
+  void set_printer_stopped(bool on);
+  bool is_printer_stopped();
   void notify_toast(const std::string &msg, uint32_t timeout_ms = 1800);
   // Runs cb immediately when idle; while printing, shows a Confirm/Cancel modal
   // and only runs cb if the user confirms the override.

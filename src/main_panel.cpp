@@ -249,6 +249,7 @@ void MainPanel::create_panel() {
     update_tab_labels();
 
     lv_obj_t *stop = lv_btn_create(tab_btns);
+    stop_btn = stop;
     lv_obj_add_flag(stop, LV_OBJ_FLAG_FLOATING);
     lv_obj_set_size(stop, land ? 50 : tab_len - 4, land ? std::min<int>(tab_len - 8, 56) : 42);
     if (land) lv_obj_align(stop, LV_ALIGN_TOP_LEFT, 6, 5 * tab_len + (tab_len - std::min<int>(tab_len - 8, 56)) / 2);
@@ -488,6 +489,32 @@ void MainPanel::show_console() {
   console_panel.reset_to_terminal();
 }
 
+void MainPanel::set_emergency(bool on) {
+  lv_obj_t *tabs = lv_tabview_get_tab_btns(tabview);
+  // con otra pantalla encima (Wi-Fi, System...) no se le quita de delante al volver
+  lv_obj_t *top = NULL;
+  lv_obj_t *scr = lv_obj_get_parent(tabview);
+  for (int i = (int)lv_obj_get_child_cnt(scr) - 1; i >= 0 && top == NULL; i--) {
+    lv_obj_t *c = lv_obj_get_child(scr, i);
+    if (!lv_obj_has_flag(c, LV_OBJ_FLAG_HIDDEN)) top = c;
+  }
+  if (on) lv_obj_move_foreground(tabview);
+  if (on || top == tabview) {
+    lv_tabview_set_act(tabview, 0, LV_ANIM_OFF);
+    update_tab_labels();
+  }
+  for (int i : {1, 3}) {
+    if (on) lv_btnmatrix_set_btn_ctrl(tabs, i, LV_BTNMATRIX_CTRL_DISABLED);
+    else    lv_btnmatrix_clear_btn_ctrl(tabs, i, LV_BTNMATRIX_CTRL_DISABLED);
+    if (tab_icons[i])  lv_obj_set_style_img_opa(tab_icons[i], on ? LV_OPA_50 : LV_OPA_COVER, 0);
+    if (tab_labels[i]) lv_obj_set_style_text_opa(tab_labels[i], on ? LV_OPA_50 : LV_OPA_COVER, 0);
+  }
+  if (stop_btn == NULL) return;
+  if (on) lv_obj_add_state(stop_btn, LV_STATE_DISABLED);
+  else    lv_obj_clear_state(stop_btn, LV_STATE_DISABLED);
+  lv_obj_set_style_opa(stop_btn, on ? LV_OPA_50 : LV_OPA_COVER, 0);
+}
+
 void MainPanel::handle_tab_btn_clicked(lv_event_t *event) {
   // Fires on every tab-button click, including re-tapping the already-active
   // tab (which does NOT raise VALUE_CHANGED). Mirror handle_tab_changed so the
@@ -621,7 +648,7 @@ void MainPanel::create_main(lv_obj_t *parent)
     lv_obj_set_flex_align(print_btn.get_container(), LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
 
     homing_btn.set_accent(lv_color_hex(TC_ACCENT));
-    extrude_btn.set_accent(lv_color_hex(TC_PURPLE));
+    extrude_btn.set_accent(lv_color_hex(tc_second()));   // nunca de la gama de Move
     action_btn.set_accent(lv_color_hex(TC_TEAL));
     slot_btn.set_accent(lv_color_hex(TC_ORANGE));
     preheat_btn.set_accent(lv_color_hex(TC_ORANGE));

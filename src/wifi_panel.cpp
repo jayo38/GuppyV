@@ -255,6 +255,28 @@ WifiPanel::WifiPanel(std::mutex &l)
     lv_obj_set_style_pad_ver(pm_btn, 6, 0);
 
     pui_back(back_btn);
+    pui_kb_back(kb);
+
+    if (ui::landscape()) {   // redes a la izquierda; estado, Low Latency y Back a la derecha
+      lv_obj_set_flex_flow(top_cont, LV_FLEX_FLOW_ROW);
+      lv_obj_set_style_pad_column(top_cont, 8, 0);
+      // sin lista (buscando redes) la columna no se mueve de la derecha
+      lv_obj_set_flex_align(top_cont, LV_FLEX_ALIGN_END, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
+      lv_obj_set_size(wifi_list_cont, 10, LV_PCT(100));
+      side = lv_obj_create(top_cont);
+      lv_obj_set_size(side, LV_PCT(40), LV_PCT(100));
+      lv_obj_set_style_bg_opa(side, LV_OPA_TRANSP, 0);
+      lv_obj_set_style_border_width(side, 0, 0);
+      lv_obj_set_style_pad_all(side, 0, 0);
+      lv_obj_clear_flag(side, LV_OBJ_FLAG_SCROLLABLE);
+      lv_obj_set_flex_flow(side, LV_FLEX_FLOW_COLUMN);
+      lv_obj_set_flex_align(side, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
+      lv_obj_set_parent(wifi_right, side);
+      lv_obj_set_parent(back_btn.get_container(), side);
+      if (ui::width() < 560) lv_obj_set_style_text_font(pm_label, &lv_font_montserrat_14, 0);
+      lv_label_set_text(wifi_label, "Scanning for networks...");
+      lv_obj_add_flag(pw_row, LV_OBJ_FLAG_HIDDEN);
+    }
   }
 
   lv_obj_move_background(cont);
@@ -279,10 +301,15 @@ void WifiPanel::foreground() {
   lv_obj_clear_flag(spinner, LV_OBJ_FLAG_HIDDEN);
   rescan_budget = 4;
   last_scan_count = 0;
+  if (side) lv_obj_clear_flag(prompt_cont, LV_OBJ_FLAG_HIDDEN);
 #ifdef SIMULATOR
   if (ui::modern()) {
     wifi_name_db = {{"Casa_5G", {-45, true, 0}}, {"Casa_2G", {-58, true, 0}},
                     {"Vecino_WiFi", {-67, true, 0}}, {"Cafe_Libre", {-74, false, 0}}};
+    if (side) {
+      for (int i = 1; i < 7; i++) wifi_name_db["MOVISTAR_" + std::to_string(1000 + i * 137)] = {-60 - 3 * i, true, 0};
+      lv_label_set_text(wifi_label, "Connected to network Casa_5G\nIP: 192.168.0.7");
+    }
     list_networks = {{"Casa_5G", "0"}, {"Casa_2G", "1"}};
     cur_network = "Casa_5G";
     rebuild_wifi_rows();
@@ -299,12 +326,17 @@ void WifiPanel::foreground() {
   }
 }
 
+/* En horizontal la columna derecha se ve siempre */
+void WifiPanel::hide_prompt() {
+  if (side == NULL) lv_obj_add_flag(prompt_cont, LV_OBJ_FLAG_HIDDEN);
+}
+
 void WifiPanel::handle_back_btn(lv_event_t *e) {
   lv_event_code_t code = lv_event_get_code(e);
   if (code == LV_EVENT_CLICKED) {
     spdlog::trace("wifi panel bg");
     lv_obj_add_flag(wifi_list_cont, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_add_flag(prompt_cont, LV_OBJ_FLAG_HIDDEN);
+    hide_prompt();
     lv_obj_move_background(cont);
   }
 }
@@ -441,7 +473,7 @@ void WifiPanel::confirm_remove_network(const std::string &ssid, const std::strin
     self->cur_network.clear();
     self->selected_network.clear();
     self->network_detail_panel.hide();
-    lv_obj_add_flag(self->prompt_cont, LV_OBJ_FLAG_HIDDEN);
+    self->hide_prompt();
     lv_obj_clear_flag(self->spinner, LV_OBJ_FLAG_HIDDEN);
     lv_obj_add_flag(self->wifi_list_cont, LV_OBJ_FLAG_HIDDEN);
     lv_label_set_text(self->wifi_label, "Scanning for networks...");
@@ -569,6 +601,7 @@ void WifiPanel::handle_kb_input(lv_event_t *e)
 {
   const lv_event_code_t code = lv_event_get_code(e);
 
+  if (side && code != LV_EVENT_CLICKED) lv_obj_set_width(side, code == LV_EVENT_FOCUSED ? LV_PCT(100) : LV_PCT(40));
   if (code == LV_EVENT_FOCUSED) {
     lv_keyboard_set_textarea(kb, password_input);
     lv_obj_clear_flag(kb, LV_OBJ_FLAG_HIDDEN);
@@ -594,6 +627,7 @@ void WifiPanel::handle_kb_input(lv_event_t *e)
   } else if (code == LV_EVENT_READY) {
     const char *password = lv_textarea_get_text(password_input);
     if (password == NULL || password[0] == 0) {
+      if (side) lv_obj_set_width(side, LV_PCT(100));
       return;
     }
 
@@ -612,6 +646,7 @@ void WifiPanel::handle_kb_input(lv_event_t *e)
     lv_obj_clear_flag(wifi_list_cont, LV_OBJ_FLAG_HIDDEN);
     lv_obj_clear_flag(back_btn.get_container(), LV_OBJ_FLAG_HIDDEN);
   } else if (code == LV_EVENT_CLICKED) {
+    if (!entering_password) return;   // no hay teclado que cerrar
     lv_obj_t *target = lv_event_get_target(e);
     if (target != kb && target != password_input && target != eye_btn && target != pw_row) {
       lv_event_send(password_input, LV_EVENT_DEFOCUSED, NULL);

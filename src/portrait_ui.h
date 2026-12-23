@@ -7,6 +7,8 @@
 #include "theme_colors.h"
 #include "button_container.h"
 
+#include <cstring>
+
 static inline void pui_card_style(lv_obj_t *o, uint32_t border = TC_BORDER, uint32_t bg = TC_CARD) {
   lv_obj_set_style_bg_color(o, lv_color_hex(bg), 0);
   lv_obj_set_style_bg_opa(o, LV_OPA_COVER, 0);
@@ -74,6 +76,48 @@ static inline void pui_back(ButtonContainer &b) {
   b.make_wide(NULL, 0);
   lv_obj_set_size(c, LV_PCT(100), 44);
   lv_obj_move_to_index(c, -1);
+}
+
+/* La tecla que cierra el teclado (dibujo de un teclado) pasa a poner "< Back".
+ * Solo cambia el dibujo: LVGL la sigue tratando igual en todos sus modos. */
+static inline void pui_kb_back(lv_obj_t *kb) {
+  auto cb = [](lv_event_t *e) {
+    static lv_coord_t key_w = 0;   // al acabar, LVGL ya ha encogido draw_area al texto
+    lv_obj_draw_part_dsc_t *d = lv_event_get_draw_part_dsc(e);
+    if (d->part != LV_PART_ITEMS) return;
+    const char *t = lv_btnmatrix_get_btn_text(lv_event_get_target(e), d->id);
+    if (t == NULL || strcmp(t, LV_SYMBOL_KEYBOARD) != 0) return;
+    if (lv_event_get_code(e) == LV_EVENT_DRAW_PART_BEGIN) {
+      d->label_dsc->opa = LV_OPA_TRANSP;
+      key_w = lv_area_get_width(d->draw_area);
+      return;
+    }
+    const char *txt = LV_SYMBOL_LEFT " Back";
+    const lv_font_t *f = &lv_font_montserrat_14;
+    lv_point_t sz;
+    lv_txt_get_size(&sz, txt, f, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+    if (sz.x > key_w - 6) {
+      f = &lv_font_montserrat_12;
+      lv_txt_get_size(&sz, txt, f, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+    }
+    if (sz.x > key_w - 4) {
+      txt = "Back";
+      lv_txt_get_size(&sz, txt, f, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+    }
+    lv_draw_label_dsc_t l = *d->label_dsc;
+    l.opa = LV_OPA_COVER;
+    l.font = ui::font(f);
+    l.align = LV_TEXT_ALIGN_CENTER;
+    l.flag = LV_TEXT_FLAG_EXPAND;
+    lv_area_t a = *d->draw_area;
+    a.y1 += (lv_area_get_height(&a) - sz.y) / 2;
+    a.y2 = a.y1 + sz.y;
+    a.x1 += (lv_area_get_width(&a) - sz.x) / 2;
+    a.x2 = a.x1 + sz.x;
+    lv_draw_label(d->draw_ctx, &l, &a, txt, NULL);
+  };
+  lv_obj_add_event_cb(kb, cb, LV_EVENT_DRAW_PART_BEGIN, NULL);
+  lv_obj_add_event_cb(kb, cb, LV_EVENT_DRAW_PART_END, NULL);
 }
 
 #endif // __PORTRAIT_UI_H__

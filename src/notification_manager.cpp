@@ -157,7 +157,13 @@ void NotificationManager::process(json &st) {
 
 // ---- toast rendering ----
 
+void NotificationManager::set_muted(bool m) {
+  muted = m;
+  while (m && !toasts.empty()) remove_card(toasts.front().card, false);
+}
+
 void NotificationManager::push(const std::string &text, Severity sev) {
+  if (muted) return;
   // coalesce: identical text already shown -> refresh its timer, don't stack
   for (auto &t : toasts) {
     if (t.text == text) {

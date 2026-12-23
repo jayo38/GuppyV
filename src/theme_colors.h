@@ -88,4 +88,8 @@ const std::vector<std::string> &tc_presets();
 #define TC_TEAL_BG2      (tc_pal.TEAL_BG2)
 #define TC_BG            (tc_pal.BG)
 
+/* Color para ir al lado de ACCENT: morado, o el siguiente de la paleta que no
+ * sea de la misma gama (en los presets de un solo color, el del texto). */
+uint32_t tc_second();
+
 #endif // __THEME_COLORS_H__

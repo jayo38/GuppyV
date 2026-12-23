@@ -73,6 +73,34 @@ void add_btn(lv_obj_t *box, const std::string &txt, bool primary, lv_event_cb_t 
   lv_obj_add_event_cb(b, cb, LV_EVENT_CLICKED, NULL);
 }
 
+void keep() {
+  finish();
+  KUtils::notify_toast("GuppyV is now your screen", 2000);
+}
+
+void remove_other() {
+  const std::string n = other();
+  if (!run("remove")) return failed();
+  finish();
+  KUtils::notify_toast("Deleting " + n + "...", 2500);
+}
+
+/* Al quedarse con GuppyV se pregunta que hacer con la otra: despues ya no hay
+ * otro sitio donde borrarla. */
+void ask_delete_other() {
+  static const char *btns[] = {"Delete", "Keep it off", ""};
+  const std::string msg = "Delete " + other() + " too?\nIt can't be undone. If you keep it, it stays switched off.";
+  lv_obj_t *mbox = lv_msgbox_create(NULL, NULL, msg.c_str(), btns, false);
+  lv_obj_add_event_cb(mbox, [](lv_event_t *e) {
+    lv_obj_t *obj = lv_obj_get_parent(lv_event_get_target(e));
+    const bool del = lv_msgbox_get_active_btn(obj) == 0;
+    lv_msgbox_close(obj);
+    if (del) remove_other();
+    else keep();
+  }, LV_EVENT_VALUE_CHANGED, NULL);
+  KUtils::style_lock_mbox(mbox);
+}
+
 void show_box() {
   if (overlay) return;
   const std::string name = other();
@@ -96,18 +124,15 @@ void show_box() {
   lv_label_set_long_mode(l, LV_LABEL_LONG_WRAP);
 
   add_btn(box, "Keep GuppyV", true, [](lv_event_t *) {
-    finish();
-    KUtils::notify_toast("GuppyV is now your screen", 2000);
+    const auto t = trial();
+    if (!t.is_object() || !t.value("removable", false)) return keep();
+    close_box();
+    ask_delete_other();
   });
   if (removable) {
     add_btn(box, "Delete " + name, false, [](lv_event_t *) {
       close_box();
-      KUtils::confirm("Delete " + other() + " from this printer? This can't be undone.", []() {
-        const std::string n = other();
-        if (!run("remove")) return failed();
-        finish();
-        KUtils::notify_toast("Deleting " + n + "...", 2500);
-      });
+      KUtils::confirm("Delete " + other() + " from this printer? This can't be undone.", remove_other);
     });
   }
   add_btn(box, "Go back to " + name, false, [](lv_event_t *) {

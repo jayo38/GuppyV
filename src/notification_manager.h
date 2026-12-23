@@ -15,6 +15,7 @@
 // stacking toast overlay on lv_layer_top() so it shows above every panel.
 class NotificationManager : public NotifyConsumer {
  public:
+  void set_muted(bool m);   // quita los avisos y no saca mas; con lv_lock
   NotificationManager(KWebSocketClient &ws, std::mutex &lock);
   ~NotificationManager();
 
@@ -32,6 +33,7 @@ class NotificationManager : public NotifyConsumer {
   static void _timer_cb(lv_timer_t *t);
 
  private:
+  bool muted = false;
   enum Severity { INFO, WARNING, ERROR };
   struct Toast { std::string text; lv_obj_t *card; lv_timer_t *timer; };
 

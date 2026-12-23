@@ -138,6 +138,7 @@ void InitPanel::connected(KWebSocketClient &ws) {
 									data["/result/status/bed_mesh"_json_pointer]);
 			    spdlog::debug("done init");
 			    std::lock_guard<std::mutex> lock(this->lv_lock);
+			    waiting = false;
 			    lv_obj_add_flag(this->cont, LV_OBJ_FLAG_HIDDEN);
 			    lv_obj_move_background(this->cont);
 			  });
@@ -152,12 +153,25 @@ void InitPanel::connected(KWebSocketClient &ws) {
 void InitPanel::disconnected(KWebSocketClient &ws) {
   spdlog::debug("init panel disconnected");
   std::lock_guard<std::mutex> lock(lv_lock);
+  waiting = true;
+  if (quiet) return;
   lv_obj_clear_flag(cont, LV_OBJ_FLAG_HIDDEN);
   lv_obj_move_foreground(cont);
 }
 
+void InitPanel::set_quiet(bool q) {
+  quiet = q;
+  if (q || !waiting) {
+    lv_obj_add_flag(cont, LV_OBJ_FLAG_HIDDEN);
+  } else {
+    lv_obj_clear_flag(cont, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_move_foreground(cont);
+  }
+}
+
 #ifdef SIMULATOR
 void InitPanel::sim_hide() {
+  waiting = false;
   lv_obj_add_flag(cont, LV_OBJ_FLAG_HIDDEN);
   lv_obj_move_background(cont);
 }

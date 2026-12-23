@@ -263,6 +263,7 @@ void PromptPanel::consume(json &j) {
       // not JSON - show the raw text as-is
     }
     std::lock_guard<std::mutex> guard(lv_lock);
+    if (KUtils::is_printer_stopped()) return;   // ya se ve en la pantalla de emergencia y en Console
     KUtils::notify_toast(msg);
     return;
   }

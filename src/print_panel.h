@@ -65,6 +65,8 @@ public:
 
 
 private:
+  struct Row { std::string name; bool file; };
+  std::vector<Row> rows;   // lo que hay en cada fila de file_table
   void show_dir(Tree *dir);
   void show_file_detail(Tree *f);
   void show_filament_dialog();

@@ -119,6 +119,10 @@ class MainPanel : public NotifyConsumer {
   // jump to the console terminal (e.g. after running a macro from the Macros tab)
   void show_console();
 
+  // Klipper parado: vuelve a Home y bloquea Macros, Tune y STOP; con lv_lock
+  void set_emergency(bool on);
+  lv_obj_t *get_home_tab() { return main_tab; }
+
  private:
   void create_main(lv_obj_t *parent);
   void show_mmu();
@@ -127,6 +131,7 @@ class MainPanel : public NotifyConsumer {
   lv_obj_t *tab_labels[5] = {NULL, NULL, NULL, NULL, NULL};
   lv_obj_t *tab_icons[5]  = {NULL, NULL, NULL, NULL, NULL};
   lv_obj_t *tab_bars[5]   = {NULL, NULL, NULL, NULL, NULL};
+  lv_obj_t *stop_btn      = NULL;
   lv_obj_t *mcu_temp_lbl  = NULL;
   lv_obj_t *status_row    = NULL;
   lv_obj_t *status_dot    = NULL;
