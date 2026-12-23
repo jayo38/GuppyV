@@ -10,6 +10,8 @@ GuppyV is an alternative to KlipperScreen: big buttons made for fingers, everyth
   <img src="docs/guppyv/h-print.png" width="400" alt="Print screen, purple">
   <img src="docs/guppyv/h-mmu-light.png" width="400" alt="MMU panel, light theme">
   <img src="docs/guppyv/h-move.png" width="400" alt="Move, green">
+  <img src="docs/guppyv/h-extrude.png" width="400" alt="Extrude">
+  <img src="docs/guppyv/h-finetune.png" width="400" alt="Fine Tune: Z, speed and flow">
   <img src="docs/guppyv/h-mesh.png" width="400" alt="Bed mesh">
   <img src="docs/guppyv/h-files.png" width="400" alt="G-code list with preview, rename and delete">
   <img src="docs/guppyv/h-calibrating.png" width="400" alt="Calibrating window with progress and STOP">
@@ -77,7 +79,7 @@ curl -fsSL https://raw.githubusercontent.com/jayo38/GuppyV/guppyv/kobra3/install
 | | Status |
 |---|---|
 | Anycubic Kobra 3, 272x480 portrait | Main design size; v16 not tested yet on the printer |
-| BTT Manta M4P + CB1, 1024x768 landscape | v16.4.0 tried on the printer; v16.5.0 fixes what was found there |
+| BTT Manta M4P + CB1, 1024x768 landscape | v16.5.0 tried on the printer; v16.6.0 fixes what was found there |
 | 480x320, 800x480, 1024x600, 1280x720 and their portrait versions | Checked in the simulator |
 
 It needs an ARM board able to run 32-bit programs (the installer checks it before changing anything) and a screen available as `/dev/fb0`. If something looks wrong on yours, please [open an issue](https://github.com/jayo38/GuppyV/issues) with a photo and this log:

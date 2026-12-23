@@ -10,6 +10,8 @@ GuppyV es una alternativa a KlipperScreen: botones grandes para el dedo, todo se
   <img src="docs/guppyv/h-print.png" width="400" alt="Print screen, purple">
   <img src="docs/guppyv/h-mmu-light.png" width="400" alt="MMU panel, light theme">
   <img src="docs/guppyv/h-move.png" width="400" alt="Move, green">
+  <img src="docs/guppyv/h-extrude.png" width="400" alt="Extrude">
+  <img src="docs/guppyv/h-finetune.png" width="400" alt="Fine Tune: Z, speed and flow">
   <img src="docs/guppyv/h-mesh.png" width="400" alt="Bed mesh">
   <img src="docs/guppyv/h-files.png" width="400" alt="G-code list with preview, rename and delete">
   <img src="docs/guppyv/h-calibrating.png" width="400" alt="Calibrating window with progress and STOP">
@@ -74,7 +76,7 @@ El panel MMU aparece solo si la impresora tiene Happy Hare.
 ## Qué está probado
 
 - **Kobra 3 (272x480 vertical):** tamaño principal del diseño; la v16 aún no se ha probado en la impresora.
-- **Manta M4P + CB1, 1024x768 horizontal:** v16.4.0 probada en la impresora; la v16.5.0 arregla lo que salió ahí.
+- **Manta M4P + CB1, 1024x768 horizontal:** v16.5.0 probada en la impresora; la v16.6.0 arregla lo que salió ahí.
 - **480x320, 800x480, 1024x600, 1280x720 y sus versiones verticales:** comprobadas en el simulador.
 
 Si algo se ve mal en la tuya, [abre un aviso](https://github.com/jayo38/GuppyV/issues) con una foto. Compilación, opciones y licencia: en el [README en inglés](README.md).
