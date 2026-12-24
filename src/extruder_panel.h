@@ -7,6 +7,7 @@
 #include "selector.h"
 #include "button_container.h"
 #include "sensor_container.h"
+#include "filament_sensors.h"
 #include "numpad.h"
 #include "lvgl/lvgl.h"
 
@@ -55,6 +56,9 @@ class ExtruderPanel : public NotifyConsumer {
   ButtonContainer extrude_btn;
   ButtonContainer retract_btn;
   ButtonContainer back_btn;
+  FilamentSensorRow sensor_row;
+  lv_obj_t *right_col = NULL;        // horizontal: temperatura, sensor y botones
+  void layout_sensor_row(bool on);   // hueco para los sensores, si los hay
   std::string load_filament_macro;
   std::string unload_filament_macro;
   std::string cooldown_macro;

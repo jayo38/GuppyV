@@ -134,6 +134,7 @@ void InitPanel::connected(KWebSocketClient &ws) {
 			    auto display_leds = State::get_instance()->get_display_leds();
 			    this->main_panel.create_leds(display_leds);
 			    this->main_panel.init(data);
+			    this->filament_runout_panel.init();
 			    this->bedmesh_panel.refresh_views_with_lock(
 									data["/result/status/bed_mesh"_json_pointer]);
 			    spdlog::debug("done init");

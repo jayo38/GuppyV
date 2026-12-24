@@ -66,6 +66,7 @@ ExtruderPanel::ExtruderPanel(KWebSocketClient &websocket_client,
   , extrude_btn(rightside_btns_cont, &extrude_img, "Extrude", &ExtruderPanel::_handle_callback, this)
   , retract_btn(rightside_btns_cont, &retract_img, "Retract", &ExtruderPanel::_handle_callback, this)
   , back_btn(rightside_btns_cont, &back, "Back", &ExtruderPanel::_handle_callback, this)
+  , sensor_row(ws, lock, panel_cont, [this](bool on) { layout_sensor_row(on); })
   , load_filament_macro("LOAD_FILAMENT")
   , unload_filament_macro("UNLOAD_FILAMENT")
   , cooldown_macro("SET_HEATER_TEMPERATURE HEATER=extruder TARGET=0")
@@ -174,9 +175,6 @@ ExtruderPanel::ExtruderPanel(KWebSocketClient &websocket_client,
   if (ui::modern()) {
     /* Vertical: temperatura arriba, 3 selectores a lo ancho y dos filas de
      * botones abajo (Load/Unload/Cooldown y Extrude/Retract/Back). */
-    static lv_coord_t p_row[] = {42, 54, 54, 54, LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
-    static lv_coord_t p_col[] = {LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
-    lv_obj_set_grid_dsc_array(panel_cont, p_col, p_row);
     lv_obj_set_style_pad_all(panel_cont, 10, 0);
     lv_obj_set_style_pad_row(panel_cont, 8, 0);
     lv_obj_clear_flag(extruder_temp.get_sensor(), LV_OBJ_FLAG_FLOATING);
@@ -187,14 +185,9 @@ ExtruderPanel::ExtruderPanel(KWebSocketClient &websocket_client,
     lv_obj_set_style_radius(extruder_temp.get_sensor(), 12, 0);
     lv_obj_set_style_pad_hor(extruder_temp.get_sensor(), 8, 0);
     lv_obj_set_grid_cell(extruder_temp.get_sensor(), LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, 0, 1);
-    lv_obj_set_grid_cell(temp_selector.get_container(), LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, 1, 1);
-    lv_obj_set_grid_cell(speed_selector.get_container(), LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, 2, 1);
-    lv_obj_set_grid_cell(length_selector.get_container(), LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, 3, 1);
     temp_selector.set_accent(lv_color_hex(TC_ORANGE));
     speed_selector.set_accent(lv_color_hex(TC_ACCENT));
     length_selector.set_accent(lv_color_hex(TC_PURPLE));
-    lv_obj_set_grid_cell(leftside_btns_cont, LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, 4, 1);
-    lv_obj_set_grid_cell(rightside_btns_cont, LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, 5, 1);
     lv_obj_set_flex_flow(leftside_btns_cont, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_flow(rightside_btns_cont, LV_FLEX_FLOW_ROW);
     lv_obj_set_style_pad_column(leftside_btns_cont, 8, 0);
@@ -228,9 +221,8 @@ ExtruderPanel::ExtruderPanel(KWebSocketClient &websocket_client,
       lv_obj_remove_style_all(right);
       lv_obj_clear_flag(right, LV_OBJ_FLAG_SCROLLABLE);
       lv_obj_set_grid_cell(right, LV_GRID_ALIGN_STRETCH, 1, 1, LV_GRID_ALIGN_STRETCH, 0, 3);
-      static lv_coord_t r_row[] = {54, LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
-      static lv_coord_t r_col[] = {LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
-      lv_obj_set_grid_dsc_array(right, r_col, r_row);
+      right_col = right;
+      lv_obj_set_parent(sensor_row.get_container(), right);
       lv_obj_set_style_pad_gap(right, 8, 0);
       lv_obj_set_parent(extruder_temp.get_sensor(), right);
       lv_obj_set_grid_cell(extruder_temp.get_sensor(), LV_GRID_ALIGN_STRETCH, 0, 2, LV_GRID_ALIGN_STRETCH, 0, 1);
@@ -238,7 +230,6 @@ ExtruderPanel::ExtruderPanel(KWebSocketClient &websocket_client,
       for (int i = 0; i < 6; i++) {
         lv_obj_set_parent(act[i]->get_container(), right);
         lv_obj_set_flex_grow(act[i]->get_container(), 0);
-        lv_obj_set_grid_cell(act[i]->get_container(), LV_GRID_ALIGN_STRETCH, i % 2, 1, LV_GRID_ALIGN_STRETCH, 1 + i / 2, 1);
         if (i < 4) {   // las acciones mandan: tenidas de su color
           const lv_color_t c = lv_obj_get_style_img_recolor(act[i]->get_button(), 0);
           lv_obj_set_style_bg_color(act[i]->get_container(), lv_color_mix(c, lv_color_hex(TC_CARD), 46), 0);
@@ -248,6 +239,7 @@ ExtruderPanel::ExtruderPanel(KWebSocketClient &websocket_client,
       lv_obj_add_flag(leftside_btns_cont, LV_OBJ_FLAG_HIDDEN);
       lv_obj_add_flag(rightside_btns_cont, LV_OBJ_FLAG_HIDDEN);
     }
+    layout_sensor_row(false);
   }
 
   if (ui::landscape()) {
@@ -322,6 +314,31 @@ ExtruderPanel::~ExtruderPanel() {
     lv_obj_del(fil_cont);
     fil_cont = NULL;
   }
+}
+
+/* La fila de sensores va bajo la temperatura; sin sensores no ocupa nada */
+void ExtruderPanel::layout_sensor_row(bool on) {
+  const int o = on ? 1 : 0;
+  if (right_col != NULL) {
+    static lv_coord_t cols[] = {LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
+    static lv_coord_t rows[] = {54, LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
+    static lv_coord_t rows_s[] = {54, 34, LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
+    lv_obj_set_grid_dsc_array(right_col, cols, on ? rows_s : rows);
+    lv_obj_set_grid_cell(sensor_row.get_container(), LV_GRID_ALIGN_STRETCH, 0, 2, LV_GRID_ALIGN_STRETCH, o, 1);
+    ButtonContainer *act[] = {&extrude_btn, &retract_btn, &load_btn, &unload_btn, &cooldown_btn, &back_btn};
+    for (int i = 0; i < 6; i++)
+      lv_obj_set_grid_cell(act[i]->get_container(), LV_GRID_ALIGN_STRETCH, i % 2, 1, LV_GRID_ALIGN_STRETCH, 1 + o + i / 2, 1);
+    return;
+  }
+  static lv_coord_t col[] = {LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
+  static lv_coord_t rows[] = {42, 54, 54, 54, LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
+  static lv_coord_t rows_s[] = {42, 34, 54, 54, 54, LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
+  lv_obj_set_grid_dsc_array(panel_cont, col, on ? rows_s : rows);
+  lv_obj_t *items[] = {temp_selector.get_container(), speed_selector.get_container(), length_selector.get_container(),
+                       leftside_btns_cont, rightside_btns_cont};
+  lv_obj_set_grid_cell(sensor_row.get_container(), LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, o, 1);
+  for (int i = 0; i < 5; i++)
+    lv_obj_set_grid_cell(items[i], LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, 1 + o + i, 1);
 }
 
 void ExtruderPanel::foreground() {
