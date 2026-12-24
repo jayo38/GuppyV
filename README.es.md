@@ -63,7 +63,7 @@ curl -fsSL https://raw.githubusercontent.com/jayo38/GuppyV/guppyv/kobra3/install
 - **Settings > WiFi, Printers, Spoolman.**
 - **Settings > Update GuppyV:** baja la última versión y se reinicia.
 
-**Al imprimir**, toca la boquilla, la cama, la velocidad, el flujo, el ventilador, el Z offset o la bobina para cambiarlos sin salir de la pantalla.
+**Al imprimir**, toca la boquilla, la cama, la velocidad, el flujo, el ventilador o la bobina para cambiarlos sin salir de la pantalla. El Z offset se ajusta desde Tune, y al acabar te pregunta si quieres guardarlo.
 
 **Parada de emergencia** siempre a la vista en la barra del menú.
 

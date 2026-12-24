@@ -206,6 +206,11 @@ FineTunePanel::~FineTunePanel() {
 }
 
 void FineTunePanel::foreground() {
+  refresh();
+  lv_obj_move_foreground(panel_cont);
+}
+
+void FineTunePanel::refresh() {
   auto v = State::get_instance()->get_data(
     "/printer_state/gcode_move/homing_origin/2"_json_pointer);
   if (!v.is_null()) {
@@ -231,8 +236,6 @@ void FineTunePanel::foreground() {
     flow_factor.update_label(fmt::format("{}%",
       static_cast<int>(v.template get<double>() * 100)).c_str());
   }
-
-  lv_obj_move_foreground(panel_cont);
 }
 
 void FineTunePanel::consume(json &j) {

@@ -99,10 +99,6 @@ PrintStatusPanel::PrintStatusPanel(KWebSocketClient &websocket_client,
   //detail containter row 3
   lv_obj_set_grid_cell(z_offset.get_container(), LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, 2, 1);
   lv_obj_set_grid_cell(flow_rate.get_container(), LV_GRID_ALIGN_STRETCH, 1, 1, LV_GRID_ALIGN_STRETCH, 2, 1);
-  // tap the Z-offset metric to open the baby-stepping aid during a print
-  lv_obj_add_flag(z_offset.get_container(), LV_OBJ_FLAG_CLICKABLE);
-  lv_obj_add_event_cb(z_offset.get_container(), &PrintStatusPanel::_handle_callback,
-    LV_EVENT_CLICKED, this);
 
   //detail containter row 4
   lv_obj_set_grid_cell(layers.get_container(), LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, 3, 1);
@@ -268,7 +264,10 @@ PrintStatusPanel::PrintStatusPanel(KWebSocketClient &websocket_client,
       lv_obj_set_style_bg_opa(c, LV_OPA_70, 0);
       lv_obj_set_style_bg_opa(c, LV_OPA_COVER, LV_STATE_PRESSED);
       lv_obj_set_style_img_recolor(lv_obj_get_child(c, 0), lv_color_hex(t.color), 0);
-      if (t.m == &z_offset) continue;   // ya tenia su pantalla
+      if (t.m == &z_offset) {   // la Z solo se ve; se cambia desde Tune
+        lv_obj_clear_flag(c, LV_OBJ_FLAG_CLICKABLE);
+        continue;
+      }
       lv_obj_add_flag(c, LV_OBJ_FLAG_CLICKABLE);
       lv_obj_add_event_cb(c, &PrintStatusPanel::_handle_callback, LV_EVENT_CLICKED, this);
     }
@@ -636,6 +635,7 @@ void PrintStatusPanel::init(json &fans) {
   z_fixed = z_track;
   z_start = ZSave::current();
   zoffset_panel.refresh();
+  finetune_panel.refresh();
 
 }
 
@@ -972,9 +972,6 @@ void PrintStatusPanel::handle_callback(lv_event_t *event) {
 
   } else if (btn == complete_done_btn) {
     lv_obj_move_background(complete_cont);
-
-  } else if (btn == z_offset.get_container()) {
-    zoffset_panel.foreground();
 
   } else if (spool_btn != NULL && btn == spool_btn) {
     if (spool_action) {

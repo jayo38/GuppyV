@@ -67,6 +67,9 @@ KWebSocketClient GuppyScreen::ws(NULL);
 
 std::mutex GuppyScreen::lv_lock;
 
+// Se conecta en loop(), con todas las pantallas ya creadas: las respuestas llegan en otro hilo
+static std::string startup_ws_url;
+
 GuppyScreen::GuppyScreen()
   : spoolman_panel(ws, lv_lock)
   , main_panel(ws, lv_lock, spoolman_panel)
@@ -227,11 +230,10 @@ GuppyScreen *GuppyScreen::init(std::function<void(lv_color_t, lv_color_t)> hal_i
 #ifdef SIMULATOR
     /* Don't actually connect in simulator mode - the failing connect's
      * disconnected callback re-shows the init overlay over the mock data. */
-    if (getenv("GUPPY_SIM_WS")) gs->connect_ws(ws_url);   // Moonraker de mentira
+    if (getenv("GUPPY_SIM_WS")) startup_ws_url = ws_url;   // Moonraker de mentira
     else spdlog::info("simulator mode - skipping printer websocket connection to {}", ws_url);
 #else
-    spdlog::info("connecting to printer at {}", ws_url);
-    gs->connect_ws(ws_url);
+    startup_ws_url = ws_url;
 #endif
   }
 
@@ -309,6 +311,11 @@ void GuppyScreen::loop() {
   int32_t display_sleep = conf->get<int32_t>("/display_sleep_sec") * 1000;
   uint32_t sleep_cfg_refresh_ms = 0;
 #endif
+
+  if (!startup_ws_url.empty()) {
+    spdlog::info("connecting to printer at {}", startup_ws_url);
+    instance->connect_ws(startup_ws_url);
+  }
 
   while (1) {
     lv_lock.lock();

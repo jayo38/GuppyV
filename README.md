@@ -68,7 +68,7 @@ curl -fsSL https://raw.githubusercontent.com/jayo38/GuppyV/guppyv/kobra3/install
 - **Home:** real printer status, temperatures, chart (landscape), print progress and ETA.
 - **Emergency stop** always in the menu bar.
 - **Move, Extrude, Fans, Preheat** (PLA, PETG, ABS/ASA and TPU, editable).
-- **Print:** file list with big thumbnails, rename, delete, pause, cancel and exclude objects. While printing, touch the nozzle, bed, speed, flow, fan, Z offset or spool to change it without leaving the screen.
+- **Print:** file list with big thumbnails, rename, delete, pause, cancel and exclude objects. While printing, touch the nozzle, bed, speed, flow, fan or spool to change it without leaving the screen. Z offset is adjusted from Tune, and you are asked whether to save it when the print ends.
 - **Tune:** speed, flow, Z offset, bed mesh with 3D view, LEDs and power.
 - **Calibration:** Z offset, bed mesh, input shaper, bed screws (which one to turn and how much, needs `[screws_tilt_adjust]`), PID (or MPC in Kalico) and more. A window shows the progress, with a STOP button.
 - **Macros** with favorites and **Console** with keyboard.

@@ -309,8 +309,10 @@ void WifiPanel::foreground() {
                     {"Vecino_WiFi", {-67, true, 0}}, {"Cafe_Libre", {-74, false, 0}}};
     if (side) {
       for (int i = 1; i < 7; i++) wifi_name_db["MOVISTAR_" + std::to_string(1000 + i * 137)] = {-60 - 3 * i, true, 0};
-      lv_label_set_text(wifi_label, "Connected to network Casa_5G\nIP: 192.168.0.7");
     }
+    lv_label_set_text(wifi_label, "Connected to network Casa_5G\nIP: 192.168.0.7");
+    lv_obj_add_flag(pw_row, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_clear_flag(prompt_cont, LV_OBJ_FLAG_HIDDEN);   // como con una WiFi de verdad
     list_networks = {{"Casa_5G", "0"}, {"Casa_2G", "1"}};
     cur_network = "Casa_5G";
     rebuild_wifi_rows();

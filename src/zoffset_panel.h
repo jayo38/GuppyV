@@ -9,8 +9,7 @@
 #include <mutex>
 
 // First-layer Z-offset / baby-stepping aid. A focused live control reachable
-// from the Tune tab and by tapping the Z-offset value on the print-status
-// screen. Adjusts the live gcode offset (SET_GCODE_OFFSET Z_ADJUST ... MOVE=1),
+// from the Tune tab. Adjusts the live gcode offset (SET_GCODE_OFFSET Z_ADJUST ... MOVE=1),
 // same as FineTune's Z column, but with a big readout, clear closer/farther
 // direction, and fine first-layer steps.
 //

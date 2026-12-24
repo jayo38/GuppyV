@@ -15,6 +15,7 @@ class FineTunePanel : public NotifyConsumer {
   FineTunePanel(KWebSocketClient &, std::mutex &);
   ~FineTunePanel();
   void foreground();
+  void refresh();   // con lv_lock
   void handle_callback(lv_event_t *event);
   void handle_zoffset(lv_event_t *event);
   void handle_pa(lv_event_t *event);
