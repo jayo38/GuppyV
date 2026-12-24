@@ -11,6 +11,9 @@
 #include "numpad.h"
 #include "lvgl/lvgl.h"
 
+#include <map>
+#include <string>
+
 class ExtruderPanel : public NotifyConsumer {
  public:
   ExtruderPanel(KWebSocketClient &ws, std::mutex &l, Numpad &np, SpoolmanPanel &sm);
@@ -21,12 +24,6 @@ class ExtruderPanel : public NotifyConsumer {
   void set_cooldown_guard(std::function<bool()> cb) { cooldown_guard_cb = cb; }
   void consume(json &j);
   void handle_callback(lv_event_t *e);
-
-  // Highest of the selected temp and the current target, so a manually-set
-  // hotter temperature is never lowered by an extrude/load/unload action.
-  int effective_temp();
-
-  enum PendingKind { PA_NONE = 0, PA_EXTRUDE, PA_RETRACT, PA_LOAD, PA_UNLOAD };
 
   static void _handle_callback(lv_event_t *event) {
     ExtruderPanel *panel = (ExtruderPanel*)event->user_data;
@@ -59,39 +56,30 @@ class ExtruderPanel : public NotifyConsumer {
   FilamentSensorRow sensor_row;
   lv_obj_t *right_col = NULL;        // horizontal: temperatura, sensor y botones
   void layout_sensor_row(bool on);   // hueco para los sensores, si los hay
-  std::string load_filament_macro;
-  std::string unload_filament_macro;
   std::string cooldown_macro;
   std::function<bool()> cooldown_guard_cb;
 
-  // Spoolman "Use this filament?" confirm before a Load (mirrors the print
-  // dialog). Only shown when Spoolman is configured; if a spool is selected it
-  // shows the swatch/name, otherwise it warns there's none. Yes -> load,
-  // No -> open the Spoolman panel to pick/fix the spool.
+  // Load / Unload: elegir filamento (bobina de Spoolman o material), que da la temperatura
   bool spoolman_enabled = false;
+  bool fil_load = true;                  // Load o Unload
   lv_obj_t *fil_cont = NULL;
-  lv_obj_t *fil_box = NULL;
-  lv_obj_t *fil_content_cont = NULL;
-  lv_obj_t *fil_row_cont = NULL;
-  lv_obj_t *fil_title_label = NULL;
-  lv_obj_t *fil_swatch = NULL;
-  lv_obj_t *fil_name_label = NULL;
-  lv_obj_t *fil_detail_label = NULL;
-  lv_obj_t *fil_yes_btn = NULL;
-  lv_obj_t *fil_no_btn = NULL;
-  void build_filament_dialog();
-  void show_load_filament_dialog();
+  std::map<lv_obj_t *, int> fil_temps;   // boton -> temperatura; 0 = Spoolman, -1 = cerrar
+  void show_filament_dialog(bool load);
+  void close_filament_dialog();
 
   // Live extruder telemetry, updated from consume().
   int current_temp = 0;
   int current_target = 0;
 
-  // Pending action waiting for the hotend to heat. Any of extrude/retract/
-  // load/unload can be queued: pending_gcode is the exact command to run once
-  // we're hot enough. Cleared on fire, cooldown, back, dtor, or heat timeout.
-  PendingKind pending_kind = PA_NONE;
-  std::string pending_gcode;
-  int pending_want = 0;
+  // Temperatura de Load / Unload. heat_want = 0: nada en marcha o la han cambiado desde fuera
+  bool pending = false;     // esperando a llegar a heat_want
+  int heat_want = 0;
+  int heat_back = 0;        // la de antes, a la que se vuelve
+  bool heat_seen = false;   // Klipper ya ha confirmado heat_want
+
+  // Extrude / Retract en frio
+  bool cold_move = false;
+  std::string cold_gcode;
 
   // Human-readable name of the action currently heating or running (matches the
   // button the user pressed: "Extrude", "Load", ...). Drives the busy caption.
@@ -101,25 +89,14 @@ class ExtruderPanel : public NotifyConsumer {
   // (Moonraker only replies when the script has finished executing).
   bool action_in_flight = false;
 
-  // Auto-cooldown: an extrude/retract/load/unload heats the hotend just for that
-  // action, so once it finishes we drop the heater back to 0 instead of leaving
-  // it hot (and oozing). Set true by run_when_hot() for all four actions, cleared
-  // when the cooldown is fired or the manual Cooldown button is used (so cooldown
-  // never chains into another cooldown).
-  bool auto_cool_after = false;
-
-  // Chunked, stoppable filament load. Instead of delegating to the stock
-  // LOAD_MATERIAL macro (one uninterruptible G1 E150 move that can't be
-  // cancelled once queued), guppyscreen feeds the filament in small bounded
-  // chunks it issues itself, so Cooldown can halt it between chunks (<~2s).
-  // load_active is true while chunks are being fed; load_stop is set by
-  // Cooldown/Back to end the load after the in-flight chunk completes.
+  // Load / Unload a trozos: Stop y Back lo paran entre uno y otro
   bool load_active = false;
   bool load_stop = false;
-  int load_remaining_mm = 0;
+  size_t feed_step = 0;
+  int fed_mm = 0;
 
   // One timer at a time, used for whichever wait we're currently in:
-  //   pending_kind != PA_NONE  -> heat timeout (clears pending if temp stalls)
+  //   pending                   -> heat timeout (clears pending if temp stalls)
   //   action_in_flight          -> response timeout (fallback unlock if ws dies)
   lv_timer_t *safety_timer = NULL;
 
@@ -135,22 +112,16 @@ class ExtruderPanel : public NotifyConsumer {
 
   void send_action(const std::string &gcode);
   void on_action_response();
-  // If auto_cool_after is set, drop the heater to 0 now (used after an
-  // extrude/retract/load/unload completes). Clears the flag first so the
-  // cooldown action it sends can't re-trigger itself.
-  void maybe_auto_cooldown();
-  // Heat to effective_temp() if needed, then run gcode; if the hotend is cold,
-  // queue it and fire from consume() once we reach temperature.
-  void run_when_hot(PendingKind kind, const std::string &name, const std::string &gcode);
-  void fire_pending();
+  void mark_target();
+  void sync_temps();
+  void start_filament(bool load, int temp);
+  void end_heat();          // vuelve a la temperatura de antes
   void clear_pending();
-  // Chunked filament load: feed LOAD_TOTAL_MM in LOAD_CHUNK_MM steps, each its
-  // own gcode_script, stopping between chunks if load_stop is set.
-  void begin_load();
-  void send_load_chunk();
-  // natural=true means the feed ran to completion (vs stopped via Cooldown/Back
-  // or a timeout); only then do we auto-cooldown.
-  void finish_load(bool natural = false);
+  void begin_feed();
+  void send_feed_chunk();
+  void finish_feed();
+  void move_extruder(bool retract);
+  void cold_extrude();
   void refresh_button_state();
   void update_busy_caption();
   void arm_safety_timer(uint32_t ms);

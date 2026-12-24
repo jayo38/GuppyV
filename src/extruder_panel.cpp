@@ -6,6 +6,9 @@
 #include "spdlog/spdlog.h"
 
 #include <algorithm>
+#include <cctype>
+#include <cmath>
+#include <cstdlib>
 #include <cstring>
 #include <limits>
 
@@ -19,18 +22,59 @@ static const uint32_t HEAT_TIMEOUT_MS = 5 * 60 * 1000;
 // response. Long enough for a 50mm slow load; trips only if the ws dies.
 static const uint32_t ACTION_TIMEOUT_MS = 5 * 60 * 1000;
 
-// Chunked load (stoppable): the stock _GUPPY_LOAD_MATERIAL is one uninterruptible
-// G1 move, so we feed in small steps issued one at a time and the user can Stop
-// between chunks. To match the stock load's quality (and actually seat the
-// filament) we feed in two phases: a quick "approach" to get filament down to the
-// hotend, then a slow "purge" through the melt zone. Feeds are mm/min (F-value);
-// a 10mm chunk is the worst-case stop latency (~1s fast, ~3s slow).
-static const int LOAD_CHUNK_MM  = 10;
-static const int LOAD_FAST_MM   = 80;    // approach: quick feed toward the nozzle
-static const int LOAD_FAST_FEED = 600;   // 10 mm/s
-static const int LOAD_SLOW_MM   = 50;    // purge: slow feed through the melt zone
-static const int LOAD_SLOW_FEED = 180;   // 3 mm/s (matches the stock load macro)
-static const int LOAD_TOTAL_MM  = LOAD_FAST_MM + LOAD_SLOW_MM;  // 130
+// Load y Unload van a trozos, uno por respuesta de Klipper, para poder pararlos.
+// {mm, mm/min}. Load: acerca el filamento deprisa y purga despacio lo que hubiera.
+// Unload: empuja un poco para dar forma a la punta y lo saca.
+struct Feed { int mm, f; };
+static const std::vector<Feed> LOAD_STEPS = {
+  {10, 600}, {10, 600}, {10, 600}, {10, 600}, {10, 600}, {10, 600}, {10, 600}, {10, 600},
+  {10, 180}, {10, 180}, {10, 180}, {10, 180}, {10, 180}};
+static const std::vector<Feed> UNLOAD_STEPS = {
+  {10, 300}, {10, 300}, {-20, 1500},
+  {-10, 600}, {-10, 600}, {-10, 600}, {-10, 600}, {-10, 600}, {-10, 600}, {-10, 600}, {-10, 600}};
+static int total_mm(const std::vector<Feed> &v) {
+  int n = 0;
+  for (auto &s : v) n += std::abs(s.mm);
+  return n;
+}
+
+// Por debajo de esto se pregunta antes de mover, aunque Klipper lo permita
+static const int COLD_WARN = 170;
+static const uint32_t NO_TEMP = std::numeric_limits<uint32_t>::max();
+
+static int klipper_num(const char *path, double def) {
+  auto v = State::get_instance()->get_data(json::json_pointer(std::string("/printer_state/configfile/settings/extruder/") + path));
+  return (int)std::ceil(v.is_number() ? v.template get<double>() : def);
+}
+
+static int safe_temp(int t) {
+  return std::max(klipper_num("min_extrude_temp", COLD_WARN), std::min(t, klipper_num("max_temp", 300) - 5));
+}
+
+static int other_temp() {
+  auto v = Config::get_instance()->get_json("/default_extruder_temp");
+  return safe_temp(v.is_number() ? v.template get<int>() : 240);
+}
+
+static int material_temp(std::string m) {
+  std::transform(m.begin(), m.end(), m.begin(), [](unsigned char c) { return std::toupper(c); });
+  auto has = [&m](const char *s) { return m.find(s) != std::string::npos; };
+  int t = has("PLA") ? 220 : has("PET") ? 240 : has("ABS") || has("ASA") ? 250 : has("TPU") || has("TPE") ? 230
+    : has("NYLON") || m.rfind("PA", 0) == 0 ? 260 : m.rfind("PC", 0) == 0 ? 270 : 0;
+  return t ? safe_temp(t) : other_temp();
+}
+
+// el avance de la impresion en pausa (M82/M83, F) queda como estaba
+static std::string move_gcode(const std::string &mm, int feed) {
+  return fmt::format("SAVE_GCODE_STATE NAME=guppy_e\nM83\nG1 E{} F{}\nRESTORE_GCODE_STATE NAME=guppy_e", mm, feed);
+}
+
+static void toast_error(json &j) {
+  auto m = j["/error/message"_json_pointer];
+  std::string s = m.is_string() ? m.template get<std::string>() : "Klipper refused the move";
+  s = s.substr(0, s.find('\n')).substr(0, 110);
+  KUtils::notify_toast(s, 4000);
+}
 
 LV_IMG_DECLARE(back);
 LV_IMG_DECLARE(spoolman_img);
@@ -52,7 +96,7 @@ ExtruderPanel::ExtruderPanel(KWebSocketClient &websocket_client,
   , extruder_temp(ws, panel_cont, &extruder, 150,
     "Extruder", lv_palette_main(LV_PALETTE_RED), false, true, numpad, "extruder", NULL, NULL)
   , temp_selector(panel_cont, "Hotend target (°C)",
-    {"180", "200", "220", "240", "260", "280", ""}, 3, &ExtruderPanel::_handle_callback, this)
+    {"180", "200", "220", "240", "260", "280", ""}, NO_TEMP, &ExtruderPanel::_handle_callback, this)
   , length_selector(panel_cont, "Extrude / Retract length (mm)",
     {"5", "10", "15", "20", "25", "30", ""}, 1, &ExtruderPanel::_handle_callback, this)
   , speed_selector(panel_cont, "Extrude / Retract speed (mm/s)",
@@ -67,24 +111,12 @@ ExtruderPanel::ExtruderPanel(KWebSocketClient &websocket_client,
   , retract_btn(rightside_btns_cont, &retract_img, "Retract", &ExtruderPanel::_handle_callback, this)
   , back_btn(rightside_btns_cont, &back, "Back", &ExtruderPanel::_handle_callback, this)
   , sensor_row(ws, lock, panel_cont, [this](bool on) { layout_sensor_row(on); })
-  , load_filament_macro("LOAD_FILAMENT")
-  , unload_filament_macro("UNLOAD_FILAMENT")
   , cooldown_macro("SET_HEATER_TEMPERATURE HEATER=extruder TARGET=0")
 {
   Config *conf = Config::get_instance();
   auto df = conf->get_json("/default_printer");
   if (!df.empty()) {
-    auto v = conf->get_json(conf->df() + "default_macros/load_filament");
-    if (!v.is_null()) {
-      load_filament_macro = v.template get<std::string>();
-    }
-
-    v = conf->get_json(conf->df() + "default_macros/unload_filament");
-    if (!v.is_null()) {
-      unload_filament_macro = v.template get<std::string>();
-    }
-
-    v = conf->get_json(conf->df() + "default_macros/cooldown");
+    auto v = conf->get_json(conf->df() + "default_macros/cooldown");
     if (!v.is_null()) {
       cooldown_macro = v.template get<std::string>();
     }
@@ -289,19 +321,6 @@ ExtruderPanel::ExtruderPanel(KWebSocketClient &websocket_client,
 
   ws.register_notify_update(this);
 
-  auto def_ext_temp_v = conf->get_json("/default_extruder_temp");
-  if (!def_ext_temp_v.is_null()) {
-    int def_temp = def_ext_temp_v.template get<int>();
-    int temps[] = {180, 200, 220, 240, 260, 280};
-    for (int i = 0; i < 6; i++) {
-      if (temps[i] == def_temp || (i == 5 && def_temp > temps[i])) {   // 300, de versiones anteriores: 280
-        temp_selector.set_selected_idx(i);
-        break;
-      }
-    }
-  }
-
-  build_filament_dialog();
 }
 
 ExtruderPanel::~ExtruderPanel() {
@@ -310,10 +329,7 @@ ExtruderPanel::~ExtruderPanel() {
     lv_obj_del(panel_cont);
     panel_cont = NULL;
   }
-  if (fil_cont != NULL) {
-    lv_obj_del(fil_cont);
-    fil_cont = NULL;
-  }
+  close_filament_dialog();
 }
 
 /* La fila de sensores va bajo la temperatura; sin sensores no ocupa nada */
@@ -341,7 +357,17 @@ void ExtruderPanel::layout_sensor_row(bool on) {
     lv_obj_set_grid_cell(items[i], LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, 1 + o + i, 1);
 }
 
+/* Klipper solo avisa de la meta cuando cambia: puede venir de antes de arrancar */
+void ExtruderPanel::sync_temps() {
+  auto t = State::get_instance()->get_data("/printer_state/extruder/temperature"_json_pointer);
+  auto g = State::get_instance()->get_data("/printer_state/extruder/target"_json_pointer);
+  if (t.is_number()) extruder_temp.update_value(current_temp = t.template get<int>());
+  if (g.is_number()) extruder_temp.update_target(current_target = g.template get<int>());
+  mark_target();
+}
+
 void ExtruderPanel::foreground() {
+  sync_temps();
   lv_obj_move_foreground(panel_cont);
 }
 
@@ -350,129 +376,120 @@ void ExtruderPanel::enable_spoolman() {
   spoolman_enabled = true;
 }
 
-void ExtruderPanel::build_filament_dialog() {
+/* Que filamento se carga o descarga: de ahi sale la temperatura */
+void ExtruderPanel::show_filament_dialog(bool load) {
+  close_filament_dialog();
+  fil_load = load;
+  fil_temps.clear();
+  const bool land = ui::landscape();
+
   fil_cont = lv_obj_create(lv_scr_act());
-  fil_box = lv_obj_create(fil_cont);
-  fil_content_cont = lv_obj_create(fil_box);
-  fil_row_cont = lv_obj_create(fil_content_cont);
-  fil_swatch = lv_obj_create(fil_row_cont);
-  fil_name_label = lv_label_create(fil_row_cont);
-  fil_detail_label = lv_label_create(fil_content_cont);
-  fil_yes_btn = lv_btn_create(fil_box);
-  fil_no_btn = lv_btn_create(fil_box);
-
   KUtils::style_dialog_overlay(fil_cont);
-  lv_obj_add_flag(fil_cont, LV_OBJ_FLAG_HIDDEN);
+  lv_obj_t *box = lv_obj_create(fil_cont);
+  KUtils::style_dialog_box(box);
+  lv_obj_set_style_radius(box, 16, 0);
+  const lv_coord_t bw = std::min<lv_coord_t>(land ? 400 : 256, ui::width() - 16);
+  lv_obj_set_size(box, bw, LV_SIZE_CONTENT);
+  lv_obj_center(box);
+  lv_obj_set_flex_flow(box, LV_FLEX_FLOW_ROW_WRAP);
+  lv_obj_set_flex_align(box, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_START);
+  lv_obj_set_style_pad_gap(box, 8, 0);
 
-  KUtils::style_dialog_box(fil_box);
-  lv_obj_set_size(fil_box, LV_PCT(80), LV_PCT(62));
-  lv_obj_align(fil_box, LV_ALIGN_CENTER, 0, 0);
+  lv_obj_t *title = lv_label_create(box);
+  lv_label_set_text(title, load ? "Load filament" : "Unload filament");
+  lv_obj_set_width(title, LV_PCT(100));
+  lv_obj_set_height(title, 28);
+  lv_obj_set_style_text_font(title, &lv_font_montserrat_18, 0);
+  lv_obj_set_style_text_color(title, lv_color_hex(TC_TITLE), 0);
 
-  // header (text swapped per spool state in show_load_filament_dialog)
-  fil_title_label = lv_label_create(fil_box);
-  lv_label_set_text(fil_title_label, "Use this filament?");
-  KUtils::style_dialog_title(fil_title_label);
+  auto add = [&](lv_coord_t w, lv_coord_t h, int temp) {
+    lv_obj_t *b = lv_btn_create(box);
+    lv_obj_set_size(b, w, h);
+    lv_obj_set_style_radius(b, 12, 0);
+    lv_obj_set_style_shadow_width(b, 0, 0);
+    lv_obj_set_style_pad_all(b, 4, 0);
+    lv_obj_set_style_bg_color(b, lv_color_hex(TC_BTN_NEUTRAL), 0);
+    lv_obj_set_style_border_width(b, 1, 0);
+    lv_obj_set_style_border_color(b, lv_color_hex(TC_BORDER), 0);
+    lv_obj_add_event_cb(b, &ExtruderPanel::_handle_filament_btns, LV_EVENT_CLICKED, this);
+    fil_temps[b] = temp;
+    return b;
+  };
+  auto text = [](lv_obj_t *b, const std::string &s, const lv_font_t *f, uint32_t c) {
+    lv_obj_t *l = lv_label_create(b);
+    lv_label_set_text(l, s.c_str());
+    lv_obj_set_style_text_font(l, f, 0);
+    lv_obj_set_style_text_color(l, lv_color_hex(c), 0);
+    return l;
+  };
 
-  lv_obj_remove_style_all(fil_content_cont);
-  lv_obj_set_width(fil_content_cont, LV_PCT(100));
-  lv_obj_set_height(fil_content_cont, LV_SIZE_CONTENT);
-  lv_obj_set_flex_flow(fil_content_cont, LV_FLEX_FLOW_COLUMN);
-  lv_obj_set_flex_align(fil_content_cont, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-  lv_obj_set_style_pad_row(fil_content_cont, 7, 0);
-  lv_obj_clear_flag(fil_content_cont, LV_OBJ_FLAG_SCROLLABLE);
-  lv_obj_align(fil_content_cont, LV_ALIGN_CENTER, 0, 2);
+  json spool = spoolman_enabled ? spoolman_panel.get_active_spool() : json();
+  if (!spool.is_null()) {
+    auto str = [&spool](const char *k) {
+      auto &v = spool[json::json_pointer(k)];
+      return v.is_string() ? v.template get<std::string>() : std::string();
+    };
+    const std::string mat = str("/filament/material");
+    auto st = spool["/filament/settings_extruder_temp"_json_pointer];
+    const int temp = st.is_number() && st.template get<double>() > 0 ? safe_temp(st.template get<double>()) : material_temp(mat);
+    lv_obj_t *b = add(LV_PCT(100), 50, temp);
+    lv_obj_set_style_bg_color(b, lv_color_hex(TC_BTN_PRIMARY2), 0);
+    lv_obj_t *dot = lv_obj_create(b);
+    lv_obj_clear_flag(dot, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_size(dot, 26, 26);
+    lv_obj_set_style_radius(dot, LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_border_width(dot, 1, 0);
+    lv_obj_set_style_border_color(dot, lv_color_white(), 0);
+    lv_obj_set_style_bg_opa(dot, LV_OPA_COVER, 0);
+    lv_obj_set_style_bg_color(dot, lv_color_hex(strtoul(str("/filament/color_hex").substr(0, 6).c_str(), NULL, 16)), 0);
+    lv_obj_align(dot, LV_ALIGN_LEFT_MID, 6, 0);
+    const std::string vendor = str("/filament/vendor/name"), name = str("/filament/name");
+    lv_obj_t *n = text(b, vendor.empty() ? name : vendor + " - " + name, &lv_font_montserrat_14, TC_WHITE);
+    lv_label_set_long_mode(n, LV_LABEL_LONG_DOT);
+    lv_obj_set_size(n, land ? 320 : 176, 17);
+    lv_obj_align(n, LV_ALIGN_TOP_LEFT, 42, 2);
+    std::string d = mat.empty() ? "" : mat + ", ";
+    auto left = spool["/remaining_weight"_json_pointer];
+    if (left.is_number()) d += fmt::format("{:.0f} g, ", left.template get<double>());
+    lv_obj_align(text(b, d + fmt::format("{} °C", temp), &lv_font_montserrat_12, TC_WHITE), LV_ALIGN_BOTTOM_LEFT, 42, -2);
+  }
 
-  lv_obj_remove_style_all(fil_row_cont);
-  lv_obj_set_width(fil_row_cont, LV_SIZE_CONTENT);
-  lv_obj_set_height(fil_row_cont, LV_SIZE_CONTENT);
-  lv_obj_set_flex_flow(fil_row_cont, LV_FLEX_FLOW_ROW);
-  lv_obj_set_flex_align(fil_row_cont, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-  lv_obj_set_style_pad_column(fil_row_cont, 8, 0);
-  lv_obj_clear_flag(fil_row_cont, LV_OBJ_FLAG_SCROLLABLE);
+  const lv_coord_t w = land ? (bw - 28 - 16) / 3 : (bw - 28 - 8) / 2;   // sin relleno, borde ni huecos
+  auto material = [&](const char *name, int temp) {
+    lv_obj_t *b = add(w, 46, temp);
+    lv_obj_align(text(b, name, &lv_font_montserrat_14, TC_TITLE), LV_ALIGN_TOP_MID, 0, 1);
+    lv_obj_align(text(b, fmt::format("{} °C", temp), &lv_font_montserrat_12, TC_TEXT2), LV_ALIGN_BOTTOM_MID, 0, -1);
+  };
+  for (const char *m : {"PLA", "PETG", "ABS / ASA", "TPU"}) material(m, material_temp(m));
+  material("Other", other_temp());
+  if (spoolman_enabled) lv_obj_center(text(add(w, 46, 0), "Spools...", &lv_font_montserrat_14, TC_ACCENT));
 
-  lv_obj_set_size(fil_swatch, 20, 20);
-  lv_obj_set_style_border_width(fil_swatch, 1, 0);
-  lv_obj_set_style_border_color(fil_swatch, lv_color_white(), 0);
-  lv_obj_set_style_radius(fil_swatch, 4, 0);
-  lv_obj_clear_flag(fil_swatch, LV_OBJ_FLAG_SCROLLABLE);
-
-  lv_label_set_long_mode(fil_name_label, LV_LABEL_LONG_DOT);
-  lv_obj_set_style_max_width(fil_name_label, 280, 0);
-  lv_obj_set_style_text_font(fil_name_label, &lv_font_montserrat_16, 0);
-  lv_label_set_text(fil_name_label, "");
-
-  lv_obj_set_style_text_align(fil_detail_label, LV_TEXT_ALIGN_CENTER, 0);
-  lv_label_set_text(fil_detail_label, "");
-
-  lv_obj_set_size(fil_yes_btn, 96, LV_SIZE_CONTENT);
-  lv_obj_add_event_cb(fil_yes_btn, &ExtruderPanel::_handle_filament_btns, LV_EVENT_CLICKED, this);
-  lv_obj_align(fil_yes_btn, LV_ALIGN_BOTTOM_LEFT, 0, 0);
-  lv_obj_t *yl = lv_label_create(fil_yes_btn);
-  lv_label_set_text(yl, "Yes");
-  lv_obj_center(yl);
-
-  lv_obj_set_size(fil_no_btn, 96, LV_SIZE_CONTENT);
-  lv_obj_add_event_cb(fil_no_btn, &ExtruderPanel::_handle_filament_btns, LV_EVENT_CLICKED, this);
-  lv_obj_align(fil_no_btn, LV_ALIGN_BOTTOM_RIGHT, 0, 0);
-  lv_obj_t *nl = lv_label_create(fil_no_btn);
-  lv_label_set_text(nl, "No");
-  lv_obj_center(nl);
+  lv_obj_t *x = add(36, 36, -1);
+  lv_obj_add_flag(x, LV_OBJ_FLAG_FLOATING);
+  lv_obj_align(x, LV_ALIGN_TOP_RIGHT, 4, -4);
+  lv_obj_set_ext_click_area(x, 8);
+  lv_obj_set_style_bg_opa(x, LV_OPA_TRANSP, 0);
+  lv_obj_set_style_bg_opa(x, LV_OPA_COVER, LV_STATE_PRESSED);
+  lv_obj_set_style_border_width(x, 0, 0);
+  lv_obj_center(text(x, LV_SYMBOL_CLOSE, &lv_font_montserrat_16, TC_TEXT2));
 }
 
-void ExtruderPanel::show_load_filament_dialog() {
-  json spool = spoolman_panel.get_active_spool();
-  if (spool.is_null()) {
-    lv_label_set_text(fil_title_label, "No spool selected - load anyway?");
-    lv_obj_add_flag(fil_swatch, LV_OBJ_FLAG_HIDDEN);
-    lv_label_set_text(fil_name_label, "");
-    lv_label_set_text(fil_detail_label, "");
-  } else {
-    lv_label_set_text(fil_title_label, "Use this filament?");
-    auto vendor_json = spool["/filament/vendor/name"_json_pointer];
-    auto vendor = !vendor_json.is_null() ? vendor_json.template get<std::string>() : "";
-    auto name_json = spool["/filament/name"_json_pointer];
-    auto name = !name_json.is_null() ? name_json.template get<std::string>() : "";
-    lv_label_set_text(fil_name_label, fmt::format("{} - {}", vendor, name).c_str());
-
-    auto color_json = spool["/filament/color_hex"_json_pointer];
-    if (!color_json.is_null()) {
-      uint32_t rgb = static_cast<uint32_t>(strtol(color_json.template get<std::string>().c_str(), NULL, 16));
-      lv_obj_set_style_bg_color(fil_swatch, lv_color_hex(rgb), 0);
-      lv_obj_clear_flag(fil_swatch, LV_OBJ_FLAG_HIDDEN);
-    } else {
-      lv_obj_add_flag(fil_swatch, LV_OBJ_FLAG_HIDDEN);
-    }
-
-    auto material_json = spool["/filament/material"_json_pointer];
-    auto material = !material_json.is_null() ? material_json.template get<std::string>() : "?";
-    auto remaining_json = spool["/remaining_weight"_json_pointer];
-    if (!remaining_json.is_null()) {
-      lv_label_set_text(fil_detail_label,
-        fmt::format("{}, {:.0f} g left", material, remaining_json.template get<double>()).c_str());
-    } else {
-      lv_label_set_text(fil_detail_label, material.c_str());
-    }
-  }
-  lv_obj_clear_flag(fil_cont, LV_OBJ_FLAG_HIDDEN);
-  lv_obj_move_foreground(fil_cont);
+void ExtruderPanel::close_filament_dialog() {
+  if (fil_cont == NULL) return;
+  lv_obj_del_async(fil_cont);   // puede venir de uno de sus botones
+  lv_obj_add_flag(fil_cont, LV_OBJ_FLAG_HIDDEN);
+  fil_cont = NULL;
 }
 
 void ExtruderPanel::handle_filament_btns(lv_event_t *event) {
-  if (lv_event_get_code(event) != LV_EVENT_CLICKED) {
-    return;
-  }
-  lv_obj_t *btn = lv_event_get_current_target(event);
-
-  // dismiss the dialog regardless of choice
-  lv_obj_move_background(fil_cont);
-  lv_obj_add_flag(fil_cont, LV_OBJ_FLAG_HIDDEN);
-
-  if (btn == fil_yes_btn) {
-    run_when_hot(PA_LOAD, "Load", "");
-  } else if (btn == fil_no_btn) {
-    // open Spoolman to pick/fix the active spool; re-show this confirm once a
-    // spool is chosen so the user re-confirms before the load starts.
-    spoolman_panel.request_select_for_print([this]() { this->show_load_filament_dialog(); });
+  auto it = fil_temps.find(lv_event_get_current_target(event));
+  if (fil_cont == NULL || it == fil_temps.end()) return;
+  const int temp = it->second;
+  close_filament_dialog();
+  if (temp > 0) {
+    start_filament(fil_load, temp);
+  } else if (temp == 0) {   // elegir bobina y volver a preguntar
+    spoolman_panel.request_select_for_print([this]() { show_filament_dialog(fil_load); });
     spoolman_panel.foreground();
   }
 }
@@ -483,6 +500,18 @@ void ExtruderPanel::consume(json &j) {
   if (!target_value.is_null()) {
     current_target = target_value.template get<int>();
     extruder_temp.update_target(current_target);
+    mark_target();
+    if (heat_want > 0) {
+      if (current_target == heat_want) {
+        heat_seen = true;
+      } else if (heat_seen) {   // la han cambiado desde otro sitio: manda esa
+        heat_want = 0;
+        if (pending) {
+          clear_pending();
+          KUtils::notify_toast(action_name + " cancelled: the temperature was changed.", 3000);
+        }
+      }
+    }
   }
 
   auto temp_value = j["/params/0/extruder/temperature"_json_pointer];
@@ -491,27 +520,26 @@ void ExtruderPanel::consume(json &j) {
     extruder_temp.update_value(current_temp);
   }
 
-  if (pending_kind != PA_NONE && current_temp + HEAT_TOLERANCE >= pending_want) {
-    fire_pending();
+  if (pending && current_temp + HEAT_TOLERANCE >= heat_want) {
+    pending = false;
+    cancel_safety_timer();
+    begin_feed();
   } else {
     // Refresh the live "Heating X->YC" readout as the hotend climbs.
     update_busy_caption();
   }
 }
 
-int ExtruderPanel::effective_temp() {
-  int sel = 0;
-  try {
-    sel = std::stoi(lv_btnmatrix_get_btn_text(temp_selector.get_selector(),
-      temp_selector.get_selected_idx()));
-  } catch (const std::exception &) {
-    sel = 0;
-  }
-  return std::max(sel, current_target);
+/* La marca es la meta real del hotend: sin calentar, ninguna */
+void ExtruderPanel::mark_target() {
+  static const int temps[] = {180, 200, 220, 240, 260, 280};
+  uint32_t idx = NO_TEMP;
+  for (int i = 0; i < 6; i++) if (temps[i] == current_target) idx = i;
+  temp_selector.set_selected_idx(idx);
 }
 
 void ExtruderPanel::refresh_button_state() {
-  bool busy = action_in_flight || pending_kind != PA_NONE || load_active;
+  bool busy = action_in_flight || pending || load_active;
 
   if (action_in_flight) {
     // A gcode is executing on klipper; lock everything until the response.
@@ -528,7 +556,7 @@ void ExtruderPanel::refresh_button_state() {
     load_btn.disable();
     unload_btn.disable();
     cooldown_btn.enable();
-  } else if (pending_kind != PA_NONE) {
+  } else if (pending) {
     // Waiting for the hotend to heat. Cooldown stays clickable so the user
     // can cancel; the other actions are blocked until heat-up completes.
     extrude_btn.disable();
@@ -555,7 +583,7 @@ void ExtruderPanel::refresh_button_state() {
   if (ui::landscape()) extruder_temp.show_name(!busy);   // el aviso ocupa el sitio del nombre
 
   // el mismo boton cancela: que lo diga
-  const char *cool = load_active ? "Stop" : pending_kind != PA_NONE ? "Cancel" : "Cooldown";
+  const char *cool = load_active ? "Stop" : pending ? "Cancel" : "Cooldown";
   if (strcmp(lv_label_get_text(cooldown_btn.get_label()), cool) != 0) cooldown_btn.set_text(cool);
   if (ui::landscape()) {   // los ajustes no cambian lo que ya esta en marcha
     for (Selector *s : {&temp_selector, &length_selector, &speed_selector}) {
@@ -574,26 +602,25 @@ void ExtruderPanel::update_busy_caption() {
   }
 
   if (ui::landscape()) {   // la temperatura y la meta ya se ven al lado
-    const std::string t = load_active ? fmt::format("{}/{} mm", LOAD_TOTAL_MM - load_remaining_mm, LOAD_TOTAL_MM)
-      : pending_kind != PA_NONE ? "Heating" : "Working";
+    const std::string t = load_active ? fmt::format("{}/{} mm", fed_mm, total_mm(fil_load ? LOAD_STEPS : UNLOAD_STEPS))
+      : pending ? "Heating" : "Working";
     if (t != lv_label_get_text(busy_label)) lv_label_set_text(busy_label, t.c_str());
     return;
   }
 
   if (load_active) {
     // Show progress + how to stop, so the slow feed never looks like a hang.
-    int done = LOAD_TOTAL_MM - load_remaining_mm;
     lv_label_set_text(busy_label,
-      fmt::format("Loading filament {}/{} mm\nTap Stop to end",
-        done, LOAD_TOTAL_MM).c_str());
+      fmt::format("{} {}/{} mm\nTap Stop to end", fil_load ? "Loading" : "Unloading",
+        fed_mm, total_mm(fil_load ? LOAD_STEPS : UNLOAD_STEPS)).c_str());
     lv_obj_clear_flag(busy_label, LV_OBJ_FLAG_HIDDEN);
-  } else if (pending_kind != PA_NONE) {
+  } else if (pending) {
     // Heating toward the action. Show live current->target so the number
     // visibly climbs and it's obvious the press registered. (ASCII arrow/dots:
     // the small montserrat font lacks the U+2192 / U+2026 glyphs.)
     lv_label_set_text(busy_label,
       fmt::format("Heating {}°C -> {}°C\n{} when ready",
-        current_temp, pending_want, action_name).c_str());
+        current_temp, heat_want, action_name).c_str());
     lv_obj_clear_flag(busy_label, LV_OBJ_FLAG_HIDDEN);
   } else if (action_in_flight) {
     lv_label_set_text(busy_label,
@@ -613,16 +640,17 @@ void ExtruderPanel::arm_safety_timer(uint32_t ms) {
       // A load chunk's response never arrived - stop feeding rather than
       // leaving the load stuck mid-way with the buttons locked.
       spdlog::warn("load chunk response timeout, stopping load");
-      self->finish_load();
-      KUtils::notify_toast("Load timed out.");
+      self->finish_feed();
+      KUtils::notify_toast(self->action_name + " timed out.");
     } else if (self->action_in_flight) {
       // Response never arrived - assume the ws/klipper lost it and recover.
       spdlog::warn("extruder action response timeout, unlocking buttons");
       self->action_in_flight = false;
       self->refresh_button_state();
-    } else if (self->pending_kind != PA_NONE) {
+    } else if (self->pending) {
       spdlog::warn("extruder heat-up timed out, clearing pending action");
       self->clear_pending();
+      self->end_heat();
       KUtils::notify_toast("Heating timed out.");
     }
   }, ms, this);
@@ -642,8 +670,14 @@ void ExtruderPanel::send_action(const std::string &gcode) {
   arm_safety_timer(ACTION_TIMEOUT_MS);
   // Moonraker only sends the JSON-RPC response for printer.gcode.script once
   // the script has finished executing - that's our reliable "done" signal.
-  ws.gcode_script(gcode, [this](json &) {
+  ws.gcode_script(gcode, [this](json &j) {
     std::lock_guard<std::mutex> lock(lv_lock);
+    if (j.contains("error")) {
+      // se quedo a medias: volver a bloquear la extrusion en frio
+      if (cold_move) ws.gcode_script("COLD_EXTRUDE HEATER=extruder ENABLE=0");
+      toast_error(j);
+    }
+    cold_move = false;
     on_action_response();
   });
 }
@@ -655,123 +689,117 @@ void ExtruderPanel::on_action_response() {
   action_in_flight = false;
   cancel_safety_timer();
   refresh_button_state();
-  maybe_auto_cooldown();  // extrude/retract/unload finished -> drop the heater
-}
-
-void ExtruderPanel::maybe_auto_cooldown() {
-  if (!auto_cool_after) {
-    return;
-  }
-  auto_cool_after = false;  // clear first so the cooldown action can't re-trigger
-  action_name = "Cooldown";
-  // Wait for all queued extruder moves to FINISH before dropping the heater.
-  // Moonraker's gcode.script "done" fires when commands are queued, not when the
-  // motion completes -- and _GUPPY_QUIT_MATERIAL has no trailing M400 -- so without
-  // this the heater starts cooling mid load/unload and the filament jams half in/out
-  // (the "not completely loaded/unloaded" report). M400 blocks until motion is done.
-  send_action("M400\n" + cooldown_macro);
 }
 
 void ExtruderPanel::clear_pending() {
-  if (pending_kind == PA_NONE) {
-    return;
-  }
-  pending_kind = PA_NONE;
-  pending_gcode.clear();
-  pending_want = 0;
+  if (!pending) return;
+  pending = false;
   cancel_safety_timer();
   refresh_button_state();
 }
 
-void ExtruderPanel::fire_pending() {
-  PendingKind kind = pending_kind;
-  std::string gcode = pending_gcode;
-  clear_pending();   // resets pending state + button enables; the call below re-locks
-  // action_name carries over so the caption stays correct.
-  if (kind == PA_LOAD) {
-    begin_load();    // chunked, stoppable - not a one-shot macro
-  } else {
-    send_action(gcode);
-  }
-}
-
-void ExtruderPanel::begin_load() {
-  load_active = true;
-  load_stop = false;
-  load_remaining_mm = LOAD_TOTAL_MM;
-  action_name = "Load";
-  refresh_button_state();  // spinner + caption; Cooldown stays live as Stop
-  send_load_chunk();
-}
-
-void ExtruderPanel::send_load_chunk() {
-  if (!load_active) {
+/* Load / Unload: a la temperatura del filamento y, al acabar, a la de antes */
+void ExtruderPanel::start_filament(bool load, int temp) {
+  if (action_in_flight || pending || load_active) return;
+  fil_load = load;
+  action_name = load ? "Load" : "Unload";
+  heat_back = current_target;
+  heat_want = temp;
+  heat_seen = current_target == temp;
+  if (!heat_seen) ws.gcode_script(fmt::format("SET_HEATER_TEMPERATURE HEATER=extruder TARGET={}", temp));
+  if (current_temp + HEAT_TOLERANCE >= temp) {
+    begin_feed();
     return;
   }
-  if (load_stop || load_remaining_mm <= 0) {
-    finish_load(!load_stop);  // natural completion only when not stopped
-    return;
-  }
-  int chunk = std::min(LOAD_CHUNK_MM, load_remaining_mm);
-  int fed_before = LOAD_TOTAL_MM - load_remaining_mm;  // mm fed before this chunk
-  load_remaining_mm -= chunk;
-  // Two-phase: fast until the approach length is fed, then slow to purge.
-  int feed = (fed_before < LOAD_FAST_MM) ? LOAD_FAST_FEED : LOAD_SLOW_FEED;
-  update_busy_caption();
-  // Per-chunk watchdog: if the response never arrives (ws died), stop feeding
-  // rather than hang. The next chunk is only sent from the response callback,
-  // so the feed naturally halts the moment load_stop is set.
-  arm_safety_timer(ACTION_TIMEOUT_MS);
-  ws.gcode_script(fmt::format("M83\nG1 E{} F{}", chunk, feed),
-    [this](json &) {
-      std::lock_guard<std::mutex> lock(lv_lock);
-      cancel_safety_timer();
-      send_load_chunk();  // feed the next chunk, or finish_load() when done/stopped
-    });
-}
-
-void ExtruderPanel::finish_load(bool natural) {
-  load_active = false;
-  load_stop = false;
-  load_remaining_mm = 0;
-  cancel_safety_timer();
-  refresh_button_state();
-  if (natural) {
-    maybe_auto_cooldown();  // load fed to completion -> drop the heater
-  }
-}
-
-void ExtruderPanel::run_when_hot(PendingKind kind, const std::string &name,
-                                 const std::string &gcode) {
-  action_name = name;
-  // Extrude/retract/load/unload all heat the hotend just for the action; cool it
-  // back down once the action completes (on_action_response / finish_load).
-  auto_cool_after = true;
-  int want = effective_temp();
-
-  // Non-blocking heat request. Avoids the M109 hang from #65 - we watch the
-  // temp stream ourselves and run the action once we're hot enough. Applies to
-  // load/unload too, so the user's selected temp is honoured regardless of
-  // which filament macro is configured.
-  if (want > current_target) {
-    ws.gcode_script(fmt::format("M104 S{}", want));
-  }
-
-  if (current_temp + HEAT_TOLERANCE >= want) {
-    if (kind == PA_LOAD) {
-      begin_load();  // chunked, stoppable feed instead of a one-shot macro
-    } else {
-      send_action(gcode);
-    }
-    return;
-  }
-
-  // Cold - queue it. consume() will fire it once we reach the threshold.
-  pending_kind = kind;
-  pending_gcode = gcode;
-  pending_want = want;
+  pending = true;   // consume() sigue cuando llegue a la temperatura
   refresh_button_state();
   arm_safety_timer(HEAT_TIMEOUT_MS);
+}
+
+void ExtruderPanel::end_heat() {
+  if (heat_want == 0) return;   // la han cambiado mientras tanto: no tocarla
+  const bool same = heat_back == heat_want;
+  heat_want = 0;
+  if (same) return;
+  action_name = heat_back > 0 ? "Finishing" : "Cooldown";
+  // Klipper contesta al poner el movimiento en cola: M400 espera a que acabe
+  send_action(fmt::format("M400\nSET_HEATER_TEMPERATURE HEATER=extruder TARGET={}", heat_back));
+}
+
+void ExtruderPanel::begin_feed() {
+  load_active = true;
+  load_stop = false;
+  feed_step = 0;
+  fed_mm = 0;
+  refresh_button_state();  // spinner + caption; Cooldown stays live as Stop
+  send_feed_chunk();
+}
+
+void ExtruderPanel::send_feed_chunk() {
+  if (!load_active) return;
+  const std::vector<Feed> &steps = fil_load ? LOAD_STEPS : UNLOAD_STEPS;
+  if (load_stop || feed_step >= steps.size()) {
+    finish_feed();
+    return;
+  }
+  const Feed s = steps[feed_step++];
+  update_busy_caption();
+  fed_mm += std::abs(s.mm);
+  // El siguiente trozo solo sale de esta respuesta: Stop para en uno o dos trozos
+  arm_safety_timer(ACTION_TIMEOUT_MS);
+  ws.gcode_script(move_gcode(std::to_string(s.mm), s.f), [this](json &j) {
+    std::lock_guard<std::mutex> lock(lv_lock);
+    cancel_safety_timer();
+    if (j.contains("error")) {
+      load_stop = true;
+      toast_error(j);
+    }
+    send_feed_chunk();
+  });
+}
+
+void ExtruderPanel::finish_feed() {
+  load_active = false;
+  load_stop = false;
+  cancel_safety_timer();
+  refresh_button_state();
+  end_heat();
+}
+
+/* Extrude / Retract solo mueven el motor. En frio, preguntan antes */
+void ExtruderPanel::move_extruder(bool retract) {
+  const char *len = lv_btnmatrix_get_btn_text(length_selector.get_selector(), length_selector.get_selected_idx());
+  const char *speed = lv_btnmatrix_get_btn_text(speed_selector.get_selector(), speed_selector.get_selected_idx());
+  int feed = 300;  // 5 mm/s fallback if the speed text fails to parse
+  try {
+    feed = std::stoi(speed) * 60;
+  } catch (const std::exception &) {}
+  action_name = retract ? "Retract" : "Extrude";
+  cold_gcode = move_gcode(std::string(retract ? "-" : "") + len, feed);
+  const int min = klipper_num("min_extrude_temp", COLD_WARN);
+  if (current_temp >= std::max(min, COLD_WARN)) {
+    send_action(cold_gcode);
+    return;
+  }
+  static const char *btns[] = {"No", "Yes", ""};
+  lv_obj_t *m = lv_msgbox_create(NULL, "Cold hotend",
+    fmt::format("The hotend is at {} °C.\n{} anyway?", current_temp, action_name).c_str(), btns, false);
+  KUtils::style_lock_mbox(m);
+  lv_obj_add_event_cb(m, [](lv_event_t *e) {
+    lv_obj_t *box = lv_event_get_current_target(e);
+    const uint16_t id = lv_msgbox_get_active_btn(box);
+    if (id == LV_BTNMATRIX_BTN_NONE) return;
+    lv_msgbox_close(box);
+    if (id == 1) ((ExtruderPanel *)lv_event_get_user_data(e))->cold_extrude();
+  }, LV_EVENT_VALUE_CHANGED, this);
+}
+
+void ExtruderPanel::cold_extrude() {
+  if (action_in_flight || pending || load_active) return;
+  // Permiso solo para este movimiento, y solo si a esta temperatura Klipper lo rechaza
+  cold_move = current_temp <= klipper_num("min_extrude_temp", COLD_WARN);
+  send_action(cold_move ? "COLD_EXTRUDE HEATER=extruder ENABLE=1\n" + cold_gcode
+    + "\nCOLD_EXTRUDE HEATER=extruder ENABLE=0" : cold_gcode);
 }
 
 void ExtruderPanel::handle_callback(lv_event_t *e) {
@@ -782,7 +810,15 @@ void ExtruderPanel::handle_callback(lv_event_t *e) {
     const char *v = lv_btnmatrix_get_btn_text(selector, idx);
 
     if (selector == temp_selector.get_selector()) {
+      if (v == NULL) return;
       temp_selector.set_selected_idx(idx);
+      ws.gcode_script(fmt::format("SET_HEATER_TEMPERATURE HEATER=extruder TARGET={}", v), [this](json &j) {
+        if (!j.contains("error")) return;
+        std::lock_guard<std::mutex> lock(lv_lock);
+        mark_target();
+        toast_error(j);
+      });
+      return;
     }
 
     if (selector == length_selector.get_selector()) {
@@ -802,7 +838,10 @@ void ExtruderPanel::handle_callback(lv_event_t *e) {
     lv_obj_t *btn = lv_event_get_current_target(e);
 
     if (btn == back_btn.get_container()) {
-      clear_pending();   // don't auto-extrude after the user navigates away
+      if (pending) {     // don't auto-load after the user navigates away
+        clear_pending();
+        end_heat();
+      }
       load_stop = true;  // and stop any in-flight chunked load
       lv_obj_move_background(panel_cont);
       return;
@@ -820,18 +859,16 @@ void ExtruderPanel::handle_callback(lv_event_t *e) {
       if (action_in_flight) {
         return;
       }
-      // Manual cooldown: this IS the cooldown, so don't let it auto-chain another.
-      auto_cool_after = false;
       if (load_active) {
-        // Stop the load: send_load_chunk() won't queue another chunk, and we
-        // drop the heater now. finish_load() runs from the in-flight chunk's
-        // response, so motion ceases within ~one chunk.
-        load_stop = true;
-        ws.gcode_script(cooldown_macro);
-        KUtils::notify_toast("Stopping load...");
+        load_stop = true;   // finish_feed() sale de la respuesta del trozo en marcha
+        KUtils::notify_toast("Stopping...");
         return;
       }
-      clear_pending();
+      if (pending) {
+        clear_pending();
+        end_heat();
+        return;
+      }
       action_name = "Cooldown";
       send_action(cooldown_macro);
       if (cooldown_guard_cb) cooldown_guard_cb();
@@ -841,48 +878,17 @@ void ExtruderPanel::handle_callback(lv_event_t *e) {
     // Remaining actions: blocked while another action is running OR while a
     // heat-up is pending. refresh_button_state() also disables their widgets,
     // but check the flags too in case of an event in flight before refresh.
-    if (action_in_flight || pending_kind != PA_NONE || load_active) {
+    if (action_in_flight || pending || load_active) {
       return;
     }
 
     if (btn == extrude_btn.get_container() || btn == retract_btn.get_container()) {
-      bool retract = btn == retract_btn.get_container();
-      const char *len = lv_btnmatrix_get_btn_text(length_selector.get_selector(),
-        length_selector.get_selected_idx());
-      const char *speed = lv_btnmatrix_get_btn_text(speed_selector.get_selector(),
-        speed_selector.get_selected_idx());
-      int feed = 300;  // 5 mm/s fallback if the speed text fails to parse
-      try {
-        feed = std::stoi(speed) * 60;
-      } catch (const std::exception &) {}
-      run_when_hot(retract ? PA_RETRACT : PA_EXTRUDE,
-        retract ? "Retract" : "Extrude",
-        fmt::format("M83\nG1 E{}{} F{}", retract ? "-" : "", len, feed));
+      move_extruder(btn == retract_btn.get_container());
       return;
     }
 
-    if (btn == unload_btn.get_container()) {
-      // Heat to the selected temp first (run_when_hot), then run the macro.
-      // _GUPPY_QUIT_MATERIAL also takes EXTRUDER_TEMP; a plain UNLOAD_FILAMENT
-      // macro is whatever the user defined, but now always runs hot.
-      std::string gcode = unload_filament_macro == "_GUPPY_QUIT_MATERIAL"
-        ? fmt::format("{} EXTRUDER_TEMP={}", unload_filament_macro, effective_temp())
-        : unload_filament_macro;
-      run_when_hot(PA_UNLOAD, "Unload", gcode);
-      return;
-    }
-
-    if (btn == load_btn.get_container()) {
-      // Loading deducts from the active Spoolman spool (Moonraker tracks raw
-      // E-axis movement, not just prints), so confirm the spool first when
-      // Spoolman is configured. Yes -> load, No -> open the Spoolman panel.
-      // The load itself heats then feeds in bounded, stoppable chunks
-      // (run_when_hot -> begin_load), bypassing the uninterruptible stock macro.
-      if (spoolman_enabled) {
-        show_load_filament_dialog();
-      } else {
-        run_when_hot(PA_LOAD, "Load", "");
-      }
+    if (btn == load_btn.get_container() || btn == unload_btn.get_container()) {
+      show_filament_dialog(btn == load_btn.get_container());
       return;
     }
   }
@@ -894,9 +900,9 @@ void ExtruderPanel::sim_show_busy() {
   // disabled, spinner + caption visible. We don't send_action() (no websocket;
   // the safety timer would also fire ACTION_TIMEOUT_MS later) - just stage the
   // pending state so the heat-up caption can be visually verified.
-  action_name = "Extrude";
-  pending_kind = PA_EXTRUDE;
-  pending_want = 220;
+  action_name = "Load";
+  pending = true;
+  heat_want = 220;
   current_temp = 25;
   refresh_button_state();
   lv_obj_move_foreground(panel_cont);
