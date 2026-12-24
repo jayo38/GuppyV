@@ -1,4 +1,5 @@
 #include "finetune_panel.h"
+#include "z_save.h"
 #include "theme_colors.h"
 #include "state.h"
 #include "spdlog/spdlog.h"
@@ -296,22 +297,13 @@ void FineTunePanel::handle_zoffset(lv_event_t *e) {
 
     if (btn == zreset_btn.get_container()) {
       spdlog::trace("clicked zoffset reset");
-      ws.gcode_script("SET_GCODE_OFFSET Z=0 MOVE=1");
+      ZSave::reset(ws);
     } else {
       try {
         const char *step = lv_btnmatrix_get_btn_text(zoffset_selector.get_selector(),
           zoffset_selector.get_selected_idx());
 
-        // SET_GCODE_OFFSET operates in Klipper's normalized gcode frame, where
-        // negative Z_ADJUST always means closer to the bed - independent of the
-        // printer's physical stepper wiring. invert_z_direction only corrects
-        // the on-screen jog arrows for manual G0 moves and must not be applied
-        // here (see homing_panel.cpp).
-        bool is_up_button = (btn == zup_btn.get_container());
-        const char *sign = is_up_button ? "+" : "-";
-
-        spdlog::trace("clicked z-offset {}{}", sign, step);
-        ws.gcode_script(fmt::format("SET_GCODE_OFFSET Z_ADJUST={}{} MOVE=1", sign, step));
+        ZSave::adjust(ws, btn == zup_btn.get_container(), step);
 
       } catch (const std::exception &ex) {
         spdlog::error("Error in handle_zoffset: {}", ex.what());

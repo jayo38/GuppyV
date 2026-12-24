@@ -4,7 +4,8 @@
 # de la instalada, la cambia y reinicia la pantalla. La anterior queda como
 # guppyscreen.anterior para volver atras:
 #   cp guppyscreen.anterior guppyscreen && /etc/init.d/S90guppyscreen restart
-# El progreso va a /tmp/guppyv_update.status ("porcentaje texto", -1 = error),
+# El progreso va a /tmp/guppyv_update.status ("porcentaje texto"; -1 = error,
+# -3 = sin red, -4 = hay red pero no internet: la pantalla ofrece ir a la WiFi),
 # que la pantalla lee para pintar la barra.
 REPO=jayo38/GuppyV
 BASE="https://github.com/$REPO/releases/latest/download"
@@ -15,11 +16,35 @@ cd "$DIR" || exit 1
 st() { echo "$1 $2" > "$STATUS"; echo "$2"; }
 fail() { st -1 "$1"; rm -f guppyscreen.descarga; exit 1; }
 
+# Algo de la red ha fallado: dice que es y sale. Vuelve si internet funciona.
+# Solo cuentan las tarjetas de verdad (no tailscale0, docker0...) con cable o WiFi
+# conectada y una direccion (toda la que tiene direccion sale en /proc/net/route).
+check_net() {
+  LINK=
+  for i in $(awk 'NR>1 {print $1}' /proc/net/route 2>/dev/null | sort -u); do
+    [ -e "/sys/class/net/$i/device" ] || continue
+    [ "$(cat "/sys/class/net/$i/carrier" 2>/dev/null)" = 1 ] || continue
+    if [ -d "/sys/class/net/$i/wireless" ] || [ -e "/sys/class/net/$i/phy80211" ]; then LINK="Wi-Fi"; break; fi
+    LINK="Network"
+  done
+  CODE=
+  if [ -z "$LINK" ]; then
+    CODE=-3; MSG="No Wi-Fi. Connect to a network and try again."
+  elif ! curl -fsS --connect-timeout 6 -m 10 http://deb.debian.org/debian/README 2>/dev/null | grep -qi debian; then
+    CODE=-4; MSG="$LINK connected, but no internet. Check your router or choose another network."
+  fi
+  [ -z "$CODE" ] && return
+  st $CODE "$MSG"; rm -f guppyscreen.descarga update.sh.descarga; exit 1
+}
+
 echo "$(date) GuppyV update: $BASE"
-st 2 "Checking GitHub..."
+command -v curl >/dev/null || fail "curl is not installed"
+st 1 "Checking the connection..."
 
 # Tag de la ultima release (vX.Y.Z), para que Moonraker/Mainsail vean la version.
-TAG=$(curl -fsIL --retry 2 -o /dev/null -w '%{url_effective}' "https://github.com/$REPO/releases/latest" | sed 's|.*/tag/||')
+LATEST=$(curl -fsIL --connect-timeout 8 -m 20 --retry 1 -o /dev/null -w '%{url_effective}' "https://github.com/$REPO/releases/latest") || check_net
+st 2 "Checking GitHub..."
+TAG=$(echo "$LATEST" | sed 's|.*/tag/||')
 # Moonraker vuelve a mirar actualizaciones (Mainsail muestra la version nueva al momento).
 moon() { curl -fsS -m 10 -X POST "http://127.0.0.1:7125/machine/update/refresh?name=guppyv" >/dev/null 2>&1; }
 info() {
@@ -56,7 +81,7 @@ while kill -0 $PID 2>/dev/null; do
   fi
   sleep 0.5
 done
-wait $PID || fail "Download failed"
+wait $PID || { check_net; fail "GitHub is not answering. Try again later."; }
 
 if ! head -c 4 guppyscreen.descarga | grep -q ELF; then
   fail "Downloaded file is not a binary"

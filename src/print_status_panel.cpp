@@ -2,6 +2,7 @@
 #include "quick_adjust.h"
 #include "theme_colors.h"
 #include "finetune_panel.h"
+#include "z_save.h"
 #include "state.h"
 #include "utils.h"
 #include "spdlog/spdlog.h"
@@ -411,6 +412,14 @@ PrintStatusPanel::PrintStatusPanel(KWebSocketClient &websocket_client,
   lv_obj_add_event_cb(complete_done_btn, &PrintStatusPanel::_handle_callback, LV_EVENT_CLICKED, this);
 
   ws.register_notify_update(this);
+
+  // Klipper se para o se reinicia: el ajuste se ha perdido, no hay nada que guardar
+  for (const char *m : {"notify_klippy_shutdown", "notify_klippy_disconnected"})
+    ws.register_method_callback(m, "PrintStatusPanel", [this](json &) {
+      std::lock_guard<std::mutex> lock(lv_lock);
+      z_track = false;
+      close_z_box();
+    });
 }
 
 PrintStatusPanel::~PrintStatusPanel() {
@@ -460,6 +469,77 @@ void PrintStatusPanel::show_completion(const std::string &state) {
   lv_obj_move_background(status_cont);
   lv_obj_clear_flag(complete_cont, LV_OBJ_FLAG_HIDDEN);
   lv_obj_move_foreground(complete_cont);
+}
+
+/* Con lv_lock. Mira si la Z se cambia durante la impresion. */
+void PrintStatusPanel::track_z(json &j) {
+  auto &st = j["/params/0/print_stats/state"_json_pointer];
+  const std::string s = st.is_string() ? st.template get<std::string>() : "";
+  const bool active = s == "printing" || s == "paused";
+
+  if (active && !z_track) {
+    z_track = true;
+    z_file_pos = -1.0;
+    z_screen0 = ZSave::by_screen();
+    // si la ventana de la anterior sigue sin contestar, se conserva su Z de partida
+    z_fixed = z_box != NULL;
+    close_z_box();
+  }
+
+  if (z_track && !z_fixed) {
+    // Hasta que acaba la macro de inicio, lo que cambie la Z no es del usuario,
+    // salvo lo que se toque en la pantalla.
+    z_start = ZSave::current() - (ZSave::by_screen() - z_screen0);
+    State *d = State::get_instance();
+    auto dur = d->get_data("/printer_state/print_stats/print_duration"_json_pointer);
+    auto pos = d->get_data("/printer_state/virtual_sdcard/file_position"_json_pointer);
+    if (dur.is_number() && dur.template get<double>() > 0) {   // ya ha salido filamento
+      // puede ser la purga de la propia macro: el archivo no avanza hasta que termina
+      const double p = pos.is_number() ? pos.template get<double>() : 0.0;
+      if (z_file_pos < 0) z_file_pos = p;
+      else if (p != z_file_pos) z_fixed = true;
+    }
+  }
+
+  if (!s.empty() && !active && z_track) {
+    z_track = false;
+    ask_save_z();
+  } else if (z_box != NULL && !j["/params/0/gcode_move/homing_origin"_json_pointer].is_null()) {
+    if (ZSave::is_zero(ZSave::current())) close_z_box();
+    else lv_label_set_text(lv_msgbox_get_text(z_box), z_text().c_str());
+  }
+}
+
+std::string PrintStatusPanel::z_text() {
+  return fmt::format("Before:  {:.3f} mm\nNow:  {:.3f} mm\n\nSaving restarts Klipper.\nIf not saved, it is kept until then.",
+                     ZSave::is_zero(z_start) ? 0.0 : z_start, ZSave::current());
+}
+
+void PrintStatusPanel::close_z_box() {
+  if (z_box != NULL) lv_msgbox_close(z_box);   // z_box se pone a NULL al borrarse
+}
+
+void PrintStatusPanel::ask_save_z() {
+  const double z = ZSave::current();
+  spdlog::info("print ended, z offset {:.3f} -> {:.3f}", z_start, z);
+  if (ZSave::is_zero(z - z_start) || ZSave::is_zero(z)) return;   // a 0 ya es lo guardado
+  if (ZSave::auto_saved() || ZSave::script().empty() || KUtils::is_printer_stopped()) return;
+
+  static const char *btns[] = {"Don't save", "Save", ""};
+  close_z_box();
+  z_box = lv_msgbox_create(NULL, "Save new Z offset?", z_text().c_str(), btns, false);
+  KUtils::style_lock_mbox(z_box);
+  lv_obj_add_event_cb(z_box, [](lv_event_t *e) {
+    if (lv_event_get_target(e) == lv_event_get_current_target(e))
+      ((PrintStatusPanel *)lv_event_get_user_data(e))->z_box = NULL;
+  }, LV_EVENT_DELETE, this);
+  lv_obj_add_event_cb(z_box, [](lv_event_t *e) {
+    auto *self = (PrintStatusPanel *)lv_event_get_user_data(e);
+    const uint16_t b = lv_msgbox_get_active_btn(self->z_box);
+    if (b == LV_BTNMATRIX_BTN_NONE) return;
+    self->close_z_box();
+    if (b == 1) ZSave::save(self->ws);
+  }, LV_EVENT_VALUE_CHANGED, this);
 }
 
 void PrintStatusPanel::reset() {
@@ -545,9 +625,17 @@ void PrintStatusPanel::init(json &fans) {
       mini_print_status.hide_chip();
     }
     mini_print_status.update_status(pstatus);
+    last_print_state = pstatus;
+    // GuppyV se ha abierto con la impresion ya empezada: cuenta desde ahora
+    z_track = pstatus == "printing" || pstatus == "paused";
   } else {
     mini_print_status.show();
+    z_track = false;
   }
+  close_z_box();   // tras un reinicio de Klipper el ajuste vuelve a 0
+  z_fixed = z_track;
+  z_start = ZSave::current();
+  zoffset_panel.refresh();
 
 }
 
@@ -678,6 +766,8 @@ void PrintStatusPanel::consume(json &j) {
     populate();
     foreground(); // auto move to front when print is detected
   }
+
+  track_z(j);
 
   auto& pstate = j["/params/0/print_stats/state"_json_pointer];
   if (!pstate.is_null()) {

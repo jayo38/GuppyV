@@ -315,20 +315,40 @@ void SettingPanel::handle_callback(lv_event_t *event) {
           spdlog::warn("Failed to launch GuppyV update script");
         }
         /* Dialogo con barra de progreso: update.sh escribe "pct texto" en
-         * /tmp/guppyv_update.status (pct -1 = error). Sin ese fichero (script
+         * /tmp/guppyv_update.status (pct -1 = error, -3 sin red, -4 sin internet). Sin ese fichero (script
          * antiguo) se muestra la ultima linea del log. */
         lv_obj_t *mb = lv_msgbox_create(NULL, "Update GuppyV", "Starting...", NULL, true);
         KUtils::style_lock_mbox(mb);
         lv_obj_t *txt = lv_msgbox_get_text(mb);
+        lv_obj_set_flex_flow(lv_msgbox_get_content(mb), LV_FLEX_FLOW_COLUMN);   // sin esto la barra tapa el texto
+        lv_obj_set_style_pad_row(lv_msgbox_get_content(mb), 12, 0);
         lv_obj_t *bar = lv_bar_create(lv_msgbox_get_content(mb));
         lv_obj_set_size(bar, LV_PCT(100), 14);
         lv_bar_set_range(bar, 0, 100);
         lv_obj_set_style_bg_color(bar, lv_color_hex(TC_ACCENT), LV_PART_INDICATOR);
+#ifndef OS_ANDROID
+        // solo si falla por la red
+        lv_obj_t *net = lv_btn_create(lv_msgbox_get_content(mb));
+        lv_obj_set_size(net, LV_PCT(100), 44);
+        lv_obj_set_style_bg_color(net, lv_color_hex(TC_BTN_PRIMARY), 0);
+        lv_obj_t *nl = lv_label_create(net);
+        lv_label_set_text(nl, LV_SYMBOL_WIFI "  Open Wi-Fi");
+        lv_obj_set_style_text_font(nl, &lv_font_montserrat_16, 0);
+        lv_obj_set_style_text_color(nl, lv_color_white(), 0);
+        lv_obj_center(nl);
+        lv_obj_add_flag(net, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_add_event_cb(net, [](lv_event_t *e) {
+          auto *self = (SettingPanel *)lv_event_get_user_data(e);
+          lv_obj_t *b = lv_event_get_current_target(e);
+          lv_msgbox_close_async(lv_obj_get_parent(lv_obj_get_parent(b)));   // boton > contenido > ventana
+          self->wifi_panel.foreground();
+        }, LV_EVENT_CLICKED, this);
+#endif
         lv_obj_center(mb);
         lv_timer_t *t = lv_timer_create([](lv_timer_t *tm) {
           lv_obj_t *box = (lv_obj_t *)tm->user_data;
           lv_obj_t *tx = lv_msgbox_get_text(box);
-          lv_obj_t *br = lv_obj_get_child(lv_msgbox_get_content(box), -1);
+          lv_obj_t *br = lv_obj_get_child(lv_msgbox_get_content(box), 1);   // texto, barra, boton
           char line[160] = {0};
           int pct = -2;
           if (FILE *f = std::fopen("/tmp/guppyv_update.status", "r")) {
@@ -347,6 +367,11 @@ void SettingPanel::handle_callback(lv_event_t *event) {
           }
           if (pct >= 0) lv_bar_set_value(br, pct, LV_ANIM_ON);
           lv_obj_set_style_bg_color(br, lv_color_hex(pct == -1 ? TC_DANGER : TC_ACCENT), LV_PART_INDICATOR);
+          lv_obj_t *net = lv_obj_get_child(lv_msgbox_get_content(box), 2);
+          if (net && (pct == -3 || pct == -4)) {   // sin red / con red pero sin internet
+            lv_obj_add_flag(br, LV_OBJ_FLAG_HIDDEN);
+            lv_obj_clear_flag(net, LV_OBJ_FLAG_HIDDEN);
+          }
         }, 500, mb);
         lv_obj_add_event_cb(mb, [](lv_event_t *e) {
           lv_timer_del((lv_timer_t *)lv_event_get_user_data(e));

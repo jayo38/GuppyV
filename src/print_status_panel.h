@@ -135,6 +135,18 @@ class PrintStatusPanel : public NotifyConsumer {
   json current_file;
 
   void open_adjust(lv_obj_t *metric);
+
+  // Z cambiada durante la impresion: al acabar se pregunta si se guarda
+  void track_z(json &j);
+  void ask_save_z();
+  void close_z_box();
+  std::string z_text();
+  bool z_track = false;        // hay una impresion en marcha
+  bool z_fixed = false;        // la macro de inicio ya ha acabado: z_start es firme
+  double z_start = 0.0;        // ajuste con el que empezo
+  double z_screen0 = 0.0;      // ZSave::by_screen() al empezar
+  double z_file_pos = -1.0;    // posicion en el archivo al salir el primer filamento
+  lv_obj_t *z_box = NULL;
   SpoolmanPanel *spoolman = NULL;
   std::function<void()> spool_action;
   lv_obj_t *spool_btn = NULL;

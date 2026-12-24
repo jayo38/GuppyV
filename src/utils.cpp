@@ -142,7 +142,7 @@ namespace KUtils {
   /* Forma unica de todos los emergentes: ancho comodo segun la orientacion, alto
    * segun el texto, letra grande y botones faciles de acertar. */
   static bool n_is_neutral(const char *t) {
-    for (const char *s : {"Cancel", "Back", "Wait", "No"}) if (strcmp(t, s) == 0) return true;
+    for (const char *s : {"Cancel", "Back", "Wait", "No", "Don't save"}) if (strcmp(t, s) == 0) return true;
     return false;
   }
 

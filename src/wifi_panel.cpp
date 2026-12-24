@@ -492,7 +492,7 @@ void WifiPanel::handle_row_activated(const std::string &ssid) {
     std::string signal_text = signal >= -50 ? "Excellent" : signal >= -60 ? "Good"
                              : signal >= -70 ? "Fair" : "Weak";
     std::string security_text = secured ? "Secured (WPA/WPA2)" : "Open (unsecured)";
-    auto ip = KUtils::interface_ip(KUtils::get_wifi_interface());
+    auto ip = KUtils::interface_ip(use_nm ? nm_dev : KUtils::get_wifi_interface());   // puede haber dos WiFi
     network_detail_panel.foreground(ssid, signal_text, security_text, ip);
     return;
   }

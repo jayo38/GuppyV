@@ -227,7 +227,8 @@ GuppyScreen *GuppyScreen::init(std::function<void(lv_color_t, lv_color_t)> hal_i
 #ifdef SIMULATOR
     /* Don't actually connect in simulator mode - the failing connect's
      * disconnected callback re-shows the init overlay over the mock data. */
-    spdlog::info("simulator mode - skipping printer websocket connection to {}", ws_url);
+    if (getenv("GUPPY_SIM_WS")) gs->connect_ws(ws_url);   // Moonraker de mentira
+    else spdlog::info("simulator mode - skipping printer websocket connection to {}", ws_url);
 #else
     spdlog::info("connecting to printer at {}", ws_url);
     gs->connect_ws(ws_url);
@@ -271,8 +272,10 @@ GuppyScreen *GuppyScreen::init(std::function<void(lv_color_t, lv_color_t)> hal_i
 #ifdef SIMULATOR
   /* No Moonraker in simulator mode - hide the init overlay and fabricate
    * sensor data so the home panel renders something visible. */
-  gs->init_panel.sim_hide();
-  gs->main_panel.sim_setup_mock_data();
+  if (getenv("GUPPY_SIM_WS") == NULL) {
+    gs->init_panel.sim_hide();
+    gs->main_panel.sim_setup_mock_data();
+  }
   if (getenv("GUPPY_TOAST_DEMO")) {
     lv_timer_t *td = lv_timer_create([](lv_timer_t *t) {
       ((NotificationManager *)t->user_data)->sim_demo();

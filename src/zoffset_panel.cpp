@@ -1,4 +1,5 @@
 #include "zoffset_panel.h"
+#include "z_save.h"
 #include "portrait_ui.h"
 #include "theme_colors.h"
 #include "state.h"
@@ -13,8 +14,9 @@ ZOffsetPanel::ZOffsetPanel(KWebSocketClient &websocket_client, std::mutex &l)
   , up_btn(lv_btn_create(panel_cont))
   , down_btn(lv_btn_create(panel_cont))
   , reset_btn(lv_btn_create(panel_cont))
-  , auto_save_hint(lv_label_create(panel_cont))
+  , hint(lv_label_create(panel_cont))
   , back_btn(lv_btn_create(panel_cont))
+  , save_btn(lv_btn_create(panel_cont))
   , step_selector(panel_cont, "Step (mm)", {"0.001", "0.005", "0.01", "0.025", "0.05", ""}, 2,
       &ZOffsetPanel::_handle_callback, this)
 {
@@ -33,6 +35,9 @@ ZOffsetPanel::ZOffsetPanel(KWebSocketClient &websocket_client, std::mutex &l)
   lv_obj_set_style_text_font(title, &lv_font_montserrat_18, 0);
   lv_obj_set_style_text_color(title, lv_color_hex(TC_TITLE), 0);
   lv_obj_move_to_index(title, 0);
+
+  lv_obj_t *what = pui_label(panel_cont, "Live adjustment", &lv_font_montserrat_12, TC_TEXT2);
+  lv_obj_move_to_index(what, 1);
 
   // big live readout, in a card
   lv_obj_set_width(value_label, LV_PCT(94));
@@ -71,16 +76,13 @@ ZOffsetPanel::ZOffsetPanel(KWebSocketClient &websocket_client, std::mutex &l)
 
   lv_obj_set_width(step_selector.get_container(), LV_PCT(94));
 
-  // the Helper Script's Save Z-Offset macros persist every adjustment to
-  // variables.cfg automatically, so there is no Save button - just say so.
-  lv_label_set_text(auto_save_hint, LV_SYMBOL_OK "  Adjustments are saved automatically");
-  lv_label_set_long_mode(auto_save_hint, LV_LABEL_LONG_WRAP);
-  lv_obj_set_width(auto_save_hint, LV_PCT(94));
-  lv_obj_set_style_text_align(auto_save_hint, LV_TEXT_ALIGN_CENTER, 0);
-  lv_obj_set_style_text_font(auto_save_hint, &lv_font_montserrat_14, 0);
-  lv_obj_set_style_text_color(auto_save_hint, lv_color_hex(TC_MUTED), 0);
+  lv_label_set_long_mode(hint, LV_LABEL_LONG_WRAP);
+  lv_obj_set_width(hint, LV_PCT(94));
+  lv_obj_set_style_text_align(hint, LV_TEXT_ALIGN_CENTER, 0);
+  lv_obj_set_style_text_font(hint, &lv_font_montserrat_12, 0);
+  lv_obj_move_to_index(hint, lv_obj_get_index(value_label) + 1);
 
-  // bottom row: Reset | Back
+  // bottom row: Back | Reset | Save
   lv_obj_t *bottom = lv_obj_create(panel_cont);
   lv_obj_set_width(bottom, LV_PCT(94));
   lv_obj_set_height(bottom, LV_SIZE_CONTENT);
@@ -90,10 +92,13 @@ ZOffsetPanel::ZOffsetPanel(KWebSocketClient &websocket_client, std::mutex &l)
   lv_obj_set_style_border_width(bottom, 0, 0);
   lv_obj_set_flex_flow(bottom, LV_FLEX_FLOW_ROW);
 
-  // the two buttons were created as children of panel_cont so the members stay
-  // simple; move them into the bottom row now and size them evenly.
-  lv_obj_set_parent(reset_btn, bottom);
-  lv_obj_set_parent(back_btn, bottom);
+  lv_obj_set_style_color_filter_opa(save_btn, LV_OPA_TRANSP, LV_STATE_DISABLED);   // apagado sin aclararse
+  // created as children of panel_cont so the members stay simple; move them
+  // into the bottom row now and size them evenly.
+  for (lv_obj_t *b : {back_btn, reset_btn, save_btn}) {
+    lv_obj_set_parent(b, bottom);
+    lv_obj_set_style_pad_hor(b, 2, 0);
+  }
 
   auto style_action_btn = [](lv_obj_t *b, const char *txt, lv_color_t col, lv_color_t bd, lv_color_t tx) {
     lv_obj_set_flex_grow(b, 1);
@@ -109,8 +114,10 @@ ZOffsetPanel::ZOffsetPanel(KWebSocketClient &websocket_client, std::mutex &l)
     lv_obj_center(lbl);
   };
   style_action_btn(reset_btn, LV_SYMBOL_REFRESH "  Reset", lv_color_hex(TC_BTN_NEUTRAL), lv_color_hex(TC_BORDER), lv_color_hex(TC_TITLE));
-  style_action_btn(back_btn, "Done", lv_color_hex(TC_BTN_PRIMARY), lv_color_hex(TC_BTN_PRIMARY), lv_color_white());
-  for (lv_obj_t *b : {reset_btn, back_btn}) lv_obj_set_style_text_font(lv_obj_get_child(b, 0), &lv_font_montserrat_16, 0);
+  style_action_btn(back_btn, LV_SYMBOL_LEFT "  Back", lv_color_hex(TC_BTN_NEUTRAL), lv_color_hex(TC_BORDER), lv_color_hex(TC_TITLE));
+  style_action_btn(save_btn, LV_SYMBOL_SAVE "  Save", lv_color_hex(TC_BTN_PRIMARY), lv_color_hex(TC_BTN_PRIMARY), lv_color_white());
+  for (lv_obj_t *b : {back_btn, reset_btn, save_btn})
+    lv_obj_set_style_text_font(lv_obj_get_child(b, 0), ui::landscape() ? &lv_font_montserrat_16 : &lv_font_montserrat_14, 0);
 
   if (ui::landscape()) {   // valor y paso a la izquierda; subir y bajar, grandes, a la derecha
     static lv_coord_t zc[] = {LV_GRID_FR(5), LV_GRID_FR(4), LV_GRID_TEMPLATE_LAST};
@@ -124,14 +131,11 @@ ZOffsetPanel::ZOffsetPanel(KWebSocketClient &websocket_client, std::mutex &l)
     lv_obj_set_style_pad_all(card, 0, 0);
     lv_obj_set_flex_flow(card, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_flex_align(card, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    for (lv_obj_t *o : {value_label, auto_save_hint}) {
-      lv_obj_set_parent(o, card);
-      lv_obj_set_width(o, LV_PCT(96));
-    }
+    for (lv_obj_t *o : {what, value_label, hint}) lv_obj_set_parent(o, card);
+    for (lv_obj_t *o : {value_label, hint}) lv_obj_set_width(o, LV_PCT(96));
     lv_obj_set_style_border_width(value_label, 0, 0);
     lv_obj_set_style_pad_ver(value_label, 6, 0);
     lv_obj_set_style_text_font(value_label, &lv_font_montserrat_36, 0);
-    lv_obj_set_style_text_font(auto_save_hint, &lv_font_montserrat_12, 0);
     const char *names[] = {LV_SYMBOL_UP "\nRaise\nfarther from bed", LV_SYMBOL_DOWN "\nLower\ncloser to bed"};
     lv_obj_t *dirs[] = {up_btn, down_btn};
     lv_obj_t *col = lv_obj_create(panel_cont);
@@ -151,11 +155,12 @@ ZOffsetPanel::ZOffsetPanel(KWebSocketClient &websocket_client, std::mutex &l)
     lv_obj_set_grid_cell(col, LV_GRID_ALIGN_STRETCH, 1, 1, LV_GRID_ALIGN_STRETCH, 1, 2);
     lv_obj_set_height(bottom, 50);
     lv_obj_set_style_pad_column(bottom, 10, 0);
-    for (lv_obj_t *b : {reset_btn, back_btn}) lv_obj_set_height(b, 50);
+    for (lv_obj_t *b : {back_btn, reset_btn, save_btn}) lv_obj_set_height(b, 50);
     lv_obj_set_grid_cell(bottom, LV_GRID_ALIGN_STRETCH, 0, 2, LV_GRID_ALIGN_STRETCH, 3, 1);
   }
   lv_obj_add_event_cb(reset_btn, &ZOffsetPanel::_handle_callback, LV_EVENT_CLICKED, this);
   lv_obj_add_event_cb(back_btn, &ZOffsetPanel::_handle_callback, LV_EVENT_CLICKED, this);
+  lv_obj_add_event_cb(save_btn, &ZOffsetPanel::_handle_callback, LV_EVENT_CLICKED, this);
 
   ws.register_notify_update(this);
 }
@@ -168,14 +173,30 @@ ZOffsetPanel::~ZOffsetPanel() {
   ws.unregister_notify_update(this);
 }
 
-double ZOffsetPanel::cur_offset() {
-  auto v = State::get_instance()->get_data(
-    "/printer_state/gcode_move/homing_origin/2"_json_pointer);
-  return v.is_number() ? v.template get<double>() : 0.0;
-}
+void ZOffsetPanel::refresh() {
+  const double z = ZSave::current();
+  const bool zero = ZSave::is_zero(z), automatic = ZSave::auto_saved(), printing = KUtils::is_printing();
+  lv_label_set_text(value_label, fmt::format("{:+.3f} mm", zero ? 0.0 : z).c_str() + (zero ? 1 : 0));
 
-void ZOffsetPanel::update_value(double z) {
-  lv_label_set_text(value_label, fmt::format("{:.3f} mm", z).c_str());
+  const char *txt = "Added to the Z offset saved in the printer";
+  uint32_t col = TC_MUTED;
+  if (automatic) {
+    txt = LV_SYMBOL_OK "  Adjustments are saved automatically";
+  } else if (!zero) {
+    txt = printing ? "Not saved: you can save it when the print ends" : "Not saved: lost when Klipper restarts";
+    col = TC_WARN;
+  }
+  lv_label_set_text(hint, txt);
+  lv_obj_set_style_text_color(hint, lv_color_hex(col), 0);
+
+  if (automatic) lv_obj_add_flag(save_btn, LV_OBJ_FLAG_HIDDEN);
+  else lv_obj_clear_flag(save_btn, LV_OBJ_FLAG_HIDDEN);
+  const bool can = !zero && !printing && !ZSave::script().empty();
+  if (can) lv_obj_clear_state(save_btn, LV_STATE_DISABLED);
+  else lv_obj_add_state(save_btn, LV_STATE_DISABLED);
+  lv_obj_set_style_bg_color(save_btn, lv_color_hex(can ? TC_BTN_PRIMARY : TC_CARD), 0);
+  lv_obj_set_style_border_color(save_btn, lv_color_hex(can ? TC_BTN_PRIMARY : TC_BORDER), 0);
+  lv_obj_set_style_text_color(lv_obj_get_child(save_btn, 0), can ? lv_color_white() : lv_color_hex(TC_MUTED), 0);
 }
 
 void ZOffsetPanel::apply_step(bool raise) {
@@ -191,24 +212,19 @@ void ZOffsetPanel::apply_step(bool raise) {
   const char *step = lv_btnmatrix_get_btn_text(step_selector.get_selector(),
     step_selector.get_selected_idx());
 
-  // SET_GCODE_OFFSET operates in Klipper's normalized gcode frame, where
-  // negative Z_ADJUST always means closer to the bed - independent of the
-  // printer's physical stepper wiring. invert_z_direction only corrects the
-  // on-screen jog arrows for manual G0 moves (see homing_panel.cpp) and must
-  // not be applied here.
-  const char *sign = raise ? "+" : "-";
-  ws.gcode_script(fmt::format("SET_GCODE_OFFSET Z_ADJUST={}{} MOVE=1", sign, step));
+  ZSave::adjust(ws, raise, step);
 }
 
 void ZOffsetPanel::foreground() {
-  update_value(cur_offset());
+  refresh();
   lv_obj_move_foreground(panel_cont);
 }
 
 void ZOffsetPanel::consume(json &j) {
   std::lock_guard<std::mutex> lock(lv_lock);
-  auto v = j["/params/0/gcode_move/homing_origin/2"_json_pointer];
-  if (v.is_number()) update_value(v.template get<double>());
+  // State ya esta al dia: recibe cada aviso antes que los paneles
+  if (!j["/params/0/gcode_move/homing_origin"_json_pointer].is_null()
+      || !j["/params/0/print_stats/state"_json_pointer].is_null()) refresh();
 }
 
 void ZOffsetPanel::handle_callback(lv_event_t *e) {
@@ -234,7 +250,9 @@ void ZOffsetPanel::handle_callback(lv_event_t *e) {
       KUtils::show_homing_prompt(ws);
       return;
     }
-    KUtils::confirm("Reset the Z-offset to 0?", [this]() { ws.gcode_script("SET_GCODE_OFFSET Z=0 MOVE=1"); });
+    KUtils::confirm("Reset the Z-offset to 0?", [this]() { ZSave::reset(ws); });
+  } else if (btn == save_btn) {
+    KUtils::confirm("Save this Z offset?\nKlipper will restart.", [this]() { ZSave::save(ws); });
   } else if (btn == back_btn) {
     lv_obj_move_background(panel_cont);
   }
