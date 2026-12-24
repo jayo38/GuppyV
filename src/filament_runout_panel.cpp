@@ -73,17 +73,30 @@ std::string FilamentRunoutPanel::idle_text() const {
   return where + (mode == PAUSED ? "The print is paused." : "The print is still running.");
 }
 
-void FilamentRunoutPanel::show() {
+void FilamentRunoutPanel::show(bool klipper_pauses) {
   if (mbox != NULL) return;
   mode = KUtils::is_paused() ? PAUSED : RUNNING;
-  pausing = false;
-  mbox = lv_msgbox_create(NULL, "No filament", idle_text().c_str(),
-    mode == PAUSED ? BTNS_PAUSED : BTNS_RUNNING, false);
+  pausing = klipper_pauses && mode == RUNNING;
+  mbox = lv_msgbox_create(NULL, "No filament", pausing ? "Pausing..." : idle_text().c_str(),
+    mode == PAUSED || pausing ? BTNS_PAUSED : BTNS_RUNNING, false);
   KUtils::style_lock_mbox(mbox);
   style_btns(mbox, 100);
   lv_obj_add_event_cb(mbox, [](lv_event_t *e) {
     ((FilamentRunoutPanel *)lv_event_get_user_data(e))->handle_btn();
   }, LV_EVENT_VALUE_CHANGED, this);
+
+  if (pausing) {
+    lv_obj_add_state(lv_msgbox_get_btns(mbox), LV_STATE_DISABLED);
+    pause_timeout = lv_timer_create([](lv_timer_t *tm) {
+      auto *self = (FilamentRunoutPanel *)tm->user_data;
+      self->pause_timeout = NULL;   // LVGL borra solo este temporizador
+      self->pausing = false;
+      if (self->mbox != NULL && !KUtils::is_paused())
+        lv_btnmatrix_set_map(lv_msgbox_get_btns(self->mbox), BTNS_RUNNING);
+      self->refresh();
+    }, 15000, this);
+    lv_timer_set_repeat_count(pause_timeout, 1);
+  }
 
   // el titulo deja sitio a la X
   lv_obj_t *title = ((lv_msgbox_t *)mbox)->title;
@@ -109,7 +122,14 @@ void FilamentRunoutPanel::show() {
   }, LV_EVENT_CLICKED, this);
 }
 
+void FilamentRunoutPanel::stop_pause_timeout() {
+  if (pause_timeout == NULL) return;
+  lv_timer_del(pause_timeout);
+  pause_timeout = NULL;
+}
+
 void FilamentRunoutPanel::close() {
+  stop_pause_timeout();
   load_stop = true;      // el siguiente trozo ya no sale
   load_active = false;
   cancelling = false;
@@ -129,7 +149,7 @@ void FilamentRunoutPanel::close() {
 }
 
 void FilamentRunoutPanel::dismiss() {
-  quiet = mode == PAUSED ? THIS_PAUSE : THIS_PRINT;
+  quiet = mode == PAUSED || pause_timeout != NULL ? THIS_PAUSE : THIS_PRINT;
   close();
 }
 
@@ -147,6 +167,7 @@ void FilamentRunoutPanel::refresh() {
   if (now != mode) {
     mode = now;
     pausing = false;
+    stop_pause_timeout();
     load_active = false;
     load_stop = true;
     lv_btnmatrix_set_map(lv_msgbox_get_btns(mbox), mode == PAUSED ? BTNS_PAUSED : BTNS_RUNNING);
@@ -207,7 +228,8 @@ void FilamentRunoutPanel::consume(json &j) {
   if (pending_m600_fallback && is_prompt_visible_fn()) pending_m600_fallback = false;
 
   bool runout = false;
-  const bool changed = FilamentSensors::apply(st, runout);
+  bool pauses = false;
+  const bool changed = FilamentSensors::apply(st, runout, pauses);
   if (!changed && !(st.is_object() && st.contains("print_stats"))) return;
 
   if (!KUtils::is_printing()) {   // ni imprimiendo ni en pausa
@@ -223,7 +245,7 @@ void FilamentRunoutPanel::consume(json &j) {
     auto mmu = State::get_instance()->get_data("/printer_state/mmu/enabled"_json_pointer);
     if (mmu.is_boolean() && mmu.get<bool>()) return;
     if (has_m600_macro) pending_m600_fallback = true;
-    else show();
+    else show(pauses);
     return;
   }
   refresh();

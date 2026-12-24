@@ -43,7 +43,7 @@ MainPanel::MainPanel(KWebSocketClient &websocket,
   , fan_panel(ws, lock)
   , led_panel(ws, lock)
   , preheat_panel(ws)
-  , tabview(lv_tabview_create(lv_scr_act(), ui::landscape() ? LV_DIR_LEFT : LV_DIR_BOTTOM, ui::landscape() ? 62 : 52))
+  , tabview(lv_tabview_create(lv_scr_act(), ui::landscape() ? LV_DIR_LEFT : LV_DIR_BOTTOM, ui::landscape() ? ui::rail() : 52))
   , main_tab(lv_tabview_add_tab(tabview, ui::modern() ? " " : HOME_SYMBOL))
   , macros_tab(lv_tabview_add_tab(tabview, ui::modern() ? " " : MACROS_SYMBOL))
   , macros_panel(ws, lock, macros_tab, [this]() { show_console(); })
@@ -207,31 +207,36 @@ void MainPanel::create_panel() {
     // horizontal: barra a la izquierda con las cinco pestanas y STOP abajo.
     // vertical: cinco casillas; STOP tapa la del centro (Console), que se abre desde Settings
     const lv_coord_t tab_len = land ? ui::height() / 6 : (ui::width() - 2) / 5;
+    // horizontal: icono y letra tan grandes como deje el alto de la casilla
+    const int rail = ui::rail();
+    const int ic_sz = !land ? 22 : tab_len >= 58 ? 30 : tab_len >= 50 ? 26 : 22;
+    const lv_font_t *tab_font = ic_sz == 30 ? &lv_font_montserrat_14 : ic_sz == 26 ? &lv_font_montserrat_12 : &lv_font_montserrat_10;
+    const int block = ic_sz + 4 + lv_font_get_line_height(tab_font);
     if (land) lv_obj_set_style_pad_bottom(tab_btns, ui::height() - 5 * tab_len, LV_PART_MAIN);
     else      lv_btnmatrix_set_btn_ctrl(tab_btns, 2, LV_BTNMATRIX_CTRL_DISABLED);
     for (int i = 0; i < 5; i++) {
       if (!land && i == 2) continue;
       int cx = 1 + i * tab_len;
-      const int cy = i * tab_len + (tab_len - 40) / 2;
+      const int cy = i * tab_len + (tab_len - block) / 2;
       lv_obj_t *bar = lv_obj_create(tab_btns);
       lv_obj_add_flag(bar, LV_OBJ_FLAG_FLOATING);
       lv_obj_clear_flag(bar, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
-      if (land) lv_obj_set_size(bar, 3, 34); else lv_obj_set_size(bar, 30, 2);
+      if (land) lv_obj_set_size(bar, 4, block - 4); else lv_obj_set_size(bar, 30, 2);
       lv_obj_set_style_radius(bar, 1, 0);
       lv_obj_set_style_border_width(bar, 0, 0);
       lv_obj_set_style_pad_all(bar, 0, 0);
       lv_obj_set_style_bg_color(bar, lv_color_hex(TC_ACCENT), 0);
       lv_obj_set_style_bg_opa(bar, LV_OPA_COVER, 0);
-      if (land) lv_obj_align(bar, LV_ALIGN_TOP_LEFT, 0, cy + 3);
+      if (land) lv_obj_align(bar, LV_ALIGN_TOP_LEFT, 0, cy + 2);
       else lv_obj_align(bar, LV_ALIGN_TOP_LEFT, cx + (tab_len - 30) / 2, 0);
       tab_bars[i] = bar;
 
       lv_obj_t *ic = lv_img_create(tab_btns);
       lv_obj_add_flag(ic, LV_OBJ_FLAG_FLOATING);
       lv_obj_clear_flag(ic, LV_OBJ_FLAG_CLICKABLE);
-      lv_img_set_src(ic, icons[i]);
+      (lv_img_set_src)(ic, ui::img_at(icons[i], ic_sz));
       lv_obj_set_style_img_recolor_opa(ic, LV_OPA_COVER, 0);
-      if (land) lv_obj_align(ic, LV_ALIGN_TOP_LEFT, 20, cy);
+      if (land) lv_obj_align(ic, LV_ALIGN_TOP_LEFT, (rail - ic_sz) / 2, cy);
       else lv_obj_align(ic, LV_ALIGN_TOP_LEFT, cx + (tab_len - 22) / 2, 9);
       tab_icons[i] = ic;
 
@@ -239,10 +244,10 @@ void MainPanel::create_panel() {
       lv_obj_add_flag(l, LV_OBJ_FLAG_FLOATING);
       lv_obj_clear_flag(l, LV_OBJ_FLAG_CLICKABLE);
       lv_label_set_text(l, names[i]);
-      lv_obj_set_width(l, land ? 62 : tab_len);
+      lv_obj_set_width(l, land ? rail : tab_len);
       lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
-      lv_obj_set_style_text_font(l, &lv_font_montserrat_10, 0);
-      if (land) lv_obj_align(l, LV_ALIGN_TOP_LEFT, 0, cy + 26);
+      lv_obj_set_style_text_font(l, tab_font, 0);
+      if (land) lv_obj_align(l, LV_ALIGN_TOP_LEFT, 0, cy + ic_sz + 4);
       else lv_obj_align(l, LV_ALIGN_BOTTOM_LEFT, cx, -5);
       tab_labels[i] = l;
     }
@@ -251,7 +256,7 @@ void MainPanel::create_panel() {
     lv_obj_t *stop = lv_btn_create(tab_btns);
     stop_btn = stop;
     lv_obj_add_flag(stop, LV_OBJ_FLAG_FLOATING);
-    lv_obj_set_size(stop, land ? 50 : tab_len - 4, land ? std::min<int>(tab_len - 8, 56) : 42);
+    lv_obj_set_size(stop, land ? rail - 12 : tab_len - 4, land ? std::min<int>(tab_len - 8, 56) : 42);
     if (land) lv_obj_align(stop, LV_ALIGN_TOP_LEFT, 6, 5 * tab_len + (tab_len - std::min<int>(tab_len - 8, 56)) / 2);
     else      lv_obj_align(stop, LV_ALIGN_TOP_MID, 0, 4);
     lv_obj_set_style_radius(stop, 10, 0);
@@ -261,16 +266,15 @@ void MainPanel::create_panel() {
     lv_obj_set_style_border_width(stop, 1, 0);
     lv_obj_set_style_border_color(stop, lv_color_hex(TC_DANGER), 0);
     lv_obj_t *si = lv_img_create(stop);
-    lv_img_set_src(si, &emergency);
-    lv_img_set_zoom(si, 256 * 22 / emergency.header.w);
+    (lv_img_set_src)(si, ui::img_at(&emergency, ic_sz == 30 ? 26 : 22));
     lv_obj_set_style_img_recolor(si, lv_color_white(), 0);
     lv_obj_set_style_img_recolor_opa(si, LV_OPA_COVER, 0);
-    lv_obj_align(si, LV_ALIGN_CENTER, 0, -7);
+    lv_obj_align(si, LV_ALIGN_CENTER, 0, ic_sz == 30 ? -9 : -7);
     lv_obj_t *sl = lv_label_create(stop);
     lv_label_set_text(sl, "STOP");
-    lv_obj_set_style_text_font(sl, land ? &lv_font_montserrat_12 : &lv_font_montserrat_10, 0);
+    lv_obj_set_style_text_font(sl, ic_sz == 30 ? &lv_font_montserrat_14 : land ? &lv_font_montserrat_12 : &lv_font_montserrat_10, 0);
     lv_obj_set_style_text_color(sl, lv_color_white(), 0);
-    lv_obj_align(sl, LV_ALIGN_CENTER, 0, 12);
+    lv_obj_align(sl, LV_ALIGN_CENTER, 0, ic_sz == 30 ? 14 : 12);
     lv_obj_add_event_cb(stop, [](lv_event_t *e) {
       KUtils::emergency_stop(((MainPanel *)lv_event_get_user_data(e))->ws);
     }, LV_EVENT_CLICKED, this);

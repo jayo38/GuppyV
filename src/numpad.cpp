@@ -31,7 +31,7 @@ Numpad::Numpad(lv_obj_t *parent)
     lv_obj_set_style_bg_color(edit_cont, lv_color_hex(TC_BG), 0);
     lv_obj_set_style_bg_opa(edit_cont, LV_OPA_COVER, 0);
     if (ui::landscape() || ui::roomy()) {   // sobra ancho: tarjeta compacta que deja ver el resto
-      const int w = ui::landscape() ? std::max(200, (ui::width() - 62) / 2 + 2) : 270;
+      const int w = ui::landscape() ? std::max(200, (ui::width() - ui::rail()) / 2 + 2) : 270;
       lv_obj_set_size(edit_cont, w, ui::landscape() ? ui::height() : std::min<int>(ui::height() - 16, 320));
       if (ui::landscape()) lv_obj_align(edit_cont, LV_ALIGN_RIGHT_MID, 8, 0);   // todo el lado derecho
       else lv_obj_align(edit_cont, LV_ALIGN_CENTER, 0, 0);

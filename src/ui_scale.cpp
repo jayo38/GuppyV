@@ -27,6 +27,8 @@ bool landscape() { return W >= H; }
 bool roomy() { return !landscape() && width() >= 320 && height() >= 460; }
 lv_coord_t width() { return (lv_coord_t)lround(W / S); }
 lv_coord_t height() { return (lv_coord_t)lround(H / S); }
+// lo que sobra de ancho se lo lleva la barra; en pantallas justas (480) casi como antes
+lv_coord_t rail() { return std::min(88, std::max(66, width() - 528)); }
 
 lv_coord_t px(lv_coord_t v) {
   // los valores especiales (%, contenido, FR, circulo) quedan fuera de este rango
@@ -117,10 +119,13 @@ const lv_font_t *font(const lv_font_t *f) {
 }
 
 /* Copia ampliada de un icono (bilineal con el color ponderado por la opacidad) */
-static const lv_img_dsc_t *scaled(const lv_img_dsc_t *src) {
-  static std::map<const lv_img_dsc_t *, const lv_img_dsc_t *> done;
-  auto it = done.find(src);
-  if (it != done.end()) return it->second;
+static const lv_img_dsc_t *scaled(const lv_img_dsc_t *src, double S) {
+  static std::map<std::pair<const lv_img_dsc_t *, int>, const lv_img_dsc_t *> all;
+  static std::map<const lv_img_dsc_t *, bool> copies;
+  if (copies.count(src)) return src;   // volver a pasar una copia no la amplia otra vez
+  const std::pair<const lv_img_dsc_t *, int> key(src, (int)lround(S * 1000));
+  auto it = all.find(key);
+  if (it != all.end()) return it->second;
 
   const uint8_t cf = src->header.cf;
   int color = -1;   // bytes de color por pixel; el ultimo byte es la opacidad
@@ -128,7 +133,7 @@ static const lv_img_dsc_t *scaled(const lv_img_dsc_t *src) {
   else if (cf == LV_IMG_CF_ALPHA_8BIT) color = 0;
   const int bpp = color + 1;
   const int sw = src->header.w, sh = src->header.h;
-  if (color < 0 || color == 2 || (int)src->data_size < sw * sh * bpp) return done[src] = src;
+  if (color < 0 || color == 2 || (int)src->data_size < sw * sh * bpp) return all[key] = src;
 
   const int dw = std::max(1L, lround(sw * S)), dh = std::max(1L, lround(sh * S));
   uint8_t *out = (uint8_t *)malloc(dw * dh * bpp);
@@ -153,7 +158,7 @@ static const lv_img_dsc_t *scaled(const lv_img_dsc_t *src) {
         d[c] = a > 0 ? (uint8_t)std::min(255L, lround(v / a)) : 0;
       }
       // la ampliacion emborrona el borde: se le devuelve algo de contraste
-      d[color] = (uint8_t)std::min(255.0, std::max(0.0, (a - 127.5) * std::min(S, 1.8) + 127.5));
+      d[color] = (uint8_t)std::min(255.0, std::max(0.0, (a - 127.5) * std::min(std::max(S, 1.0), 1.8) + 127.5));
     }
   }
   lv_img_dsc_t *n = new lv_img_dsc_t(*src);
@@ -161,14 +166,20 @@ static const lv_img_dsc_t *scaled(const lv_img_dsc_t *src) {
   n->header.h = dh;
   n->data_size = dw * dh * bpp;
   n->data = out;
-  done[src] = n;
-  done[n] = n;   // volver a pasar una copia no la amplia otra vez
+  all[key] = n;
+  copies[n] = true;
   return n;
 }
 
 const void *img(const void *src) {
   if (S == 1.0 || src == NULL || lv_img_src_get_type(src) != LV_IMG_SRC_VARIABLE) return src;
-  return scaled((const lv_img_dsc_t *)src);
+  return scaled((const lv_img_dsc_t *)src, S);
+}
+
+const void *img_at(const void *src, int size) {
+  const lv_img_dsc_t *i = (const lv_img_dsc_t *)src;
+  const double k = size * S / i->header.w;
+  return k == 1.0 ? src : scaled(i, k);
 }
 
 const lv_coord_t *grid(const lv_coord_t *dsc) {

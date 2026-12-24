@@ -22,9 +22,12 @@ namespace ui {
   constexpr bool modern() { return true; }
   lv_coord_t width();                  // tamano en medidas de diseno
   lv_coord_t height();
+  lv_coord_t rail();                   // ancho de la barra lateral (horizontal)
   lv_coord_t px(lv_coord_t v);         // deja igual LV_PCT, LV_SIZE_CONTENT, LV_GRID_FR...
   const lv_font_t *font(const lv_font_t *f);
   const void *img(const void *src);    // icono escalado (guardado en memoria)
+  // Icono de la medida de diseno pedida. Ya es real: (lv_img_set_src)(obj, ...)
+  const void *img_at(const void *src, int size);
   const lv_coord_t *grid(const lv_coord_t *dsc);
 
   inline void set_size(lv_obj_t *o, lv_coord_t w, lv_coord_t h) { lv_obj_set_size(o, px(w), px(h)); }

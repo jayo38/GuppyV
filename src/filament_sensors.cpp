@@ -53,9 +53,19 @@ void load() {
   if (changed) changed();
 }
 
-bool apply(json &status, bool &runout) {
+// configfile/settings trae tambien los valores por defecto, con las secciones en minusculas
+static bool pauses_alone(const FilamentSensor &s) {
+  std::string key = s.key;
+  std::transform(key.begin(), key.end(), key.begin(), [](unsigned char c) { return std::tolower(c); });
+  auto cfg = State::get_instance()->get_data("/printer_state/configfile/settings"_json_pointer);
+  if (!cfg.is_object() || !cfg.contains(key) || !cfg[key].is_object()) return false;
+  auto it = cfg[key].find("pause_on_runout");
+  return it != cfg[key].end() && it->is_boolean() && it->get<bool>();
+}
+
+bool apply(json &status, bool &runout, bool &pauses) {
   bool any = false;
-  runout = false;
+  runout = pauses = false;
   if (!status.is_object()) return false;
   for (auto &s : list) {
     auto it = status.find(s.key);
@@ -63,7 +73,10 @@ bool apply(json &status, bool &runout) {
     const bool had = s.detected;
     if (!read(s, *it)) continue;
     any = true;
-    if (had && s.missing()) runout = true;
+    if (had && s.missing()) {
+      runout = true;
+      if (pauses_alone(s)) pauses = true;
+    }
   }
   if (any && changed) changed();
   return any;

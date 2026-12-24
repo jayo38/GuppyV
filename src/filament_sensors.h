@@ -25,7 +25,8 @@ namespace FilamentSensors {
 const std::vector<FilamentSensor> &all();
 void load();                  // lista completa, al conectar
 // Aplica un notify_status_update. runout: alguno encendido acaba de quedarse sin filamento
-bool apply(json &status, bool &runout);
+// pauses: ese sensor lleva pause_on_runout, Klipper pausa solo
+bool apply(json &status, bool &runout, bool &pauses);
 const FilamentSensor *first_missing();
 int watched();                // cuantos dicen si hay filamento
 void on_change(std::function<void()> cb);

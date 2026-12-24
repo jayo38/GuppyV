@@ -51,7 +51,7 @@ pause_on_runout: False
 **Does the print pause?** Klipper decides that, not GuppyV:
 
 - `pause_on_runout: False`: the warning appears and **the printer keeps printing**, even if nobody touches the screen.
-- `pause_on_runout: True`: Klipper pauses. This is what it does if you leave the line out.
+- `pause_on_runout: True`: Klipper pauses. This is what it does if you leave the line out. The paused window comes up straight away, with its buttons off until the printer stops.
 
 **The buttons:**
 

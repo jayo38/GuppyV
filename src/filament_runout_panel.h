@@ -13,6 +13,8 @@
  * decide si pausa (pause_on_runout); la ventana se adapta a lo que haga:
  *   imprimiendo: Keep printing / Pause / Cancel print
  *   en pausa:    Load (o Stop) / Resume / Cancel print
+ * Con pause_on_runout Klipper avisa del filamento un poco antes que de la pausa:
+ * sale ya la de pausa, con los botones apagados hasta que este parada.
  * Nunca obliga a nada: la X la cierra, y sin filamento tambien se puede seguir.
  *
  * Con la macro M600 (Creality), es ella quien pausa y pregunta: aqui solo se
@@ -34,8 +36,9 @@ class FilamentRunoutPanel : public NotifyConsumer {
   enum Mode { RUNNING, PAUSED };
   enum Quiet { NO, THIS_PAUSE, THIS_PRINT };
 
-  void show();
+  void show(bool klipper_pauses = false);
   void close();
+  void stop_pause_timeout();
   void dismiss();                    // la X
   void refresh();                    // botones y texto segun imprima o este en pausa
   void handle_btn();
@@ -56,6 +59,7 @@ class FilamentRunoutPanel : public NotifyConsumer {
   Mode mode = RUNNING;
   Quiet quiet = NO;
   bool pausing = false;
+  lv_timer_t *pause_timeout = NULL;  // si Klipper no llega a pausar, se pregunta
 
   bool has_m600_macro = false;
   bool pending_m600_fallback = false;
