@@ -1,0 +1,93 @@
+# GuppyV guide: features and tips
+
+English | [Español](GUIA.md) · [Back to the README](../README.md)
+
+The things that are not always obvious at first sight.
+
+- [Things that only show up if you have them](#things-that-only-show-up-if-you-have-them)
+- [Press and hold](#press-and-hold)
+- [While printing](#while-printing)
+- [Filament runout warning](#filament-runout-warning)
+- [Extrude, Load and Unload](#extrude-load-and-unload)
+- [MMU (Happy Hare)](#mmu-happy-hare)
+- [More tips](#more-tips)
+
+## Things that only show up if you have them
+
+GuppyV shows what is in your configuration. If something is missing, this is usually why:
+
+| Feature | Needs |
+|---|---|
+| Filament warning and sensor row in Extrude | `[filament_switch_sensor ...]` or `[filament_motion_sensor ...]` in `printer.cfg` |
+| MMU panel | Happy Hare |
+| Choosing a spool | Spoolman enabled in Moonraker |
+| Measuring the bed screws | `[screws_tilt_adjust]` |
+| Excluding objects while printing | `[exclude_object]` and a G-code with labeled objects |
+| Cold extrusion | Kalico (mainline Klipper refuses it) |
+
+## Press and hold
+
+| Where | What it does |
+|---|---|
+| An **MMU** gate, or Bypass | Opens its editor. A short tap selects it |
+| **−** and **+** when changing a value or editing Preheat | Keeps changing while you hold |
+| **−** and **+** in the 3D bed mesh | Flattens or exaggerates the relief. A short tap zooms |
+
+## While printing
+
+- **Touch a value to change it:** nozzle, bed, speed, flow, fan or spool.
+- **Z offset:** adjust it from **Tune**. If you change it, you are asked whether to save it when the print ends or is cancelled. Saving restarts Klipper. If you don't save it, it stays applied until Klipper restarts.
+
+## Filament runout warning
+
+**It only appears if you have a filament sensor in your `printer.cfg`.** For example:
+
+```ini
+[filament_switch_sensor my_sensor]
+switch_pin: PB0            # the pin on your board
+pause_on_runout: False
+```
+
+**Does the print pause?** Klipper decides that, not GuppyV:
+
+- `pause_on_runout: False`: the warning appears and **the printer keeps printing**, even if nobody touches the screen.
+- `pause_on_runout: True`: Klipper pauses. This is what it does if you leave the line out.
+
+**The buttons:**
+
+- **Still printing:** **Keep printing**, **Pause** or **Cancel print**. Keep printing and the X silence the warning until that print ends.
+- **Paused:** **Load**, **Resume** or **Cancel print**. Resume works even if the sensor says there is no filament.
+- **Cancel print** always asks first.
+
+**Faulty sensor?** In **Extrude**, tap the sensor row and turn it off. It won't warn until Klipper restarts.
+
+The warning appears when the sensor goes from "filament" to "no filament". It stays quiet while the MMU is enabled, because Happy Hare has its own warnings, and for cutter sensors (with `cut`, `corte` or `cortador` in the name).
+
+## Extrude, Load and Unload
+
+- **Extrude and Retract** only move the motor, using **Length** and **Speed**. They don't heat. Below 170 °C they ask first. Moving filament while cold can grind it: use this to test the motor without filament.
+- **Hotend target:** tap a temperature to heat to it. **Cooldown** turns the heater off and clears the mark.
+- **Load and Unload** ask which filament it is and heat to its temperature. When done, they go back to the previous one. They don't use Length or Speed.
+  - **Load** feeds 130 mm.
+  - **Unload** pushes 20 mm and pulls 100 out.
+  - You can end either with **Stop**.
+- **Other** uses the temperature in **Settings > System > Def. Temp**.
+
+## MMU (Happy Hare)
+
+- **Short tap** on a gate: selects it.
+- **Press and hold** a gate: change its material, color, status and Spoolman spool.
+- **Press and hold Bypass:** choose the spool you feed by hand, so Spoolman counts what you use.
+- **Recover:** if the MMU lost track, let it check the sensors or tell it whether filament is loaded.
+- It is locked while printing; you can use it while paused.
+
+## More tips
+
+- **Files:** select a G-code and tap the pencil to rename or delete it.
+- **Preheat:** the pencil changes the temperatures of each material.
+- **Macros:** in **All Macros**, tap the star to add one to your favorites. Tap the name to see its parameters.
+- **3D mesh:** drag with your finger to rotate it.
+- **WiFi > Low Latency:** turns off WiFi power saving for a steadier connection. On some boards it also turns Bluetooth off.
+- **Settings > System:** resolution, rotation, colors and place of the Print button.
+
+Is something missing, or not working as described here? [Open an issue](https://github.com/jayo38/GuppyV/issues).

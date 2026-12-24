@@ -71,7 +71,9 @@ curl -fsSL https://raw.githubusercontent.com/jayo38/GuppyV/guppyv/kobra3/install
 
 **Archivos:** miniatura grande, renombrar y borrar.
 
-El panel MMU aparece solo si la impresora tiene Happy Hare.
+El panel MMU aparece solo si la impresora tiene Happy Hare, y el aviso de fin de filamento solo si hay un sensor de filamento en tu `printer.cfg`.
+
+**📖 [Guía de funciones y trucos](docs/GUIA.md):** qué se abre al mantener pulsado, sensores de filamento, Load y Unload, MMU y más.
 
 ## Qué está probado
 

@@ -1,0 +1,93 @@
+# Guía de GuppyV: funciones y trucos
+
+[English](GUIDE.md) | Español · [Volver al README](../README.es.md)
+
+Lo que no siempre se ve a simple vista. Los nombres de los botones van en inglés, como en la pantalla.
+
+- [Lo que aparece solo si lo tienes](#lo-que-aparece-solo-si-lo-tienes)
+- [Mantener pulsado](#mantener-pulsado)
+- [Al imprimir](#al-imprimir)
+- [Aviso de fin de filamento](#aviso-de-fin-de-filamento)
+- [Extrude, Load y Unload](#extrude-load-y-unload)
+- [MMU (Happy Hare)](#mmu-happy-hare)
+- [Otros trucos](#otros-trucos)
+
+## Lo que aparece solo si lo tienes
+
+GuppyV enseña lo que hay en tu configuración. Si no ves algo, suele ser por esto:
+
+| Función | Necesita |
+|---|---|
+| Aviso de filamento y fila de sensores en Extrude | `[filament_switch_sensor ...]` o `[filament_motion_sensor ...]` en `printer.cfg` |
+| Panel MMU | Happy Hare |
+| Elegir bobina | Spoolman activado en Moonraker |
+| Medir los tornillos de la cama | `[screws_tilt_adjust]` |
+| Excluir objetos al imprimir | `[exclude_object]` y un G-code con los objetos marcados |
+| Extrude en frío | Kalico (Klipper normal lo rechaza) |
+
+## Mantener pulsado
+
+| Dónde | Qué hace |
+|---|---|
+| Un gate del **MMU**, o Bypass | Abre su editor. Un toque corto lo selecciona |
+| **−** y **+** al cambiar un valor o editar Preheat | Sigue cambiando sin soltar |
+| **−** y **+** en la malla 3D de la cama | Aplana o exagera el relieve. Un toque corto acerca o aleja |
+
+## Al imprimir
+
+- **Toca un dato para cambiarlo:** boquilla, cama, velocidad, flujo, ventilador o bobina.
+- **Z offset:** se ajusta desde **Tune**. Si lo cambias, al terminar o cancelar te pregunta si quieres guardarlo. Al guardar, Klipper se reinicia. Si no lo guardas, sigue puesto hasta que Klipper se reinicie.
+
+## Aviso de fin de filamento
+
+**Solo sale si tienes un sensor de filamento en tu `printer.cfg`.** Por ejemplo:
+
+```ini
+[filament_switch_sensor mi_sensor]
+switch_pin: PB0            # el pin de tu placa
+pause_on_runout: False
+```
+
+**¿Se pausa la impresión?** Lo decide Klipper, no GuppyV:
+
+- `pause_on_runout: False`: sale el aviso y **la impresora sigue imprimiendo**, aunque nadie toque la pantalla.
+- `pause_on_runout: True`: Klipper pausa. Es lo que hace si no pones la línea.
+
+**Los botones:**
+
+- **Si sigue imprimiendo:** **Keep printing**, **Pause** o **Cancel print**. Keep printing y la X callan el aviso hasta que acabe esa impresión.
+- **Si está en pausa:** **Load**, **Resume** o **Cancel print**. Resume funciona aunque el sensor diga que no hay filamento.
+- **Cancel print** siempre pregunta antes.
+
+**¿Un sensor falla?** En **Extrude**, toca la fila del sensor y apágalo. No avisará hasta que Klipper se reinicie.
+
+El aviso sale cuando el sensor pasa de «hay» a «no hay» filamento. No sale con el MMU activado, porque Happy Hare ya lleva los suyos, ni por un sensor de cortador (con `cut`, `corte` o `cortador` en el nombre).
+
+## Extrude, Load y Unload
+
+- **Extrude y Retract** solo mueven el motor, con **Length** y **Speed**. No calientan. Por debajo de 170 °C preguntan antes. Con filamento dentro, moverlo en frío puede morderlo: úsalo para probar el motor sin filamento.
+- **Hotend target:** toca una temperatura y calienta. **Cooldown** apaga y quita la marca.
+- **Load y Unload** preguntan qué filamento es y calientan a su temperatura. Al acabar, vuelven a la que había antes. No usan Length ni Speed.
+  - **Load** mete 130 mm.
+  - **Unload** empuja 20 mm y saca 100.
+  - Se pueden parar con **Stop**.
+- **Other** usa la temperatura de **Settings > System > Def. Temp**.
+
+## MMU (Happy Hare)
+
+- **Toque corto** en un gate: lo selecciona.
+- **Mantener pulsado** un gate: cambia su material, color, estado y bobina de Spoolman.
+- **Mantener pulsado Bypass:** elige la bobina que metes a mano, para que Spoolman cuente lo que gastas.
+- **Recover:** si el MMU se ha perdido, revisa los sensores o le dices tú si hay filamento cargado.
+- Mientras imprime está bloqueado; en pausa se puede usar.
+
+## Otros trucos
+
+- **Archivos:** selecciona un G-code y toca el lápiz para renombrarlo o borrarlo.
+- **Preheat:** el lápiz cambia las temperaturas de cada material.
+- **Macros:** en **All Macros**, toca la estrella para añadir una a favoritos. Toca el nombre para ver sus parámetros.
+- **Malla 3D:** arrastra con el dedo para girarla.
+- **WiFi > Low Latency:** quita el ahorro de energía del WiFi, para una conexión más estable. En algunas placas también apaga el Bluetooth.
+- **Settings > System:** resolución, giro, colores y sitio del botón Print.
+
+¿Falta algo o no funciona como dice aquí? [Abre un aviso](https://github.com/jayo38/GuppyV/issues).
