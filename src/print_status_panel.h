@@ -136,6 +136,11 @@ class PrintStatusPanel : public NotifyConsumer {
 
   void open_adjust(lv_obj_t *metric);
 
+  // Reanudar tras un corte de luz (PLR_REANUDAR): se abre ya, antes de que haya G-code
+  bool resuming = false;
+  void on_plr(const std::string &line);
+  void end_resuming(bool ok);
+
   // Z cambiada durante la impresion: al acabar se pregunta si se guarda
   void track_z(json &j);
   void ask_save_z();

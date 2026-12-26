@@ -283,7 +283,8 @@ ExtruderPanel::ExtruderPanel(KWebSocketClient &websocket_client,
     lv_obj_set_size(busy_card, 110, 28);
     lv_obj_align(busy_card, LV_ALIGN_LEFT_MID, 38, -2);
     busy_spinner = lv_spinner_create(busy_card, 1000, 60);
-    lv_obj_set_size(busy_spinner, 24, 24);
+    const lv_coord_t spin = ui::width() < 600 ? 16 : 24;   // que "Retracting" quepa en 480x320
+    lv_obj_set_size(busy_spinner, spin, spin);
     lv_obj_align(busy_spinner, LV_ALIGN_LEFT_MID, 0, 0);
     lv_obj_set_style_arc_width(busy_spinner, 3, LV_PART_MAIN);
     lv_obj_set_style_arc_width(busy_spinner, 3, LV_PART_INDICATOR);
@@ -291,7 +292,7 @@ ExtruderPanel::ExtruderPanel(KWebSocketClient &websocket_client,
     busy_label = lv_label_create(busy_card);
     lv_obj_set_style_text_font(busy_label, &lv_font_montserrat_12, 0);
     lv_obj_set_style_text_color(busy_label, lv_color_hex(TC_TEXT2), 0);
-    lv_obj_align(busy_label, LV_ALIGN_LEFT_MID, 31, 0);
+    lv_obj_align(busy_label, LV_ALIGN_LEFT_MID, spin == 24 ? 31 : 20, 0);
   } else {
   // Vertical: una tarjeta opaca sobre los ajustes (bloqueados mientras
   // tanto), con el circulo arriba y el texto debajo. No tapa Cooldown, que cancela.
@@ -520,6 +521,11 @@ void ExtruderPanel::consume(json &j) {
     extruder_temp.update_value(current_temp);
   }
 
+  if (moves > 0 && lv_tick_elaps(last_move) > ACTION_TIMEOUT_MS) {   // conexion perdida: no contesta nadie
+    moves = 0;
+    refresh_button_state();
+  }
+
   if (pending && current_temp + HEAT_TOLERANCE >= heat_want) {
     pending = false;
     cancel_safety_timer();
@@ -539,12 +545,14 @@ void ExtruderPanel::mark_target() {
 }
 
 void ExtruderPanel::refresh_button_state() {
-  bool busy = action_in_flight || pending || load_active;
+  const bool lock = action_in_flight || pending || load_active;
+  const bool busy = lock || moves > 0;
 
   if (action_in_flight) {
-    // A gcode is executing on klipper; lock everything until the response.
-    extrude_btn.disable();
-    retract_btn.disable();
+    // A gcode is executing on klipper; lock until the response. Extrude y
+    // Retract no: su movimiento va detras.
+    extrude_btn.enable();
+    retract_btn.enable();
     load_btn.disable();
     unload_btn.disable();
     cooldown_btn.disable();
@@ -587,13 +595,18 @@ void ExtruderPanel::refresh_button_state() {
   if (strcmp(lv_label_get_text(cooldown_btn.get_label()), cool) != 0) cooldown_btn.set_text(cool);
   if (ui::landscape()) {   // los ajustes no cambian lo que ya esta en marcha
     for (Selector *s : {&temp_selector, &length_selector, &speed_selector}) {
-      lv_obj_set_style_opa(s->get_container(), busy ? LV_OPA_50 : LV_OPA_COVER, 0);
-      if (busy) lv_obj_add_state(s->get_selector(), LV_STATE_DISABLED);
+      lv_obj_set_style_opa(s->get_container(), lock ? LV_OPA_50 : LV_OPA_COVER, 0);
+      if (lock) lv_obj_add_state(s->get_selector(), LV_STATE_DISABLED);
       else lv_obj_clear_state(s->get_selector(), LV_STATE_DISABLED);
     }
   }
 
   update_busy_caption();
+}
+
+// Lo que se esta haciendo, para el aviso
+static const char *doing(const std::string &action) {
+  return action == "Cooldown" ? "Cooling" : "Finishing";
 }
 
 void ExtruderPanel::update_busy_caption() {
@@ -603,7 +616,7 @@ void ExtruderPanel::update_busy_caption() {
 
   if (ui::landscape()) {   // la temperatura y la meta ya se ven al lado
     const std::string t = load_active ? fmt::format("{}/{} mm", fed_mm, total_mm(fil_load ? LOAD_STEPS : UNLOAD_STEPS))
-      : pending ? "Heating" : "Working";
+      : pending ? "Heating" : moves > 0 ? move_text : doing(action_name);
     if (t != lv_label_get_text(busy_label)) lv_label_set_text(busy_label, t.c_str());
     return;
   }
@@ -622,9 +635,9 @@ void ExtruderPanel::update_busy_caption() {
       fmt::format("Heating {}°C -> {}°C\n{} when ready",
         current_temp, heat_want, action_name).c_str());
     lv_obj_clear_flag(busy_label, LV_OBJ_FLAG_HIDDEN);
-  } else if (action_in_flight) {
+  } else if (moves > 0 || action_in_flight) {
     lv_label_set_text(busy_label,
-      fmt::format("{} in progress...", action_name).c_str());
+      fmt::format("{}...", moves > 0 ? move_text : doing(action_name)).c_str());
     lv_obj_clear_flag(busy_label, LV_OBJ_FLAG_HIDDEN);
   } else {
     lv_obj_add_flag(busy_label, LV_OBJ_FLAG_HIDDEN);
@@ -672,13 +685,26 @@ void ExtruderPanel::send_action(const std::string &gcode) {
   // the script has finished executing - that's our reliable "done" signal.
   ws.gcode_script(gcode, [this](json &j) {
     std::lock_guard<std::mutex> lock(lv_lock);
+    if (j.contains("error")) toast_error(j);
+    on_action_response();
+  });
+}
+
+/* Klipper los pone en cola. M400: contesta al acabar, y el aviso dura lo mismo */
+void ExtruderPanel::send_move(const std::string &gcode, bool cold) {
+  moves++;
+  last_move = lv_tick_get();
+  refresh_button_state();
+  ws.gcode_script(cold ? "COLD_EXTRUDE HEATER=extruder ENABLE=1\n" + gcode
+      + "\nM400\nCOLD_EXTRUDE HEATER=extruder ENABLE=0" : gcode + "\nM400", [this, cold](json &j) {
+    std::lock_guard<std::mutex> lock(lv_lock);
     if (j.contains("error")) {
       // se quedo a medias: volver a bloquear la extrusion en frio
-      if (cold_move) ws.gcode_script("COLD_EXTRUDE HEATER=extruder ENABLE=0");
+      if (cold) ws.gcode_script("COLD_EXTRUDE HEATER=extruder ENABLE=0");
       toast_error(j);
     }
-    cold_move = false;
-    on_action_response();
+    if (moves > 0) moves--;
+    refresh_button_state();
   });
 }
 
@@ -721,7 +747,7 @@ void ExtruderPanel::end_heat() {
   const bool same = heat_back == heat_want;
   heat_want = 0;
   if (same) return;
-  action_name = heat_back > 0 ? "Finishing" : "Cooldown";
+  action_name = "Finishing";
   // Klipper contesta al poner el movimiento en cola: M400 espera a que acabe
   send_action(fmt::format("M400\nSET_HEATER_TEMPERATURE HEATER=extruder TARGET={}", heat_back));
 }
@@ -774,16 +800,16 @@ void ExtruderPanel::move_extruder(bool retract) {
   try {
     feed = std::stoi(speed) * 60;
   } catch (const std::exception &) {}
-  action_name = retract ? "Retract" : "Extrude";
+  move_text = retract ? "Retracting" : "Extruding";
   cold_gcode = move_gcode(std::string(retract ? "-" : "") + len, feed);
   const int min = klipper_num("min_extrude_temp", COLD_WARN);
   if (current_temp >= std::max(min, COLD_WARN)) {
-    send_action(cold_gcode);
+    send_move(cold_gcode, false);
     return;
   }
   static const char *btns[] = {"No", "Yes", ""};
   lv_obj_t *m = lv_msgbox_create(NULL, "Cold hotend",
-    fmt::format("The hotend is at {} °C.\n{} anyway?", current_temp, action_name).c_str(), btns, false);
+    fmt::format("The hotend is at {} °C.\n{} anyway?", current_temp, retract ? "Retract" : "Extrude").c_str(), btns, false);
   KUtils::style_lock_mbox(m);
   lv_obj_add_event_cb(m, [](lv_event_t *e) {
     lv_obj_t *box = lv_event_get_current_target(e);
@@ -795,11 +821,9 @@ void ExtruderPanel::move_extruder(bool retract) {
 }
 
 void ExtruderPanel::cold_extrude() {
-  if (action_in_flight || pending || load_active) return;
+  if (pending || load_active) return;
   // Permiso solo para este movimiento, y solo si a esta temperatura Klipper lo rechaza
-  cold_move = current_temp <= klipper_num("min_extrude_temp", COLD_WARN);
-  send_action(cold_move ? "COLD_EXTRUDE HEATER=extruder ENABLE=1\n" + cold_gcode
-    + "\nCOLD_EXTRUDE HEATER=extruder ENABLE=0" : cold_gcode);
+  send_move(cold_gcode, current_temp <= klipper_num("min_extrude_temp", COLD_WARN));
 }
 
 void ExtruderPanel::handle_callback(lv_event_t *e) {
@@ -875,15 +899,16 @@ void ExtruderPanel::handle_callback(lv_event_t *e) {
       return;
     }
 
+    // Solo mueven: valen aunque haya otra orden en marcha
+    if (btn == extrude_btn.get_container() || btn == retract_btn.get_container()) {
+      if (!pending && !load_active) move_extruder(btn == retract_btn.get_container());
+      return;
+    }
+
     // Remaining actions: blocked while another action is running OR while a
     // heat-up is pending. refresh_button_state() also disables their widgets,
     // but check the flags too in case of an event in flight before refresh.
     if (action_in_flight || pending || load_active) {
-      return;
-    }
-
-    if (btn == extrude_btn.get_container() || btn == retract_btn.get_container()) {
-      move_extruder(btn == retract_btn.get_container());
       return;
     }
 

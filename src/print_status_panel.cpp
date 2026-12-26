@@ -418,7 +418,60 @@ PrintStatusPanel::PrintStatusPanel(KWebSocketClient &websocket_client,
       std::lock_guard<std::mutex> lock(lv_lock);
       z_track = false;
       close_z_box();
+      end_resuming(false);
     });
+
+  ws.register_method_callback("notify_gcode_response", "PrintStatusPanel", [this](json &j) {
+    auto &l = j["/params/0"_json_pointer];
+    if (l.is_string()) on_plr(l.template get<std::string>());
+  });
+}
+
+/* Los mensajes de PLR_REANUDAR (recuperacion.cfg) dicen por donde va, se lance
+ * desde aqui, desde el aviso o desde Mainsail. */
+void PrintStatusPanel::on_plr(const std::string &line) {
+  const bool start = line.find("PLR: calentando") != std::string::npos;
+  std::lock_guard<std::mutex> lock(lv_lock);
+  if (!start && !resuming) return;
+  auto phase = [this](const char *t) { if (printing_lbl) lv_label_set_text(printing_lbl, t); };
+
+  if (start) {
+    resuming = true;
+    reset();
+    pause_btn.disable();   // aun no hay nada que pausar
+    phase("Resuming, heating:");
+    mini_print_status.show();
+    foreground();
+    json q = {{"objects", {{"gcode_macro _PLR_DATOS", json::array({"archivo"})}}}};
+    ws.send_jsonrpc("printer.objects.query", q, [this](json &d) {
+      auto &f = d["/result/status/gcode_macro _PLR_DATOS/archivo"_json_pointer];
+      if (!f.is_string()) return;
+      const std::string name = f.template get<std::string>();
+      std::lock_guard<std::mutex> lock(lv_lock);
+      if (!resuming) return;
+      lv_label_set_text(filename_label, name.c_str());
+      json p = {{"filename", name}};
+      ws.send_jsonrpc("server.files.metadata", p, [name, this](json &m) { handle_metadata(name, m); });
+    });
+  } else if (line.find("PLR: esperando") != std::string::npos) {
+    phase("Resuming, softening nozzle:");
+  } else if (line.find("PLR: Z real") != std::string::npos) {
+    phase("Resuming, homing X/Y:");
+  } else if (line.find("PLR: sigo") != std::string::npos) {
+    end_resuming(true);
+  } else if (line.rfind("!!", 0) == 0) {
+    end_resuming(false);
+  }
+}
+
+void PrintStatusPanel::end_resuming(bool ok) {
+  if (!resuming) return;
+  resuming = false;
+  pause_btn.enable();
+  if (printing_lbl) lv_label_set_text(printing_lbl, "Printing:");
+  if (ok) return;
+  mini_print_status.hide();
+  background();
 }
 
 PrintStatusPanel::~PrintStatusPanel() {

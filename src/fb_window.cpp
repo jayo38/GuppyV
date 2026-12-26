@@ -169,8 +169,15 @@ void FbWindow::flush(lv_disp_drv_t *drv, const lv_area_t *area, lv_color_t *px) 
 }
 
 void FbWindow::read_touch(lv_indev_drv_t *, lv_indev_data_t *data) {
+  static lv_indev_state_t sent = LV_INDEV_STATE_REL;
   input_event ev;
   while (read(touch_fd, &ev, sizeof(ev)) == (ssize_t)sizeof(ev)) {
+    // Un toque corto puede llegar entero (bajar y levantar) si se estaba dibujando:
+    // cada cambio se entrega por separado o el toque se pierde.
+    if (ev.type == EV_SYN && ev.code == SYN_REPORT && raw_state != sent) {
+      data->continue_reading = true;
+      break;
+    }
     if (ev.type == EV_ABS) {
       if (ev.code == ABS_MT_SLOT) slot = ev.value;
       else if (ev.code == ABS_X) raw_x = ev.value;
@@ -188,7 +195,7 @@ void FbWindow::read_touch(lv_indev_drv_t *, lv_indev_data_t *data) {
   // calibracion necesita el punto real aunque los ejes vengan girados.
   data->point.x = (int64_t)(raw_x - min_x) * ((int)vinfo.xres - 1) / (max_x - min_x) - off_x;
   data->point.y = (int64_t)(raw_y - min_y) * ((int)vinfo.yres - 1) / (max_y - min_y) - off_y;
-  data->state = raw_state;
+  data->state = sent = raw_state;
 }
 
 void FbWindow::confine(lv_indev_data_t *data) {

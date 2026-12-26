@@ -65,7 +65,7 @@ El aviso sale cuando el sensor pasa de «hay» a «no hay» filamento. No sale c
 
 ## Extrude, Load y Unload
 
-- **Extrude y Retract** solo mueven el motor, con **Length** y **Speed**. No calientan. Por debajo de 170 °C preguntan antes. Con filamento dentro, moverlo en frío puede morderlo: úsalo para probar el motor sin filamento.
+- **Extrude y Retract** solo mueven el motor, con **Length** y **Speed**. No calientan. Cada toque suma otro movimiento a la cola; para cortarlos está STOP. Por debajo de 170 °C preguntan antes. Con filamento dentro, moverlo en frío puede morderlo: úsalo para probar el motor sin filamento.
 - **Hotend target:** toca una temperatura y calienta. **Cooldown** apaga y quita la marca.
 - **Load y Unload** preguntan qué filamento es y calientan a su temperatura. Al acabar, vuelven a la que había antes. No usan Length ni Speed.
   - **Load** mete 130 mm.

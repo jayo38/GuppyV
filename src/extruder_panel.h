@@ -77,9 +77,12 @@ class ExtruderPanel : public NotifyConsumer {
   int heat_back = 0;        // la de antes, a la que se vuelve
   bool heat_seen = false;   // Klipper ya ha confirmado heat_want
 
-  // Extrude / Retract en frio
-  bool cold_move = false;
-  std::string cold_gcode;
+  // Extrude / Retract: no bloquean nada, cada toque manda otro movimiento
+  int moves = 0;                 // mandados y sin acabar
+  uint32_t last_move = 0;
+  const char *move_text = "Extruding";
+  std::string cold_gcode;        // el que espera el si en frio
+  void send_move(const std::string &gcode, bool cold);
 
   // Human-readable name of the action currently heating or running (matches the
   // button the user pressed: "Extrude", "Load", ...). Drives the busy caption.
