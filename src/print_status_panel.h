@@ -149,7 +149,10 @@ class PrintStatusPanel : public NotifyConsumer {
   bool z_track = false;        // hay una impresion en marcha
   bool z_fixed = false;        // la macro de inicio ya ha acabado: z_start es firme
   double z_start = 0.0;        // ajuste con el que empezo
-  double z_screen0 = 0.0;      // ZSave::by_screen() al empezar
+  double z_screen0 = 0.0;      // ZSave::by_screen() al acabar la anterior
+  double z_left = 0.0;         // ajuste que quedo puesto al acabar la anterior...
+  double z_left0 = 0.0;        // ...y con cual habia empezado: sigue sin guardar
+  bool z_resumed = false;      // la que empieza viene de un corte de luz
   double z_file_pos = -1.0;    // posicion en el archivo al salir el primer filamento
   lv_obj_t *z_box = NULL;
   SpoolmanPanel *spoolman = NULL;

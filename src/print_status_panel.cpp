@@ -417,6 +417,7 @@ PrintStatusPanel::PrintStatusPanel(KWebSocketClient &websocket_client,
     ws.register_method_callback(m, "PrintStatusPanel", [this](json &) {
       std::lock_guard<std::mutex> lock(lv_lock);
       z_track = false;
+      z_resumed = false;
       close_z_box();
       end_resuming(false);
     });
@@ -458,6 +459,7 @@ void PrintStatusPanel::on_plr(const std::string &line) {
   } else if (line.find("PLR: Z real") != std::string::npos) {
     phase("Resuming, homing X/Y:");
   } else if (line.find("PLR: sigo") != std::string::npos) {
+    z_resumed = true;
     end_resuming(true);
   } else if (line.rfind("!!", 0) == 0) {
     end_resuming(false);
@@ -532,9 +534,10 @@ void PrintStatusPanel::track_z(json &j) {
   if (active && !z_track) {
     z_track = true;
     z_file_pos = -1.0;
-    z_screen0 = ZSave::by_screen();
-    // si la ventana de la anterior sigue sin contestar, se conserva su Z de partida
-    z_fixed = z_box != NULL;
+    // Tras un corte, PLR_REANUDAR repone el ajuste que habia: sigue sin guardar
+    z_fixed = z_resumed;
+    if (z_resumed) z_start = 0.0;
+    z_resumed = false;
     close_z_box();
   }
 
@@ -542,6 +545,8 @@ void PrintStatusPanel::track_z(json &j) {
     // Hasta que acaba la macro de inicio, lo que cambie la Z no es del usuario,
     // salvo lo que se toque en la pantalla.
     z_start = ZSave::current() - (ZSave::by_screen() - z_screen0);
+    // lo que quedo sin guardar de la anterior tambien cuenta como cambio
+    if (ZSave::is_zero(z_start - z_left)) z_start = z_left0;
     State *d = State::get_instance();
     auto dur = d->get_data("/printer_state/print_stats/print_duration"_json_pointer);
     auto pos = d->get_data("/printer_state/virtual_sdcard/file_position"_json_pointer);
@@ -555,6 +560,9 @@ void PrintStatusPanel::track_z(json &j) {
 
   if (!s.empty() && !active && z_track) {
     z_track = false;
+    z_left = ZSave::current();
+    z_left0 = z_start;
+    z_screen0 = ZSave::by_screen();
     ask_save_z();
   } else if (z_box != NULL && !j["/params/0/gcode_move/homing_origin"_json_pointer].is_null()) {
     if (ZSave::is_zero(ZSave::current())) close_z_box();
@@ -678,15 +686,18 @@ void PrintStatusPanel::init(json &fans) {
     }
     mini_print_status.update_status(pstatus);
     last_print_state = pstatus;
-    // GuppyV se ha abierto con la impresion ya empezada: cuenta desde ahora
     z_track = pstatus == "printing" || pstatus == "paused";
   } else {
     mini_print_status.show();
     z_track = false;
   }
   close_z_box();   // tras un reinicio de Klipper el ajuste vuelve a 0
+  // GuppyV se acaba de abrir: lo que haya puesto esta sin guardar
   z_fixed = z_track;
-  z_start = ZSave::current();
+  z_start = 0.0;
+  z_left = ZSave::current();
+  z_left0 = 0.0;
+  z_screen0 = ZSave::by_screen();
   zoffset_panel.refresh();
   finetune_panel.refresh();
 

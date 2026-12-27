@@ -40,6 +40,7 @@ static int total_mm(const std::vector<Feed> &v) {
 
 // Por debajo de esto se pregunta antes de mover, aunque Klipper lo permita
 static const int COLD_WARN = 170;
+static const int COOL_DONE = 50;          // por debajo ya no se avisa de que se enfria
 static const uint32_t NO_TEMP = std::numeric_limits<uint32_t>::max();
 
 static int klipper_num(const char *path, double def) {
@@ -526,6 +527,13 @@ void ExtruderPanel::consume(json &j) {
     refresh_button_state();
   }
 
+  // En vertical el aviso taparia los ajustes
+  const bool cool = ui::landscape() && current_target == 0 && current_temp > COOL_DONE;
+  if (cool != cooling) {
+    cooling = cool;
+    refresh_button_state();
+  }
+
   if (pending && current_temp + HEAT_TOLERANCE >= heat_want) {
     pending = false;
     cancel_safety_timer();
@@ -546,7 +554,7 @@ void ExtruderPanel::mark_target() {
 
 void ExtruderPanel::refresh_button_state() {
   const bool lock = action_in_flight || pending || load_active;
-  const bool busy = lock || moves > 0;
+  const bool busy = lock || moves > 0 || cooling;
 
   if (action_in_flight) {
     // A gcode is executing on klipper; lock until the response. Extrude y
@@ -606,7 +614,7 @@ void ExtruderPanel::refresh_button_state() {
 
 // Lo que se esta haciendo, para el aviso
 static const char *doing(const std::string &action) {
-  return action == "Cooldown" ? "Cooling" : "Finishing";
+  return action == "Cooldown" ? "Cooldown" : "Finishing";
 }
 
 void ExtruderPanel::update_busy_caption() {
@@ -616,7 +624,8 @@ void ExtruderPanel::update_busy_caption() {
 
   if (ui::landscape()) {   // la temperatura y la meta ya se ven al lado
     const std::string t = load_active ? fmt::format("{}/{} mm", fed_mm, total_mm(fil_load ? LOAD_STEPS : UNLOAD_STEPS))
-      : pending ? "Heating" : moves > 0 ? move_text : doing(action_name);
+      : pending ? "Heating" : moves > 0 ? move_text
+      : action_in_flight ? doing(action_name) : "Cooldown";
     if (t != lv_label_get_text(busy_label)) lv_label_set_text(busy_label, t.c_str());
     return;
   }

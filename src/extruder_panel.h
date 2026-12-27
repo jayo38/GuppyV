@@ -79,6 +79,7 @@ class ExtruderPanel : public NotifyConsumer {
 
   // Extrude / Retract: no bloquean nada, cada toque manda otro movimiento
   int moves = 0;                 // mandados y sin acabar
+  bool cooling = false;          // apagado y aun caliente (solo se avisa en horizontal)
   uint32_t last_move = 0;
   const char *move_text = "Extruding";
   std::string cold_gcode;        // el que espera el si en frio
