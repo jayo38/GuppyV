@@ -25,6 +25,8 @@ class SettingPanel {
   lv_obj_t *get_container();
   void enable_spoolman();
   void on_console(std::function<void()> cb) { console_cb = cb; }
+  // hay un aviso de Klipper en pantalla: el de actualizar espera
+  void on_prompt_check(std::function<bool()> cb) { prompt_cb = cb; }
   SysInfoPanel &get_sysinfo_panel() { return sysinfo_panel; }
 
   void handle_callback(lv_event_t *event);
@@ -62,6 +64,17 @@ class SettingPanel {
   ButtonContainer printer_select_btn;
   ButtonContainer console_btn;   // solo en vertical: en horizontal tiene su pestana
   std::function<void()> console_cb;
+
+  void start_update();
+
+  // Al arrancar se mira una vez en GitHub si hay version nueva y se pregunta
+  void check_update();
+  void ask_update(const std::string &tag);
+  std::function<bool()> prompt_cb;
+  lv_timer_t *check_timer = NULL;
+  int check_tries = 0;
+  uint32_t check_last = 0;
+  lv_obj_t *update_box = NULL;
   
 };
 

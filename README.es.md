@@ -61,7 +61,7 @@ curl -fsSL https://raw.githubusercontent.com/jayo38/GuppyV/guppyv/kobra3/install
 
 - **Settings > System:** resolución (la mejor sale marcada), giro, sitio del botón Print (arriba o abajo), tema (oscuro, medio o claro), color (azul, rojo, verde, morado o rosa) o una de las 31 combinaciones ya hechas (Color Preset), brillo y apagado de pantalla. Si una resolución o un giro no funcionan, a los 15 segundos vuelve a lo anterior.
 - **Settings > WiFi, Printers, Spoolman.**
-- **Settings > Update GuppyV:** baja la última versión y se reinicia.
+- **Actualizaciones:** al arrancar mira en GitHub si hay versión nueva y pregunta si quieres actualizar (nunca durante una impresión). También puedes hacerlo desde **Settings > Update GuppyV**. Puedes cerrar la ventana: descarga e instala por detrás, y solo se reinicia la pantalla.
 
 **Al imprimir**, toca la boquilla, la cama, la velocidad, el flujo, el ventilador o la bobina para cambiarlos sin salir de la pantalla. El Z offset se ajusta desde Tune, y al acabar te pregunta si quieres guardarlo.
 

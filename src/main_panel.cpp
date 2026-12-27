@@ -294,6 +294,7 @@ void MainPanel::create_panel() {
   lv_obj_set_style_pad_all(setting_tab, 0, 0);
 
   setting_panel.on_console([this]() { show_console(); });
+  setting_panel.on_prompt_check([this]() { return is_prompt_visible(); });
 
   create_main(main_tab);
   retheme_bg(tabview);

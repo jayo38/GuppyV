@@ -61,7 +61,7 @@ curl -fsSL https://raw.githubusercontent.com/jayo38/GuppyV/guppyv/kobra3/install
 
 - **Settings > System:** resolution (the best one is marked), rotation, place of the Print button (top or bottom), theme (Dark / Medium / Light), accent color (blue, red, green, purple or pink), or one of 31 ready-made color presets, brightness and display sleep. If a new resolution or rotation doesn't work, GuppyV goes back to the previous one after 15 seconds.
 - **Settings > WiFi, Printers, Spoolman.**
-- **Settings > Update GuppyV:** downloads the latest version and restarts.
+- **Updates:** at startup it checks GitHub for a new version and asks whether to update (never during a print). You can also use **Settings > Update GuppyV**. You can close the window: it downloads and installs in the background, and only the screen restarts.
 
 ## What it does
 
