@@ -1,4 +1,5 @@
 #include "calib_tools.h"
+#include "hotends.h"
 #include "portrait_ui.h"
 #include "quick_adjust.h"
 #include "state.h"
@@ -198,32 +199,70 @@ void refresh_temps() {
   for (size_t i = 0; i < heaters.size() && i < temps.size(); i++) {
     // el nombre puede llevar espacio, pero no "/"
     json t = state(heaters[i].name + "/temperature");
-    lv_label_set_text(temps[i], t.is_number() ? fmt::format("Now {:.0f}°", t.template get<double>()).c_str() : "Now -");
+    std::string s = t.is_number() ? fmt::format("Now {:.0f}°", t.template get<double>()) : "Now -";
+    if (heaters[i].name == "extruder" && Hotends::supported()) s += "   " + Hotends::label(Hotends::current());
+    lv_label_set_text(temps[i], s.c_str());
   }
 }
 
 /* Espera el final aunque se haya salido de la pantalla y ofrece guardar. */
-void watch_pid(const std::string &what) {
+struct Watch { std::string label; std::function<void()> on_save; };
+
+void watch_pid(const std::string &what, std::function<void()> on_save) {
   lv_timer_create([](lv_timer_t *t) {
-    auto *label = (std::string *)t->user_data;
+    auto *w = (Watch *)t->user_data;
     if (pid_state == RUNNING && ws->is_online() && ws->is_klippy_connected()) return;
     const bool ok = pid_state == DONE;
     pid_state = IDLE;
-    if (ok) KUtils::confirm(*label + " calibrated.\nSave it? Klipper will restart.", []() { ws->gcode_script("SAVE_CONFIG"); });
-    delete label;
+    if (ok) KUtils::confirm(w->label + " calibrated.\nSave it? Klipper will restart.", [fn = w->on_save]() {
+      if (fn) fn();
+      ws->gcode_script("SAVE_CONFIG");
+    });
+    delete w;
     lv_timer_del(t);
-  }, 300, new std::string(what));
+  }, 300, new Watch{what, on_save});
 }
 
-void start_pid(const Heater &h, int target) {
+void start_pid(const Heater &h, int target, std::string profile = "", const std::string &label = "",
+               std::function<void()> on_save = nullptr) {
   if (KUtils::is_printing()) { KUtils::notify_locked(); return; }
   if (pid_state != IDLE) { KUtils::notify_toast("A calibration is already running.", 2500); return; }
   const std::string short_name = h.name.substr(h.name.rfind(' ') == std::string::npos ? 0 : h.name.rfind(' ') + 1);
+  json now = state(h.name + "/temperature");
+  if (h.method == "PID" && now.is_number() && now.template get<double>() > target - 5) {   // Klipper lo rechazaria
+    KUtils::notify_toast(fmt::format("Too hot to start. Let it cool down below {}°C.", target - 5), 3500);
+    return;
+  }
+  // Kalico: sin PROFILE lo guarda en "default", que puede ser el de otro hotend
+  if (profile.empty()) {
+    json p = state(h.name + "/pid_profile");
+    if (p.is_string()) profile = p.template get<std::string>();
+  }
+  const std::string extra = h.method == "PID" && !profile.empty() ? " PROFILE=" + profile : "";
   pid_state = RUNNING;
-  ws->gcode_script(fmt::format("{}_CALIBRATE HEATER={} TARGET={}", h.method, short_name, target), [](json &j) {
+  ws->gcode_script(fmt::format("{}_CALIBRATE HEATER={} TARGET={}{}", h.method, short_name, target, extra), [](json &j) {
     pid_state = j.contains("error") ? FAILED : DONE;   // el error ya sale como aviso
   });
-  watch_pid(h.label + " " + h.method);
+  watch_pid(label.empty() ? h.label + " " + h.method : label, on_save);
+}
+
+void ask_temp(const Heater &h, const std::string &title, const std::string &note, std::function<void(int)> apply) {
+  const bool ext = h.name.rfind("extruder", 0) == 0;
+  QuickAdjust::Spec s;
+  s.title = title;
+  s.unit = "°C";
+  s.note = note;
+  s.verb = "Start at";
+  s.color = ext ? TC_ORANGE : TC_ACCENT;
+  s.value = h.target;
+  s.min = 40;
+  s.max = h.max;
+  s.step = 1;
+  s.big_step = 10;
+  for (int p : ext ? std::vector<int>{210, 220, 240, 250} : std::vector<int>{50, 60, 80, 100})
+    if (p <= h.max) s.presets.push_back(p);
+  s.apply = apply;
+  QuickAdjust::open(s);
 }
 
 }  // namespace
@@ -322,24 +361,29 @@ void CalibTools::open_pid(KWebSocketClient &w) {
     lv_obj_add_event_cb(b, [](lv_event_t *e) {
       if (KUtils::is_printing()) { KUtils::notify_locked(); return; }
       const Heater h = heaters[(size_t)(intptr_t)lv_obj_get_user_data(lv_event_get_current_target(e))];
-      QuickAdjust::Spec s;
-      s.title = h.label + " " + h.method;
-      s.unit = "°C";
-      s.note = "The heater goes up and down around this temperature several times. Don't touch it.";
-      s.verb = "Start at";
-      s.color = h.name.rfind("extruder", 0) == 0 ? TC_ORANGE : TC_ACCENT;
-      s.value = h.target;
-      s.min = 40;
-      s.max = h.max;
-      s.step = 1;
-      s.big_step = 10;
-      for (int p : h.name.rfind("extruder", 0) == 0 ? std::vector<int>{210, 220, 240, 250} : std::vector<int>{50, 60, 80, 100})
-        if (p <= h.max) s.presets.push_back(p);
-      s.apply = [h](int v) { start_pid(h, v); };
-      QuickAdjust::open(s);
+      ask_temp(h, h.label + " " + h.method,
+        "The heater goes up and down around this temperature several times. Don't touch it.",
+        [h](int v) { start_pid(h, v); });
     }, LV_EVENT_CLICKED, NULL);
   }
   add_back(pui_row(page));
   refresh_temps();
   timer = lv_timer_create([](lv_timer_t *) { refresh_temps(); }, 1000, NULL);
+}
+
+bool CalibTools::running() { return pid_state != IDLE; }
+
+void CalibTools::calibrate_hotend(KWebSocketClient &w, const std::string &profile, const std::string &label,
+                                  std::function<void()> on_save) {
+  ws = &w;
+  find_heaters();
+  auto it = std::find_if(heaters.begin(), heaters.end(), [](const Heater &h) { return h.name == "extruder"; });
+  if (it == heaters.end() || it->method != "PID") {
+    KUtils::notify_toast("This only works with a PID extruder.", 3000);
+    return;
+  }
+  const Heater h = *it;
+  ask_temp(h, label, "Fit this hotend first, with the printer off. Start cold and use your usual printing "
+    "temperature. It heats up and down for a few minutes: don't touch it.",
+    [h, profile, label, on_save](int v) { start_pid(h, v, profile, "Hotend " + label, on_save); });
 }

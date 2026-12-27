@@ -1,4 +1,5 @@
 #include "filament_sensors.h"
+#include "config.h"
 #include "state.h"
 #include "theme_colors.h"
 #include "utils.h"
@@ -46,6 +47,7 @@ void load() {
       std::transform(low.begin(), low.end(), low.begin(), [](unsigned char c) { return std::tolower(c); });
       s.cutter = low.find("cut") != std::string::npos || low.find("corte") != std::string::npos
         || low.find("cortador") != std::string::npos;
+      s.mmu = low.rfind("mmu", 0) == 0;
       read(s, el.value());
       list.push_back(s);
     }
@@ -95,50 +97,82 @@ void on_change(std::function<void()> cb) { changed = cb; }
 
 }  // namespace FilamentSensors
 
+static const lv_coord_t CHIP_GAP = 8, CHIP_PEEK = 26;
+
 FilamentSensorRow::FilamentSensorRow(KWebSocketClient &websocket, std::mutex &l, lv_obj_t *parent,
   std::function<void(bool)> layout_cb)
   : ws(websocket)
   , lv_lock(l)
   , layout(std::move(layout_cb))
   , row(lv_obj_create(parent))
-  , dot(lv_obj_create(row))
-  , text(lv_label_create(row))
 {
   lv_obj_add_flag(row, LV_OBJ_FLAG_HIDDEN);
-  lv_obj_clear_flag(row, LV_OBJ_FLAG_SCROLLABLE);
-  lv_obj_set_style_bg_color(row, lv_color_hex(TC_CARD), 0);
-  lv_obj_set_style_bg_color(row, lv_color_hex(TC_BTN_NEUTRAL), LV_STATE_PRESSED);
-  lv_obj_set_style_bg_opa(row, LV_OPA_COVER, 0);
-  lv_obj_set_style_border_width(row, 1, 0);
-  lv_obj_set_style_border_color(row, lv_color_hex(TC_BORDER), 0);
-  lv_obj_set_style_radius(row, 12, 0);
-  lv_obj_set_style_pad_ver(row, 0, 0);
-  lv_obj_set_style_pad_hor(row, 12, 0);
-  lv_obj_set_style_pad_column(row, 8, 0);
+  lv_obj_set_style_bg_opa(row, LV_OPA_TRANSP, 0);
+  lv_obj_set_style_border_width(row, 0, 0);
+  lv_obj_set_style_radius(row, 0, 0);
+  lv_obj_set_style_pad_all(row, 0, 0);
+  lv_obj_set_style_pad_column(row, CHIP_GAP, 0);
   lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
   lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-
-  lv_obj_remove_style_all(dot);
-  lv_obj_clear_flag(dot, LV_OBJ_FLAG_CLICKABLE);
-  lv_obj_set_size(dot, 10, 10);
-  lv_obj_set_style_radius(dot, LV_RADIUS_CIRCLE, 0);
-  lv_obj_set_style_bg_opa(dot, LV_OPA_COVER, 0);
-
-  lv_label_set_long_mode(text, LV_LABEL_LONG_DOT);
-  lv_obj_set_width(text, 10);
-  lv_obj_set_flex_grow(text, 1);
-  lv_obj_set_style_text_font(text, &lv_font_montserrat_14, 0);
-
-  lv_obj_t *more = lv_label_create(row);
-  lv_label_set_text(more, LV_SYMBOL_RIGHT);
-  lv_obj_set_style_text_font(more, &lv_font_montserrat_12, 0);
-  lv_obj_set_style_text_color(more, lv_color_hex(TC_TEXT2), 0);
-
-  lv_obj_add_event_cb(row, [](lv_event_t *e) {
-    ((FilamentSensorRow *)lv_event_get_user_data(e))->open();
-  }, LV_EVENT_CLICKED, this);
+  lv_obj_set_scroll_dir(row, LV_DIR_HOR);
+  lv_obj_set_scrollbar_mode(row, LV_SCROLLBAR_MODE_OFF);   // ya lo dice la tarjeta que asoma
 
   FilamentSensors::on_change([this]() { refresh(); });
+}
+
+static json &eyes() {
+  Config *conf = Config::get_instance();
+  return conf->get_json(conf->df() + "sensor_shown");
+}
+
+bool FilamentSensorRow::chosen(const FilamentSensor &s) {
+  const json &e = eyes();
+  if (e.is_object() && e.contains(s.name) && e[s.name].is_boolean()) return e[s.name].get<bool>();
+  return !s.mmu;
+}
+
+/* n tarjetas; n = 0: ninguna elegida, pero hay que poder abrir la lista */
+void FilamentSensorRow::build_chips(size_t n) {
+  lv_obj_clean(row);
+  chips.clear();
+  lv_obj_update_layout(row);
+  // dos enteras y un trozo de la tercera
+  const lv_coord_t w = (lv_obj_get_content_width(row) - ui::px(2 * CHIP_GAP + CHIP_PEEK)) / 2;   // ya es real
+  for (size_t i = 0; i < std::max<size_t>(n, 1); i++) {
+    Chip c;
+    c.card = lv_obj_create(row);
+    lv_obj_clear_flag(c.card, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_size(c.card, 10, LV_PCT(100));
+    if (n > 2) (lv_obj_set_width)(c.card, w);
+    else lv_obj_set_flex_grow(c.card, 1);
+    lv_obj_set_style_bg_color(c.card, lv_color_hex(TC_CARD), 0);
+    lv_obj_set_style_bg_color(c.card, lv_color_hex(TC_BTN_NEUTRAL), LV_STATE_PRESSED);
+    lv_obj_set_style_bg_opa(c.card, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_width(c.card, 1, 0);
+    lv_obj_set_style_radius(c.card, 12, 0);
+    lv_obj_set_style_pad_ver(c.card, 0, 0);
+    lv_obj_set_style_pad_hor(c.card, 10, 0);
+    lv_obj_set_style_pad_column(c.card, 7, 0);
+    lv_obj_set_flex_flow(c.card, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(c.card, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    c.dot = lv_obj_create(c.card);
+    lv_obj_remove_style_all(c.dot);
+    lv_obj_clear_flag(c.dot, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_size(c.dot, 10, 10);
+    lv_obj_set_style_radius(c.dot, LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_bg_opa(c.dot, LV_OPA_COVER, 0);
+    c.text = lv_label_create(c.card);
+    lv_label_set_long_mode(c.text, LV_LABEL_LONG_DOT);
+    lv_obj_set_size(c.text, 10, 18);
+    lv_obj_set_flex_grow(c.text, 1);
+    lv_obj_set_style_text_font(c.text, &lv_font_montserrat_14, 0);
+    // deslizar no cuenta como toque: LVGL no manda CLICKED
+    lv_obj_add_event_cb(c.card, [](lv_event_t *e) {
+      ((FilamentSensorRow *)lv_event_get_user_data(e))->open();
+    }, LV_EVENT_CLICKED, this);
+    chips.push_back(c);
+  }
+  lv_obj_scroll_to_x(row, 0, LV_ANIM_OFF);
 }
 
 void FilamentSensorRow::refresh() {
@@ -150,19 +184,37 @@ void FilamentSensorRow::refresh() {
     layout(shown);
   }
 
-  uint32_t color = TC_OK;
-  std::string msg = "Filament detected";
-  const FilamentSensor *gone = FilamentSensors::first_missing();
-  const bool any_on = std::any_of(list.begin(), list.end(),
-    [](const FilamentSensor &s) { return s.enabled && !s.cutter; });
-  if (FilamentSensors::watched() == 0) { color = TC_DISABLED; msg = "Sensors"; }
-  else if (!any_on) { color = TC_DISABLED; msg = "Filament sensor off"; }
-  else if (gone != NULL) {
-    color = TC_WARN;
-    msg = FilamentSensors::watched() > 1 ? "No filament: " + gone->label : "No filament";
+  if (shown) {
+    // primero los que no tienen filamento (aunque esten escondidos) y al final el cortador
+    std::vector<const FilamentSensor *> v;
+    for (int pass = 0; pass < 3; pass++) {
+      for (const auto &s : list) {
+        const bool gone = s.missing() && (!s.mmu || chosen(s));
+        if (pass == 0 ? gone : !gone && chosen(s) && s.cutter == (pass == 2)) v.push_back(&s);
+      }
+    }
+    std::string keys;
+    for (auto *s : v) keys += s->key + "\n";
+    if (chips.empty() || keys != chip_keys) build_chips(v.size());
+    chip_keys = keys;
+    if (v.empty()) {
+      lv_label_set_text(chips[0].text, "Sensors");
+      lv_obj_set_style_bg_color(chips[0].dot, lv_color_hex(TC_TEXT2), 0);
+      lv_obj_set_style_border_color(chips[0].card, lv_color_hex(TC_BORDER), 0);
+      lv_obj_set_style_text_color(chips[0].text, lv_color_hex(TC_TEXT2), 0);
+    }
+    for (size_t i = 0; i < v.size(); i++) {
+      const FilamentSensor &s = *v[i];
+      const bool gone = s.missing();
+      std::string t = s.label;
+      if (v.size() == 1 && !s.cutter) t = !s.enabled ? "Filament sensor off" : gone ? "No filament" : "Filament detected";
+      if (t != lv_label_get_text(chips[i].text)) lv_label_set_text(chips[i].text, t.c_str());
+      lv_obj_set_style_bg_color(chips[i].dot,
+        lv_color_hex(!s.enabled ? TC_MUTED : gone ? TC_WARN : s.detected ? TC_OK : TC_TEXT2), 0);
+      lv_obj_set_style_border_color(chips[i].card, lv_color_hex(gone ? TC_WARN : TC_BORDER), 0);
+      lv_obj_set_style_text_color(chips[i].text, lv_color_hex(gone ? TC_WARN : s.enabled ? TC_TITLE : TC_TEXT2), 0);
+    }
   }
-  lv_label_set_text(text, msg.c_str());
-  lv_obj_set_style_bg_color(dot, lv_color_hex(color), 0);
 
   if (overlay == NULL) return;
   bool same = lines.size() == list.size();
@@ -176,6 +228,9 @@ void FilamentSensorRow::refresh() {
       lv_color_hex(!s.enabled || s.cutter ? TC_TEXT2 : s.detected ? TC_OK : TC_WARN), 0);
     if (s.enabled) lv_obj_add_state(lines[i].sw, LV_STATE_CHECKED);
     else lv_obj_clear_state(lines[i].sw, LV_STATE_CHECKED);
+    const bool eye = chosen(s);
+    lv_label_set_text(lines[i].eye, eye ? LV_SYMBOL_EYE_OPEN : LV_SYMBOL_EYE_CLOSE);
+    lv_obj_set_style_text_color(lines[i].eye, lv_color_hex(eye ? TC_ACCENT : TC_TEXT2), 0);
   }
 }
 
@@ -220,7 +275,7 @@ void FilamentSensorRow::open() {
     lv_obj_set_style_pad_all(r, 0, 0);
     lv_obj_t *n = lv_label_create(r);
     lv_label_set_long_mode(n, LV_LABEL_LONG_DOT);
-    lv_obj_set_size(n, LV_PCT(68), 19);
+    lv_obj_set_size(n, LV_PCT(52), 19);
     lv_label_set_text(n, s.label.c_str());
     lv_obj_set_style_text_font(n, &lv_font_montserrat_14, 0);
     lv_obj_set_style_text_color(n, lv_color_hex(TC_TITLE), 0);
@@ -234,13 +289,25 @@ void FilamentSensorRow::open() {
     lv_obj_add_event_cb(sw, [](lv_event_t *e) {
       ((FilamentSensorRow *)lv_event_get_user_data(e))->toggled(lv_event_get_target(e));
     }, LV_EVENT_VALUE_CHANGED, this);
-    lines.push_back({st, sw, s.key});
+    lv_obj_t *eye = lv_btn_create(r);
+    lv_obj_set_size(eye, 40, 40);
+    lv_obj_align(eye, LV_ALIGN_RIGHT_MID, -62, 0);
+    lv_obj_set_style_bg_opa(eye, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_shadow_width(eye, 0, 0);
+    lv_obj_set_style_pad_all(eye, 0, 0);
+    lv_obj_t *el = lv_label_create(eye);
+    lv_obj_set_style_text_font(el, &lv_font_montserrat_18, 0);
+    lv_obj_center(el);
+    lv_obj_add_event_cb(eye, [](lv_event_t *e) {
+      ((FilamentSensorRow *)lv_event_get_user_data(e))->eye_toggled(lv_obj_get_child(lv_event_get_current_target(e), 0));
+    }, LV_EVENT_CLICKED, this);
+    lines.push_back({st, sw, el, s.key});
   }
 
   lv_obj_t *hint = lv_label_create(box);
   lv_label_set_long_mode(hint, LV_LABEL_LONG_WRAP);
   lv_obj_set_width(hint, LV_PCT(100));
-  lv_label_set_text(hint, "Off: ignored until Klipper restarts.");
+  lv_label_set_text(hint, "Eye: show it in Extrude or not.\nSwitch off: ignored until Klipper restarts.");
   lv_obj_set_style_text_align(hint, LV_TEXT_ALIGN_CENTER, 0);
   lv_obj_set_style_text_font(hint, &lv_font_montserrat_12, 0);
   lv_obj_set_style_text_color(hint, lv_color_hex(TC_TEXT2), 0);
@@ -280,5 +347,19 @@ void FilamentSensorRow::toggled(lv_obj_t *sw) {
         std::lock_guard<std::mutex> lock(lv_lock);
         refresh();
       });
+  }
+}
+
+void FilamentSensorRow::eye_toggled(lv_obj_t *eye) {
+  const auto &list = FilamentSensors::all();
+  for (size_t i = 0; i < lines.size() && i < list.size(); i++) {
+    if (lines[i].eye != eye) continue;
+    const bool on = !chosen(list[i]);
+    json &e = eyes();
+    if (!e.is_object()) e = json::object();
+    e[list[i].name] = on;
+    Config::get_instance()->save();
+    refresh();
+    return;
   }
 }

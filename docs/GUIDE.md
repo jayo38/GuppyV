@@ -9,6 +9,7 @@ The things that are not always obvious at first sight.
 - [While printing](#while-printing)
 - [Filament runout warning](#filament-runout-warning)
 - [Extrude, Load and Unload](#extrude-load-and-unload)
+- [Several hotends (Kalico)](#several-hotends-kalico)
 - [MMU (Happy Hare)](#mmu-happy-hare)
 - [More tips](#more-tips)
 
@@ -23,6 +24,7 @@ GuppyV shows what is in your configuration. If something is missing, this is usu
 | Choosing a spool | Spoolman enabled in Moonraker |
 | Measuring the bed screws | `[screws_tilt_adjust]` |
 | Excluding objects while printing | `[exclude_object]` and a G-code with labeled objects |
+| Choosing the hotend | Kalico (uses its PID profiles) |
 | Cold extrusion | Kalico (mainline Klipper refuses it) |
 
 ## Press and hold
@@ -59,7 +61,7 @@ pause_on_runout: False
 - **Paused:** **Load**, **Resume** or **Cancel print**. Resume works even if the sensor says there is no filament.
 - **Cancel print** always asks first.
 
-**Faulty sensor?** In **Extrude**, tap the sensor row and turn it off. It won't warn until Klipper restarts.
+**Faulty sensor?** In **Extrude**, tap the sensor row and turn it off. It won't warn until Klipper restarts. The **eye** only hides it from the row: if it runs out of filament, it shows up first, in orange. With more than two, swipe the row sideways.
 
 The warning appears when the sensor goes from "filament" to "no filament". It stays quiet while the MMU is enabled, because Happy Hare has its own warnings, and for cutter sensors (with `cut`, `corte` or `cortador` in the name).
 
@@ -73,7 +75,19 @@ The warning appears when the sensor goes from "filament" to "no filament". It st
   - You can end either with **Stop**.
 - **Other** uses the temperature in **Settings > System > Def. Temp**.
 
+## Several hotends (Kalico)
+
+Each hotend needs its own PID. In **Extrude**, tap the name under **Hotend**:
+
+- **Choose:** tap the one you have fitted. GuppyV remembers it even if you turn the printer off, also when you change it from Mainsail with `PID_PROFILE LOAD=name HEATER=extruder`.
+- **Add:** name, nozzle and temperature. It calibrates and, when you save, restarts Klipper. Fit the hotend first, with the printer off, and start cold.
+- **Pencil:** changes the name on the screen.
+
+**Heater PID** always calibrates the chosen hotend. If the new one has a different temperature sensor, change it in `printer.cfg` too.
+
 ## MMU (Happy Hare)
+
+- **Extrude** is inside the MMU panel. Its Load and Unload are done by the MMU, except in Bypass.
 
 - **Short tap** on a gate: selects it.
 - **Press and hold** a gate: change its material, color, status and Spoolman spool.

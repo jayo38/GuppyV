@@ -982,6 +982,15 @@ bool MmuPanel::cooldown_guard() {
   return true;
 }
 
+bool MmuPanel::filament(bool load) {
+  if (!is_present || !jbool(mmu, "enabled", true) || jint(mmu, "gate", -1) == GATE_BYPASS) return false;
+  if (locked()) return true;
+  ws.gcode_script(load ? "MMU_LOAD" : "MMU_UNLOAD");
+  KUtils::notify_toast(load ? "Loading with the MMU" : "Unloading with the MMU");
+  foreground();   // ahi se ve como va
+  return true;
+}
+
 void MmuPanel::handle_gate(lv_event_t *e) {
   lv_event_code_t code = lv_event_get_code(e);
   if (code != LV_EVENT_CLICKED && code != LV_EVENT_SHORT_CLICKED) return;

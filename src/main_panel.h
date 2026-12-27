@@ -92,11 +92,6 @@ class MainPanel : public NotifyConsumer {
     panel->handle_slot_cb(event);
   };
 
-  static void _handle_preheat_cb(lv_event_t *event) {
-    if (lv_event_get_code(event) == LV_EVENT_CLICKED)
-      ((MainPanel*)event->user_data)->preheat_panel.foreground();
-  };
-
   static void _handle_print_cb(lv_event_t *event) {
     MainPanel *panel = (MainPanel*)event->user_data;
     panel->handle_print_cb(event);
@@ -174,6 +169,5 @@ class MainPanel : public NotifyConsumer {
   ButtonContainer slot_btn;     // Preheat, o MMU si hay Happy Hare
   ButtonContainer print_btn;
   ButtonContainer cooldown_btn;
-  ButtonContainer preheat_btn;  // junto a Cooldown cuando slot_btn es MMU
 };
 #endif // __MAIN_PANEL_H__

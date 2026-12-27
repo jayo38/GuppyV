@@ -1,4 +1,5 @@
 #include "extruder_panel.h"
+#include "hotends.h"
 #include "theme_colors.h"
 #include "state.h"
 #include "config.h"
@@ -321,6 +322,28 @@ ExtruderPanel::ExtruderPanel(KWebSocketClient &websocket_client,
   lv_obj_set_style_text_color(busy_label, lv_color_hex(TC_WHITE), 0);
   }
 
+  hotend_btn = lv_btn_create(extruder_temp.get_sensor());
+  lv_obj_add_flag(hotend_btn, LV_OBJ_FLAG_HIDDEN);
+  lv_obj_set_ext_click_area(hotend_btn, 10);
+  lv_obj_set_style_shadow_width(hotend_btn, 0, 0);
+  lv_obj_set_style_radius(hotend_btn, 9, 0);
+  lv_obj_set_style_border_color(hotend_btn, lv_color_hex(TC_BORDER), 0);
+  lv_obj_set_style_bg_color(hotend_btn, lv_color_hex(TC_BTN_NEUTRAL), 0);
+  lv_obj_set_style_pad_ver(hotend_btn, 0, 0);
+  lv_obj_set_style_pad_column(hotend_btn, 4, 0);
+  lv_obj_set_flex_flow(hotend_btn, LV_FLEX_FLOW_ROW);
+  lv_obj_set_flex_align(hotend_btn, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+  hotend_name = lv_label_create(hotend_btn);
+  lv_label_set_long_mode(hotend_name, LV_LABEL_LONG_DOT);
+  lv_obj_set_style_text_font(hotend_name, &lv_font_montserrat_14, 0);
+  lv_obj_set_style_text_color(hotend_name, lv_color_hex(TC_TITLE), 0);
+  lv_obj_t *arrow = lv_label_create(hotend_btn);
+  lv_label_set_text(arrow, LV_SYMBOL_DOWN);
+  lv_obj_set_style_text_font(arrow, &lv_font_montserrat_10, 0);
+  lv_obj_set_style_text_color(arrow, lv_color_hex(TC_TEXT2), 0);
+  lv_obj_add_event_cb(hotend_btn, [](lv_event_t *) { Hotends::open(); }, LV_EVENT_CLICKED, NULL);
+  Hotends::setup(ws, lock, [this]() { layout_hotend(); });
+
   ws.register_notify_update(this);
 
 }
@@ -332,6 +355,38 @@ ExtruderPanel::~ExtruderPanel() {
     panel_cont = NULL;
   }
   close_filament_dialog();
+}
+
+/* "Hotend" en pequeno y debajo el desplegable, lejos de la temperatura. En tarjetas
+ * estrechas (Kobra, 480x320) letra algo menor para que quepa "Grande 0.6" */
+void ExtruderPanel::layout_hotend() {
+  const bool on = Hotends::supported();
+  const bool busy = ui::landscape() && busy_card != NULL && !lv_obj_has_flag(busy_card, LV_OBJ_FLAG_HIDDEN);
+  const bool land = ui::landscape();
+  const bool wide = land && ui::width() >= 600;
+  const lv_font_t *f = wide ? &lv_font_montserrat_14 : &lv_font_montserrat_12;
+  lv_obj_t *word = extruder_temp.get_label();
+  extruder_temp.show_name(!busy);   // el aviso ocupa el sitio del nombre
+  if (!on || busy) lv_obj_add_flag(hotend_btn, LV_OBJ_FLAG_HIDDEN);
+  else lv_obj_clear_flag(hotend_btn, LV_OBJ_FLAG_HIDDEN);
+  if (!on) return;
+
+  lv_label_set_text(word, "Hotend");
+  const std::string n = Hotends::label(Hotends::current());
+  lv_point_t sz;
+  lv_obj_set_style_text_font(hotend_name, f, 0);
+  if (!wide) lv_obj_set_style_text_font(extruder_temp.get_value(), &lv_font_montserrat_18, 0);
+  lv_txt_get_size(&sz, n.c_str(), f, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+  (lv_obj_set_size)(hotend_name, std::min<lv_coord_t>(sz.x + 2, ui::px(wide ? 96 : 72)), ui::px(wide ? 18 : 16));
+  lv_label_set_text(hotend_name, n.c_str());
+  lv_obj_set_width(hotend_btn, LV_SIZE_CONTENT);
+  lv_obj_set_style_text_font(word, &lv_font_montserrat_10, 0);
+  lv_obj_align(word, LV_ALIGN_LEFT_MID, wide ? 38 : 31, land ? -18 : -15);
+  lv_obj_set_height(hotend_btn, land ? 26 : 22);
+  lv_obj_set_style_pad_hor(hotend_btn, wide ? 8 : 5, 0);
+  lv_obj_set_style_pad_column(hotend_btn, wide ? 4 : 3, 0);
+  lv_obj_set_style_border_width(hotend_btn, 1, 0);
+  lv_obj_align(hotend_btn, LV_ALIGN_LEFT_MID, wide ? 36 : 29, land ? 3 : 2);
 }
 
 /* La fila de sensores va bajo la temperatura; sin sensores no ocupa nada */
@@ -522,6 +577,8 @@ void ExtruderPanel::consume(json &j) {
     extruder_temp.update_value(current_temp);
   }
 
+  Hotends::consume(j);
+
   if (moves > 0 && lv_tick_elaps(last_move) > ACTION_TIMEOUT_MS) {   // conexion perdida: no contesta nadie
     moves = 0;
     refresh_button_state();
@@ -596,7 +653,7 @@ void ExtruderPanel::refresh_button_state() {
     }
   }
 
-  if (ui::landscape()) extruder_temp.show_name(!busy);   // el aviso ocupa el sitio del nombre
+  layout_hotend();
 
   // el mismo boton cancela: que lo diga
   const char *cool = load_active ? "Stop" : pending ? "Cancel" : "Cooldown";
@@ -922,7 +979,8 @@ void ExtruderPanel::handle_callback(lv_event_t *e) {
     }
 
     if (btn == load_btn.get_container() || btn == unload_btn.get_container()) {
-      show_filament_dialog(btn == load_btn.get_container());
+      const bool load = btn == load_btn.get_container();
+      if (!mmu_filament_cb || !mmu_filament_cb(load)) show_filament_dialog(load);
       return;
     }
   }

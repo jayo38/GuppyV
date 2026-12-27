@@ -2,6 +2,7 @@
 #include "config.h"
 #include "theme_colors.h"
 #include "main_panel.h"
+#include "hotends.h"
 #include "screen_trial.h"
 #include "state.h"
 #include "utils.h"
@@ -69,7 +70,6 @@ MainPanel::MainPanel(KWebSocketClient &websocket,
   , slot_btn(main_cont, &heater, "Preheat", &MainPanel::_handle_slot_cb, this)
   , print_btn(main_cont, &print, "Print", &MainPanel::_handle_print_cb, this)
   , cooldown_btn(main_cont, &cooldown_img, "Cooldown", &MainPanel::_handle_cooldown_cb, this)
-  , preheat_btn(main_cont, &heater, "Preheat", &MainPanel::_handle_preheat_cb, this)
 {
   lv_style_init(&style);
   lv_style_set_img_recolor_opa(&style, LV_OPA_30);
@@ -82,6 +82,7 @@ MainPanel::MainPanel(KWebSocketClient &websocket,
   preheat_panel.set_cooldown_cb([this]() { cooldown(); });
   print_status_panel.set_spoolman(&sm);
   extruder_panel.set_cooldown_guard([this]() { return mmu_panel.cooldown_guard(); });
+  extruder_panel.set_mmu_filament([this](bool load) { return mmu_panel.filament(load); });
 }
 
 MainPanel::~MainPanel() {
@@ -129,6 +130,8 @@ void MainPanel::init(json &j) {
   auto fans = State::get_instance()->get_display_fans();
   print_status_panel.init(fans);
   printertune_panel.init(j);
+
+  Hotends::init();
 
   // Happy Hare: swap Extrude for the MMU panel
   auto mmu = j[json::json_pointer("/result/status/mmu")];
@@ -377,6 +380,10 @@ void MainPanel::handle_homing_cb(lv_event_t *event) {
 void MainPanel::handle_extrude_cb(lv_event_t *event) {
   if (lv_event_get_code(event) == LV_EVENT_CLICKED) {
     spdlog::trace("clicked extruder");
+    if (mmu_panel.present()) {   // aqui esta Preheat
+      preheat_panel.foreground();
+      return;
+    }
     // Allowed while paused so the user can purge/load filament (runout, manual
     // colour change) - only block mid-print.
     if (KUtils::is_printing() && !KUtils::is_paused()) {
@@ -406,19 +413,21 @@ void MainPanel::handle_cooldown_cb(lv_event_t *event) {
   if (lv_event_get_code(event) == LV_EVENT_CLICKED) cooldown();
 }
 
-/* Con MMU, su boton ocupa el sitio de Preheat, que pasa a la fila de Cooldown */
+/* Con MMU: su boton donde estaba Preheat, y Preheat en el sitio de Extrude, que se abre
+ * desde el MMU. Asi, imprimiendo, lo que tapa la tarjeta es Preheat y no el MMU. */
 void MainPanel::show_mmu() {
   slot_btn.set_text("MMU");
   slot_btn.set_image(&spoolman_img);
   slot_btn.set_accent(lv_color_hex(TC_WARN));
+  extrude_btn.set_text("Preheat");
+  extrude_btn.set_image(&heater);
+  extrude_btn.set_accent(lv_color_hex(TC_ORANGE));
   if (!ui::modern()) return;
-  lv_obj_clear_flag(preheat_btn.get_container(), LV_OBJ_FLAG_HIDDEN);
-  layout_home();
   print_status_panel.set_spool_action([this]() { mmu_panel.foreground(); });
 }
 
 /* Print es el boton principal: el mas alto, abajo del todo o bajo las
- * temperaturas. Cooldown (y Preheat, si hay MMU) va en el otro extremo. */
+ * temperaturas. Cooldown va en el otro extremo. */
 void MainPanel::layout_home() {
   if (ui::roomy()) {   // vertical ancho: tres por fila, para que no queden estirados
     static lv_coord_t c6[] = {LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
@@ -426,7 +435,6 @@ void MainPanel::layout_home() {
     static lv_coord_t down[] = {LV_GRID_FR(1), LV_GRID_FR(1), 76, LV_GRID_TEMPLATE_LAST};
     const bool low = KUtils::print_below();
     const int r = low ? 0 : 1;
-    const bool mmu = !lv_obj_has_flag(preheat_btn.get_container(), LV_OBJ_FLAG_HIDDEN);
     auto put = [](lv_obj_t *o, int c, int span, int row) {
       lv_obj_set_grid_cell(o, LV_GRID_ALIGN_STRETCH, c, span, LV_GRID_ALIGN_STRETCH, row, 1);
     };
@@ -435,9 +443,8 @@ void MainPanel::layout_home() {
     put(homing_btn.get_container(), 0, 2, r);
     put(extrude_btn.get_container(), 2, 2, r);
     put(action_btn.get_container(), 4, 2, r);
-    put(slot_btn.get_container(), 0, mmu ? 2 : 3, r + 1);
-    put(preheat_btn.get_container(), 2, 2, r + 1);
-    put(cooldown_btn.get_container(), mmu ? 4 : 3, mmu ? 2 : 3, r + 1);
+    put(slot_btn.get_container(), 0, 3, r + 1);
+    put(cooldown_btn.get_container(), 3, 3, r + 1);
     put(print_status_panel.get_mini_container(), 0, 4, r);
     return;
   }
@@ -445,12 +452,10 @@ void MainPanel::layout_home() {
   static lv_coord_t row_up[] = {66, LV_GRID_FR(1), LV_GRID_FR(1), 34, LV_GRID_TEMPLATE_LAST};
   static lv_coord_t row_down[] = {34, LV_GRID_FR(1), LV_GRID_FR(1), 66, LV_GRID_TEMPLATE_LAST};
   const bool below = KUtils::print_below();
-  const bool two = !lv_obj_has_flag(preheat_btn.get_container(), LV_OBJ_FLAG_HIDDEN);
   const int pr = below ? 3 : 0, cr = below ? 0 : 3;
   lv_obj_set_grid_dsc_array(lv_obj_get_parent(print_btn.get_container()), col, below ? row_down : row_up);
   lv_obj_set_grid_cell(print_btn.get_container(), LV_GRID_ALIGN_STRETCH, 0, 2, LV_GRID_ALIGN_STRETCH, pr, 1);
-  lv_obj_set_grid_cell(cooldown_btn.get_container(), LV_GRID_ALIGN_STRETCH, two ? 1 : 0, two ? 1 : 2, LV_GRID_ALIGN_STRETCH, cr, 1);
-  lv_obj_set_grid_cell(preheat_btn.get_container(), LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, cr, 1);
+  lv_obj_set_grid_cell(cooldown_btn.get_container(), LV_GRID_ALIGN_STRETCH, 0, 2, LV_GRID_ALIGN_STRETCH, cr, 1);
 }
 
 void MainPanel::cooldown() {
@@ -639,7 +644,6 @@ void MainPanel::create_main(lv_obj_t *parent)
     lv_obj_set_parent(action_btn.get_container(), btn_wrapper);
     lv_obj_set_parent(slot_btn.get_container(), btn_wrapper);
     lv_obj_set_parent(cooldown_btn.get_container(), btn_wrapper);
-    lv_obj_set_parent(preheat_btn.get_container(), btn_wrapper);
 
     homing_btn.set_text("Move");
     print_btn.set_text("Print G-code  " LV_SYMBOL_RIGHT);
@@ -656,10 +660,6 @@ void MainPanel::create_main(lv_obj_t *parent)
     extrude_btn.set_accent(lv_color_hex(tc_second()));   // nunca de la gama de Move
     action_btn.set_accent(lv_color_hex(TC_TEAL));
     slot_btn.set_accent(lv_color_hex(TC_ORANGE));
-    preheat_btn.set_accent(lv_color_hex(TC_ORANGE));
-    preheat_btn.make_wide(NULL, 24);
-    lv_obj_set_flex_align(preheat_btn.get_container(), LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_set_style_text_color(preheat_btn.get_label(), lv_color_hex(TC_TEXT2), 0);
 
     cooldown_btn.set_accent(lv_color_hex(TC_CYAN));
     cooldown_btn.make_wide(NULL, 24);
@@ -667,7 +667,7 @@ void MainPanel::create_main(lv_obj_t *parent)
     lv_obj_set_style_text_color(cooldown_btn.get_label(), lv_color_hex(TC_TEXT2), 0);
 
     if (ui::roomy()) {   // aqui son botones como los demas: icono arriba y texto debajo
-      for (ButtonContainer *b : {&preheat_btn, &cooldown_btn}) {
+      for (ButtonContainer *b : {&cooldown_btn}) {
         lv_obj_set_flex_flow(b->get_container(), LV_FLEX_FLOW_COLUMN);
         lv_obj_set_size(lv_obj_get_child(b->get_container(), 0), 34, 34);
         lv_obj_set_style_text_color(b->get_label(), lv_color_hex(TC_TITLE), 0);
@@ -697,7 +697,6 @@ void MainPanel::create_main(lv_obj_t *parent)
     lv_obj_set_grid_cell(cooldown_btn.get_container(), LV_GRID_ALIGN_STRETCH, 1, 1, LV_GRID_ALIGN_STRETCH, 2, 1);
   }
 
-  lv_obj_add_flag(preheat_btn.get_container(), LV_OBJ_FLAG_HIDDEN);
   if (portrait) {
     layout_home();
     KUtils::on_print_below_changed([this]() { layout_home(); });

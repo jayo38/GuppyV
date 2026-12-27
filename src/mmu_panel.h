@@ -30,6 +30,8 @@ class MmuPanel : public NotifyConsumer {
   // Cooldown con el MMU ocupado: ofrece parada de emergencia. true si lo gestiona.
   bool cooldown_guard();
   bool present() { return is_present; }
+  // Load / Unload de Extrude: con una bobina del MMU los hace el MMU. false = bypass o sin MMU
+  bool filament(bool load);
 
   void handle_action(lv_event_t *e);
   void handle_gate(lv_event_t *e);

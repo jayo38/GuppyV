@@ -17,6 +17,7 @@ struct FilamentSensor {
   bool detected = true;
   bool enabled = true;
   bool cutter = false; // el del cortador no dice si hay filamento
+  bool mmu = false;    // de una bobina del MMU: ya sale en su panel
   bool missing() const { return enabled && !detected && !cutter; }
 };
 
@@ -33,25 +34,31 @@ void on_change(std::function<void()> cb);
 
 }  // namespace FilamentSensors
 
-/* Fila de Extrude con el estado; al tocarla salen todos los sensores con su interruptor */
+/* Fila de Extrude: una tarjeta por sensor. Caben dos; con mas, la siguiente asoma y se
+ * desliza de lado. Al tocarla salen todos, con su interruptor y un ojo (verlo o no aqui).
+ * Uno escondido que se queda sin filamento sale el primero hasta que se arregla. */
 class FilamentSensorRow {
  public:
   FilamentSensorRow(KWebSocketClient &ws, std::mutex &l, lv_obj_t *parent, std::function<void(bool)> layout);
   lv_obj_t *get_container() { return row; }
 
  private:
-  struct Line { lv_obj_t *state; lv_obj_t *sw; std::string key; };
+  struct Line { lv_obj_t *state; lv_obj_t *sw; lv_obj_t *eye; std::string key; };
+  struct Chip { lv_obj_t *card; lv_obj_t *dot; lv_obj_t *text; };
+  static bool chosen(const FilamentSensor &s);   // con el ojo abierto
+  void build_chips(size_t n);
   void refresh();
   void open();
   void close();
   void toggled(lv_obj_t *sw);
+  void eye_toggled(lv_obj_t *eye);
 
   KWebSocketClient &ws;
   std::mutex &lv_lock;
   std::function<void(bool)> layout;   // la pantalla hace o quita el hueco
   lv_obj_t *row;
-  lv_obj_t *dot;
-  lv_obj_t *text;
+  std::vector<Chip> chips;
+  std::string chip_keys;
   lv_obj_t *overlay = NULL;
   std::vector<Line> lines;
   bool shown = false;

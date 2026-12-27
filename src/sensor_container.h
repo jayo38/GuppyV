@@ -45,6 +45,8 @@ public:
   ~SensorContainer();
 
   lv_obj_t *get_sensor();
+  lv_obj_t *get_label() { return sensor_label; }
+  lv_obj_t *get_value() { return value_label; }
   void show_name(bool on) {
     if (on) lv_obj_clear_flag(sensor_label, LV_OBJ_FLAG_HIDDEN);
     else lv_obj_add_flag(sensor_label, LV_OBJ_FLAG_HIDDEN);

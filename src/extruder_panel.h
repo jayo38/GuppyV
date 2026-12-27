@@ -22,6 +22,7 @@ class ExtruderPanel : public NotifyConsumer {
   void foreground();
   void enable_spoolman();
   void set_cooldown_guard(std::function<bool()> cb) { cooldown_guard_cb = cb; }
+  void set_mmu_filament(std::function<bool(bool)> cb) { mmu_filament_cb = cb; }
   void consume(json &j);
   void handle_callback(lv_event_t *e);
 
@@ -58,6 +59,12 @@ class ExtruderPanel : public NotifyConsumer {
   void layout_sensor_row(bool on);   // hueco para los sensores, si los hay
   std::string cooldown_macro;
   std::function<bool()> cooldown_guard_cb;
+  std::function<bool(bool)> mmu_filament_cb;   // true: Load / Unload lo hace el MMU
+
+  // Kalico: "Hotend" y el desplegable con el montado (hotends.h), en la tarjeta de temperatura
+  lv_obj_t *hotend_btn = NULL;
+  lv_obj_t *hotend_name = NULL;
+  void layout_hotend();
 
   // Load / Unload: elegir filamento (bobina de Spoolman o material), que da la temperatura
   bool spoolman_enabled = false;
