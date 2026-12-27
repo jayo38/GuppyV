@@ -41,6 +41,7 @@ class ZOffsetPanel : public NotifyConsumer {
   lv_obj_t *hint;              // si esta guardado o no
   lv_obj_t *back_btn;
   lv_obj_t *save_btn;
+  lv_obj_t *test_btn;          // prueba de los cinco cuadros (z_test.h)
   Selector step_selector;
 };
 

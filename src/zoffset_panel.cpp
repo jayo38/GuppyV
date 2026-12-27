@@ -1,5 +1,6 @@
 #include "zoffset_panel.h"
 #include "z_save.h"
+#include "z_test.h"
 #include "portrait_ui.h"
 #include "theme_colors.h"
 #include "state.h"
@@ -31,10 +32,24 @@ ZOffsetPanel::ZOffsetPanel(KWebSocketClient &websocket_client, std::mutex &l)
   // title row (icon + name), like every redesigned submenu
   lv_obj_t *title = lv_label_create(panel_cont);
   lv_label_set_text(title, LV_SYMBOL_UP LV_SYMBOL_DOWN "  Z-Offset");
-  lv_obj_set_width(title, LV_PCT(94));
   lv_obj_set_style_text_font(title, &lv_font_montserrat_18, 0);
   lv_obj_set_style_text_color(title, lv_color_hex(TC_TITLE), 0);
-  lv_obj_move_to_index(title, 0);
+  lv_obj_t *head = pui_row(panel_cont);
+  lv_obj_set_width(head, LV_PCT(94));
+  lv_obj_set_parent(title, head);
+  lv_obj_set_flex_grow(title, 1);
+  test_btn = lv_btn_create(head);
+  lv_obj_set_height(test_btn, 32);
+  lv_obj_set_style_radius(test_btn, 10, 0);
+  lv_obj_set_style_shadow_width(test_btn, 0, 0);
+  lv_obj_set_style_pad_hor(test_btn, 12, 0);
+  lv_obj_set_style_pad_ver(test_btn, 0, 0);
+  lv_obj_set_style_bg_color(test_btn, lv_color_hex(TC_BTN_NEUTRAL), 0);
+  lv_obj_set_style_border_width(test_btn, 1, 0);
+  lv_obj_set_style_border_color(test_btn, lv_color_hex(TC_BORDER), 0);
+  lv_obj_center(pui_label(test_btn, "Test print", &lv_font_montserrat_14, TC_TITLE));
+  lv_obj_add_event_cb(test_btn, &ZOffsetPanel::_handle_callback, LV_EVENT_CLICKED, this);
+  lv_obj_move_to_index(head, 0);
 
   lv_obj_t *what = pui_label(panel_cont, "Live adjustment", &lv_font_montserrat_12, TC_TEXT2);
   lv_obj_move_to_index(what, 1);
@@ -121,7 +136,7 @@ ZOffsetPanel::ZOffsetPanel(KWebSocketClient &websocket_client, std::mutex &l)
 
   if (ui::landscape()) {   // valor y paso a la izquierda; subir y bajar, grandes, a la derecha
     static lv_coord_t zc[] = {LV_GRID_FR(5), LV_GRID_FR(4), LV_GRID_TEMPLATE_LAST};
-    static lv_coord_t zr[] = {26, LV_GRID_FR(1), LV_GRID_CONTENT, 50, LV_GRID_TEMPLATE_LAST};
+    static lv_coord_t zr[] = {34, LV_GRID_FR(1), LV_GRID_CONTENT, 50, LV_GRID_TEMPLATE_LAST};
     lv_obj_set_grid_dsc_array(panel_cont, zc, zr);
     lv_obj_set_style_pad_all(panel_cont, 10, 0);
     lv_obj_set_style_pad_row(panel_cont, 8, 0);
@@ -149,7 +164,7 @@ ZOffsetPanel::ZOffsetPanel(KWebSocketClient &websocket_client, std::mutex &l)
       lv_label_set_text(lv_obj_get_child(dirs[i], 0), names[i]);
       lv_obj_set_style_text_align(lv_obj_get_child(dirs[i], 0), LV_TEXT_ALIGN_CENTER, 0);
     }
-    lv_obj_set_grid_cell(title, LV_GRID_ALIGN_STRETCH, 0, 2, LV_GRID_ALIGN_CENTER, 0, 1);
+    lv_obj_set_grid_cell(head, LV_GRID_ALIGN_STRETCH, 0, 2, LV_GRID_ALIGN_CENTER, 0, 1);
     lv_obj_set_grid_cell(card, LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, 1, 1);
     lv_obj_set_grid_cell(step_selector.get_container(), LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_CENTER, 2, 1);
     lv_obj_set_grid_cell(col, LV_GRID_ALIGN_STRETCH, 1, 1, LV_GRID_ALIGN_STRETCH, 1, 2);
@@ -177,6 +192,9 @@ void ZOffsetPanel::refresh() {
   const double z = ZSave::current();
   const bool zero = ZSave::is_zero(z), automatic = ZSave::auto_saved(), printing = KUtils::is_printing();
   lv_label_set_text(value_label, fmt::format("{:+.3f} mm", zero ? 0.0 : z).c_str() + (zero ? 1 : 0));
+
+  if (printing) lv_obj_add_flag(test_btn, LV_OBJ_FLAG_HIDDEN);
+  else lv_obj_clear_flag(test_btn, LV_OBJ_FLAG_HIDDEN);
 
   const char *txt = "Added to the Z offset saved in the printer";
   uint32_t col = TC_MUTED;
@@ -253,6 +271,8 @@ void ZOffsetPanel::handle_callback(lv_event_t *e) {
     KUtils::confirm("Reset the Z-offset to 0?", [this]() { ZSave::reset(ws); });
   } else if (btn == save_btn) {
     KUtils::confirm("Save this Z offset?\nKlipper will restart.", [this]() { ZSave::save(ws); });
+  } else if (btn == test_btn) {
+    ZTest::open();
   } else if (btn == back_btn) {
     lv_obj_move_background(panel_cont);
   }

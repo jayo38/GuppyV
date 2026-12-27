@@ -97,6 +97,10 @@ class PrintStatusPanel : public NotifyConsumer {
   lv_obj_t *complete_file;
   lv_obj_t *complete_stats;
   lv_obj_t *complete_done_btn;
+  lv_obj_t *complete_again_btn;
+  lv_obj_t *complete_z;          // la Z ha cambiado y no esta guardada
+  lv_obj_t *complete_z_btn;
+  std::string last_file;         // el ultimo impreso: Klipper puede olvidarlo al acabar
 
   ImageLabel extruder_temp;
   ImageLabel bed_temp;
@@ -141,11 +145,12 @@ class PrintStatusPanel : public NotifyConsumer {
   void on_plr(const std::string &line);
   void end_resuming(bool ok);
 
-  // Z cambiada durante la impresion: al acabar se pregunta si se guarda
+  // Z cambiada durante la impresion: al acabar se ofrece guardarla
   void track_z(json &j);
   void ask_save_z();
-  void close_z_box();
-  std::string z_text();
+  void z_forget();
+  void z_refresh();
+  bool z_unsaved = false;
   bool z_track = false;        // hay una impresion en marcha
   bool z_fixed = false;        // la macro de inicio ya ha acabado: z_start es firme
   double z_start = 0.0;        // ajuste con el que empezo
@@ -154,7 +159,6 @@ class PrintStatusPanel : public NotifyConsumer {
   double z_left0 = 0.0;        // ...y con cual habia empezado: sigue sin guardar
   bool z_resumed = false;      // la que empieza viene de un corte de luz
   double z_file_pos = -1.0;    // posicion en el archivo al salir el primer filamento
-  lv_obj_t *z_box = NULL;
   SpoolmanPanel *spoolman = NULL;
   std::function<void()> spool_action;
   lv_obj_t *spool_btn = NULL;

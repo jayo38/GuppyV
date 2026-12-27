@@ -38,7 +38,7 @@ GuppyV enseña lo que hay en tu configuración. Si no ves algo, suele ser por es
 ## Al imprimir
 
 - **Toca un dato para cambiarlo:** boquilla, cama, velocidad, flujo, ventilador o bobina.
-- **Z offset:** se ajusta desde **Tune**. Si lo cambias, al terminar o cancelar te pregunta si quieres guardarlo. Al guardar, Klipper se reinicia. Si no lo guardas, sigue puesto hasta que Klipper se reinicie.
+- **Z offset:** se ajusta desde **Tune**. Si lo cambias, al terminar o cancelar sale el botón **Save Z offset**. Al guardar, Klipper se reinicia. Si no lo guardas, sigue puesto hasta que Klipper se reinicie. **Test print** imprime cinco cuadros a distinta altura: tocas el que mejor ha quedado y lo guardas, o lo repites ajustándolo a mano.
 
 ## Aviso de fin de filamento
 

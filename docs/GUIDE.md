@@ -38,7 +38,7 @@ GuppyV shows what is in your configuration. If something is missing, this is usu
 ## While printing
 
 - **Touch a value to change it:** nozzle, bed, speed, flow, fan or spool.
-- **Z offset:** adjust it from **Tune**. If you change it, you are asked whether to save it when the print ends or is cancelled. Saving restarts Klipper. If you don't save it, it stays applied until Klipper restarts.
+- **Z offset:** adjust it from **Tune**. If you change it, a **Save Z offset** button appears when the print ends or is cancelled. Saving restarts Klipper. If you don't save it, it stays applied until Klipper restarts. **Test print** prints five squares at different heights: tap the best one to save it, or print it again while adjusting by hand.
 
 ## Filament runout warning
 

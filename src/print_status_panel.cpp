@@ -3,6 +3,8 @@
 #include "theme_colors.h"
 #include "finetune_panel.h"
 #include "z_save.h"
+#include "z_test.h"
+#include "portrait_ui.h"
 #include "state.h"
 #include "utils.h"
 #include "spdlog/spdlog.h"
@@ -403,12 +405,35 @@ PrintStatusPanel::PrintStatusPanel(KWebSocketClient &websocket_client,
   lv_obj_set_style_text_color(complete_stats, lv_color_hex(TC_TEXT2), 0);
   lv_label_set_text(complete_stats, "");
 
-  complete_done_btn = lv_btn_create(complete_cont);
-  lv_obj_set_size(complete_done_btn, 160, 48);
-  lv_obj_t *done_lbl = lv_label_create(complete_done_btn);
-  lv_label_set_text(done_lbl, "Done");
-  lv_obj_center(done_lbl);
-  lv_obj_add_event_cb(complete_done_btn, &PrintStatusPanel::_handle_callback, LV_EVENT_CLICKED, this);
+  complete_z = pui_label(complete_cont, "", &lv_font_montserrat_14, TC_WARN);
+  lv_obj_set_width(complete_z, LV_PCT(90));
+  lv_label_set_long_mode(complete_z, LV_LABEL_LONG_WRAP);
+  lv_obj_set_style_text_align(complete_z, LV_TEXT_ALIGN_CENTER, 0);
+
+  // Print again | Save Z (solo si se ha cambiado) | Home
+  lv_obj_t *row = lv_obj_create(complete_cont);
+  lv_obj_remove_style_all(row);
+  lv_obj_set_size(row, LV_PCT(94), LV_SIZE_CONTENT);
+  lv_obj_set_style_pad_top(row, 8, 0);
+  lv_obj_set_style_pad_gap(row, 10, 0);
+  lv_obj_set_flex_flow(row, ui::landscape() ? LV_FLEX_FLOW_ROW : LV_FLEX_FLOW_COLUMN);
+  auto add = [this, row](const char *txt, uint32_t bg, uint32_t fg) {
+    lv_obj_t *b = lv_btn_create(row);
+    lv_obj_set_height(b, 50);
+    if (ui::landscape()) lv_obj_set_flex_grow(b, 1);
+    else lv_obj_set_width(b, LV_PCT(100));
+    lv_obj_set_style_radius(b, 12, 0);
+    lv_obj_set_style_shadow_width(b, 0, 0);
+    lv_obj_set_style_pad_hor(b, 4, 0);
+    lv_obj_set_style_bg_color(b, lv_color_hex(bg), 0);
+    lv_obj_center(pui_label(b, txt, &lv_font_montserrat_16, fg));
+    lv_obj_add_event_cb(b, &PrintStatusPanel::_handle_callback, LV_EVENT_CLICKED, this);
+    return b;
+  };
+  complete_again_btn = add(LV_SYMBOL_REFRESH "  Print again", TC_BTN_NEUTRAL, TC_TITLE);
+  complete_z_btn = add(LV_SYMBOL_SAVE "  Save Z offset", TC_WARN, 0x101010);
+  complete_done_btn = add(LV_SYMBOL_HOME "  Home", TC_BTN_PRIMARY, TC_WHITE);
+  z_refresh();
 
   ws.register_notify_update(this);
 
@@ -418,7 +443,7 @@ PrintStatusPanel::PrintStatusPanel(KWebSocketClient &websocket_client,
       std::lock_guard<std::mutex> lock(lv_lock);
       z_track = false;
       z_resumed = false;
-      close_z_box();
+      z_forget();
       end_resuming(false);
     });
 
@@ -438,6 +463,7 @@ void PrintStatusPanel::on_plr(const std::string &line) {
 
   if (start) {
     resuming = true;
+    lv_obj_move_background(complete_cont);
     reset();
     pause_btn.disable();   // aun no hay nada que pausar
     phase("Resuming, heating:");
@@ -497,25 +523,37 @@ void PrintStatusPanel::background() {
 void PrintStatusPanel::show_completion(const std::string &state) {
   State *s = State::get_instance();
   bool ok = (state == "complete");
+  spdlog::info("print ended: {} ({})", state, last_file);
+
+  const ZTest::Kind test = ZTest::kind(last_file);
+  if (ok && test != ZTest::NONE) {   // la prueba de Z pregunta ella, y guarda ella
+    lv_obj_move_background(status_cont);
+    z_forget();
+    ZTest::finished(test);
+    return;
+  }
 
   lv_label_set_text(complete_title, ok ? LV_SYMBOL_OK "  Print complete"
+                                       : state == "error" ? LV_SYMBOL_WARNING "  Print failed"
                                        : LV_SYMBOL_CLOSE "  Print cancelled");
   lv_obj_set_style_text_color(complete_title,
     ok ? lv_palette_main(LV_PALETTE_GREEN) : lv_palette_main(LV_PALETTE_RED), 0);
 
-  auto fn = s->get_data("/printer_state/print_stats/filename"_json_pointer);
-  lv_label_set_text(complete_file, fn.is_string() ? fn.template get<std::string>().c_str() : "");
+  lv_label_set_text(complete_file, test != ZTest::NONE ? "Z test print" : last_file.c_str());
+  // el cuadro repetido cuenta con lo que ya habia hecho la prueba: no vale suelto
+  if (last_file.empty() || test == ZTest::SQUARE) lv_obj_add_flag(complete_again_btn, LV_OBJ_FLAG_HIDDEN);
+  else lv_obj_clear_flag(complete_again_btn, LV_OBJ_FLAG_HIDDEN);
 
   std::string stats;
   auto dur = s->get_data("/printer_state/print_stats/print_duration"_json_pointer);
-  if (dur.is_number()) {
+  if (dur.is_number() && dur.template get<double>() >= 1) {
     int t = (int)dur.template get<double>();
     int h = t / 3600, m = (t % 3600) / 60, sec = t % 60;
     stats = h > 0 ? fmt::format("Time  {}h {:02d}m", h, m)
                   : fmt::format("Time  {}m {:02d}s", m, sec);
   }
   auto fil = s->get_data("/printer_state/print_stats/filament_used"_json_pointer);
-  if (fil.is_number()) {
+  if (fil.is_number() && fil.template get<double>() >= 1) {
     stats += fmt::format("     Filament  {:.2f} m", fil.template get<double>() / 1000.0);
   }
   lv_label_set_text(complete_stats, stats.c_str());
@@ -538,7 +576,7 @@ void PrintStatusPanel::track_z(json &j) {
     z_fixed = z_resumed;
     if (z_resumed) z_start = 0.0;
     z_resumed = false;
-    close_z_box();
+    z_forget();
   }
 
   if (z_track && !z_fixed) {
@@ -564,19 +602,26 @@ void PrintStatusPanel::track_z(json &j) {
     z_left0 = z_start;
     z_screen0 = ZSave::by_screen();
     ask_save_z();
-  } else if (z_box != NULL && !j["/params/0/gcode_move/homing_origin"_json_pointer].is_null()) {
-    if (ZSave::is_zero(ZSave::current())) close_z_box();
-    else lv_label_set_text(lv_msgbox_get_text(z_box), z_text().c_str());
+  } else if (z_unsaved && !j["/params/0/gcode_move/homing_origin"_json_pointer].is_null()) {
+    if (ZSave::is_zero(ZSave::current())) z_forget();
+    else z_refresh();
   }
 }
 
-std::string PrintStatusPanel::z_text() {
-  return fmt::format("Before:  {:.3f} mm\nNow:  {:.3f} mm\n\nSaving restarts Klipper.\nIf not saved, it is kept until then.",
-                     ZSave::is_zero(z_start) ? 0.0 : z_start, ZSave::current());
+/* El aviso y el boton de guardar la Z, en la pantalla de fin de impresion */
+void PrintStatusPanel::z_refresh() {
+  for (lv_obj_t *o : {complete_z, complete_z_btn}) {
+    if (z_unsaved) lv_obj_clear_flag(o, LV_OBJ_FLAG_HIDDEN);
+    else lv_obj_add_flag(o, LV_OBJ_FLAG_HIDDEN);
+  }
+  if (z_unsaved)
+    lv_label_set_text(complete_z, fmt::format("Z offset changed: before {:.3f}, now {:.3f} mm.\nNot saved yet. Saving restarts Klipper.",
+      ZSave::is_zero(z_start) ? 0.0 : z_start, ZSave::current()).c_str());
 }
 
-void PrintStatusPanel::close_z_box() {
-  if (z_box != NULL) lv_msgbox_close(z_box);   // z_box se pone a NULL al borrarse
+void PrintStatusPanel::z_forget() {
+  z_unsaved = false;
+  z_refresh();
 }
 
 void PrintStatusPanel::ask_save_z() {
@@ -584,26 +629,11 @@ void PrintStatusPanel::ask_save_z() {
   spdlog::info("print ended, z offset {:.3f} -> {:.3f}", z_start, z);
   if (ZSave::is_zero(z - z_start) || ZSave::is_zero(z)) return;   // a 0 ya es lo guardado
   if (ZSave::auto_saved() || ZSave::script().empty() || KUtils::is_printer_stopped()) return;
-
-  static const char *btns[] = {"Don't save", "Save", ""};
-  close_z_box();
-  z_box = lv_msgbox_create(NULL, "Save new Z offset?", z_text().c_str(), btns, false);
-  KUtils::style_lock_mbox(z_box);
-  lv_obj_add_event_cb(z_box, [](lv_event_t *e) {
-    if (lv_event_get_target(e) == lv_event_get_current_target(e))
-      ((PrintStatusPanel *)lv_event_get_user_data(e))->z_box = NULL;
-  }, LV_EVENT_DELETE, this);
-  lv_obj_add_event_cb(z_box, [](lv_event_t *e) {
-    auto *self = (PrintStatusPanel *)lv_event_get_user_data(e);
-    const uint16_t b = lv_msgbox_get_active_btn(self->z_box);
-    if (b == LV_BTNMATRIX_BTN_NONE) return;
-    self->close_z_box();
-    if (b == 1) ZSave::save(self->ws);
-  }, LV_EVENT_VALUE_CHANGED, this);
+  z_unsaved = true;
+  z_refresh();
 }
 
 void PrintStatusPanel::reset() {
-  lv_obj_move_background(complete_cont);  // a new print clears any completion summary
   lv_bar_set_value(progress_bar, 0, LV_ANIM_OFF);
   if (progress_arc) lv_arc_set_value(progress_arc, 0);
   lv_label_set_text(progress_label, "0%");
@@ -691,7 +721,7 @@ void PrintStatusPanel::init(json &fans) {
     mini_print_status.show();
     z_track = false;
   }
-  close_z_box();   // tras un reinicio de Klipper el ajuste vuelve a 0
+  z_forget();   // tras un reinicio de Klipper el ajuste vuelve a 0
   // GuppyV se acaba de abrir: lo que haya puesto esta sin guardar
   z_fixed = z_track;
   z_start = 0.0;
@@ -709,6 +739,7 @@ void PrintStatusPanel::populate() {
   if (!printfile.is_null()) {
     const std::string fname = printfile.template get<std::string>();
     if (fname.length() > 0) {
+      last_file = fname;
       lv_label_set_text(filename_label, fname.c_str());
       json fname_input = {{"filename", fname }};
       ws.send_jsonrpc("server.files.metadata", fname_input,
@@ -824,7 +855,9 @@ void PrintStatusPanel::consume(json &j) {
   fit_btn_font();
 
   auto printfile = j["/params/0/print_stats/filename"_json_pointer];
-  if (!printfile.is_null()) {
+  const bool has_file = printfile.is_string() && !printfile.template get<std::string>().empty();
+  if (has_file) {
+    last_file = printfile.template get<std::string>();
     // filename change indicates a start of a print
     reset();
     populate();
@@ -844,11 +877,8 @@ void PrintStatusPanel::consume(json &j) {
       // Done) instead of dismissing - otherwise the user is left with no
       // confirmation. Other terminal states (e.g. standby) just dismiss.
       if (last_print_state == "printing" || last_print_state == "paused") {
-        if (print_status == "complete" || print_status == "cancelled") {
-          show_completion(print_status);
-        } else {
-          lv_obj_move_background(status_cont);
-        }
+        // standby: algo ha limpiado el archivo (SDCARD_RESET_FILE) nada mas acabar
+        show_completion(print_status != "standby" ? print_status : current_progress > 0.99 ? "complete" : "cancelled");
       }
     } else if (print_status == "paused") {
       // Swap the big overlay for a small "Paused" chip so the Homing/Extrude
@@ -861,6 +891,15 @@ void PrintStatusPanel::consume(json &j) {
       // actively printing: make sure any leftover completion summary is gone
       // (covers a new print started externally, including a same-file reprint)
       lv_obj_move_background(complete_cont);
+      if (last_print_state != "printing" && last_print_state != "paused") {
+        ZTest::close();
+        if (!has_file && !resuming) {   // la misma pieza otra vez: el nombre no cambia
+          reset();
+          populate();
+          foreground();
+        }
+        if (ZTest::kind(last_file) == ZTest::SQUARE) zoffset_panel.foreground();
+      }
       mini_print_status.show();
       mini_print_status.hide_chip();
     }
@@ -871,7 +910,7 @@ void PrintStatusPanel::consume(json &j) {
 
   // Keep the on-screen filename label in sync with mid-print rename / new file
   // events. The state-update notify also surfaces these.
-  if (!printfile.is_null()) {
+  if (has_file) {
     lv_label_set_text(filename_label, printfile.template get<std::string>().c_str());
   }
 
@@ -1036,6 +1075,18 @@ void PrintStatusPanel::handle_callback(lv_event_t *event) {
 
   } else if (btn == complete_done_btn) {
     lv_obj_move_background(complete_cont);
+
+  } else if (btn == complete_z_btn) {
+    ZSave::save(ws);
+    z_forget();
+
+  } else if (btn == complete_again_btn) {
+    if (KUtils::is_printing()) return;
+    KUtils::confirm("Print it again?\nRemove the part from the bed first.", [this]() {
+      spdlog::info("print again: {}", last_file);
+      json p = {{"filename", last_file}};
+      ws.send_jsonrpc("printer.print.start", p);
+    });
 
   } else if (spool_btn != NULL && btn == spool_btn) {
     if (spool_action) {

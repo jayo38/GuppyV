@@ -2,6 +2,7 @@
 #include "config.h"
 #include "theme_colors.h"
 #include "main_panel.h"
+#include "z_test.h"
 #include "hotends.h"
 #include "screen_trial.h"
 #include "state.h"
@@ -81,6 +82,7 @@ MainPanel::MainPanel(KWebSocketClient &websocket,
   printertune_panel.set_led_cb([this]() { led_panel.foreground(); });
   preheat_panel.set_cooldown_cb([this]() { cooldown(); });
   print_status_panel.set_spoolman(&sm);
+  ZTest::setup(websocket, lock);
   extruder_panel.set_cooldown_guard([this]() { return mmu_panel.cooldown_guard(); });
   extruder_panel.set_mmu_filament([this](bool load) { return mmu_panel.filament(load); });
 }
