@@ -1,3 +1,4 @@
+#include "font_es.h"
 #include "theme_colors.h"
 #include "guppyscreen.h"
 
@@ -218,6 +219,8 @@ GuppyScreen *GuppyScreen::init(std::function<void(lv_color_t, lv_color_t)> hal_i
   lv_disp_set_theme(NULL, &guppy_modal_theme);
 
   ws.register_notify_update(State::get_instance());
+
+  keyboard_es();
 
   GuppyScreen *gs = GuppyScreen::get();
   auto printers = conf->get_json("/printers");

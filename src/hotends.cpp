@@ -101,6 +101,8 @@ std::string to_profile(const std::string &s) {
   for (size_t i = 0; i < s.size(); i++) {
     const unsigned char c = s[i];
     if (std::isalnum(c)) out += std::tolower(c);
+    else if (c == 0xC3) out += 'n';   // ene: C3 B1 o C3 91
+    else if (c >= 0x80) continue;
     else if (c == '.' && i > 0 && std::isdigit((unsigned char)s[i - 1])
              && i + 1 < s.size() && std::isdigit((unsigned char)s[i + 1])) continue;
     else if (!out.empty() && out.back() != '_') out += '_';
@@ -146,23 +148,25 @@ void style_keys(lv_obj_t *m, const lv_font_t *f) {
 
 /* Vertical: varias letras por tecla, en el orden del teclado del movil. Al tocar una, sus letras
  * salen grandes bajo el nombre y ahi se elige. Los numeros entran directos. */
-const char *PAD_ABC[] = {"qwe", "rty", "uiop", "\n", "asd", "fgh", "jkl", "\n", "zxc", "vb", "nm", "\n",
+const char *PAD_ABC[] = {"qwe", "rty", "uiop", "\n", "asd", "fgh", "jklñ", "\n", "zxc", "vb", "nm", "\n",
                          "123", ". - _", "space", ""};
 const char *PAD_123[] = {"1", "2", "3", "\n", "4", "5", "6", "\n", "7", "8", "9", "\n",
                          "abc...", "0", "space", ""};
 const char *NO_KEYS[] = {" ", ""};
-char key_txt[4][2];
+std::string key_txt[4];
 const char *key_map[5];
+std::string key_now;   // la tecla cuyas letras estan a la vista
 
 void show_letters(const std::string &k) {
   int n = 0;
   const std::string t = lv_textarea_get_text(name_ta);
   const bool up = t.empty() || t.back() == ' ';   // mayuscula al empezar palabra
-  for (char c : k) {
-    if (c == ' ' || n == 4) continue;
-    key_txt[n][0] = up ? std::toupper((unsigned char)c) : c;
-    key_txt[n][1] = 0;
-    key_map[n] = key_txt[n];
+  key_now = k;
+  for (size_t i = 0; i < k.size() && n < 4; i++) {
+    if (k[i] == ' ') continue;
+    if ((unsigned char)k[i] >= 0x80) { key_txt[n] = up ? "Ñ" : "ñ"; i++; }   // dos bytes
+    else key_txt[n] = std::string(1, up ? std::toupper((unsigned char)k[i]) : k[i]);
+    key_map[n] = key_txt[n].c_str();
     n++;
   }
   key_map[n] = "";
@@ -266,9 +270,7 @@ void portrait_steps(lv_obj_t *r, const char *hint, const char *ok) {
     const char *t = id == LV_BTNMATRIX_BTN_NONE ? NULL : lv_btnmatrix_get_btn_text(letters, id);
     if (t == NULL) return;
     lv_textarea_add_text(name_ta, t);
-    std::string k;   // siguen ahi, por si la letra se repite
-    for (int i = 0; key_map[i][0]; i++) k += std::tolower((unsigned char)key_map[i][0]);
-    show_letters(k);
+    show_letters(std::string(key_now));   // siguen ahi, por si la letra se repite
   }, LV_EVENT_VALUE_CHANGED, NULL);
   lv_obj_t *pad = lv_btnmatrix_create(step_name);
   lv_btnmatrix_set_map(pad, PAD_ABC);
@@ -357,7 +359,7 @@ void ask_name(const char *title, const char *hint, const std::string &text, cons
   lv_obj_set_style_text_font(name_ta, &lv_font_montserrat_18, 0);
   lv_textarea_set_one_line(name_ta, true);
   lv_textarea_set_max_length(name_ta, 12);
-  lv_textarea_set_accepted_chars(name_ta, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 .-_");
+  lv_textarea_set_accepted_chars(name_ta, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZñÑ0123456789 .-_");
   lv_textarea_set_placeholder_text(name_ta, "Name");
   lv_textarea_set_text(name_ta, name.c_str());
   lv_obj_set_width(name_ta, 10);

@@ -130,7 +130,7 @@ kd_graphic_mode: $(BUILD_OBJ_DIR)/kd_graphic_mode.o
 
 default: $(TARGET)
 	@mkdir -p $(dir $(BUILD_BIN_DIR)/)
-	$(CXX) -o $(BUILD_BIN_DIR)/$(BIN) $(TARGET) $(LDFLAGS) $(LDLIBS)
+	$(CXX) -o $(BUILD_BIN_DIR)/$(BIN) $(TARGET) -Wl,--wrap=lv_font_get_glyph_dsc,--wrap=lv_font_get_glyph_bitmap,--wrap=lv_font_get_glyph_width $(LDFLAGS) $(LDLIBS)
 	@echo "CXX $<"
 
 spdlogclean:

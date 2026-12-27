@@ -68,7 +68,12 @@ static int material_temp(std::string m) {
 
 // el avance de la impresion en pausa (M82/M83, F) queda como estaba
 static std::string move_gcode(const std::string &mm, int feed) {
-  return fmt::format("SAVE_GCODE_STATE NAME=guppy_e\nM83\nG1 E{} F{}\nRESTORE_GCODE_STATE NAME=guppy_e", mm, feed);
+  // en trozos: Klipper rechaza de serie mas de 50 mm seguidos (max_extrude_only_distance)
+  std::string g = "SAVE_GCODE_STATE NAME=guppy_e\nM83\n";
+  const int total = std::atoi(mm.c_str());
+  for (int left = std::abs(total); left > 0; left -= 40)
+    g += fmt::format("G1 E{}{} F{}\n", total < 0 ? "-" : "", std::min(left, 40), feed);
+  return g + "RESTORE_GCODE_STATE NAME=guppy_e";
 }
 
 static void toast_error(json &j) {
@@ -100,7 +105,7 @@ ExtruderPanel::ExtruderPanel(KWebSocketClient &websocket_client,
   , temp_selector(panel_cont, "Hotend target (°C)",
     {"180", "200", "220", "240", "260", "280", ""}, NO_TEMP, &ExtruderPanel::_handle_callback, this)
   , length_selector(panel_cont, "Extrude / Retract length (mm)",
-    {"5", "10", "15", "20", "25", "30", ""}, 1, &ExtruderPanel::_handle_callback, this)
+    {"5", "10", "20", "40", "80", "120", ""}, 1, &ExtruderPanel::_handle_callback, this)
   , speed_selector(panel_cont, "Extrude / Retract speed (mm/s)",
     {"1", "2", "5", "10", "25", "50", ""}, 2, &ExtruderPanel::_handle_callback, this)
   , rightside_btns_cont(lv_obj_create(panel_cont))
@@ -335,6 +340,8 @@ ExtruderPanel::ExtruderPanel(KWebSocketClient &websocket_client,
   lv_obj_set_flex_align(hotend_btn, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
   hotend_name = lv_label_create(hotend_btn);
   lv_label_set_long_mode(hotend_name, LV_LABEL_LONG_DOT);
+  lv_obj_set_width(hotend_name, 10);
+  lv_obj_set_flex_grow(hotend_name, 1);
   lv_obj_set_style_text_font(hotend_name, &lv_font_montserrat_14, 0);
   lv_obj_set_style_text_color(hotend_name, lv_color_hex(TC_TITLE), 0);
   lv_obj_t *arrow = lv_label_create(hotend_btn);
@@ -364,7 +371,8 @@ void ExtruderPanel::layout_hotend() {
   const bool busy = ui::landscape() && busy_card != NULL && !lv_obj_has_flag(busy_card, LV_OBJ_FLAG_HIDDEN);
   const bool land = ui::landscape();
   const bool wide = land && ui::width() >= 600;
-  const lv_font_t *f = wide ? &lv_font_montserrat_14 : &lv_font_montserrat_12;
+  const lv_font_t *f = wide ? &lv_font_montserrat_16 : &lv_font_montserrat_14;
+  const lv_coord_t room = ui::px(wide ? 118 : 80);
   lv_obj_t *word = extruder_temp.get_label();
   extruder_temp.show_name(!busy);   // el aviso ocupa el sitio del nombre
   if (!on || busy) lv_obj_add_flag(hotend_btn, LV_OBJ_FLAG_HIDDEN);
@@ -374,19 +382,23 @@ void ExtruderPanel::layout_hotend() {
   lv_label_set_text(word, "Hotend");
   const std::string n = Hotends::label(Hotends::current());
   lv_point_t sz;
-  lv_obj_set_style_text_font(hotend_name, f, 0);
-  if (!wide) lv_obj_set_style_text_font(extruder_temp.get_value(), &lv_font_montserrat_18, 0);
   lv_txt_get_size(&sz, n.c_str(), f, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
-  (lv_obj_set_size)(hotend_name, std::min<lv_coord_t>(sz.x + 2, ui::px(wide ? 96 : 72)), ui::px(wide ? 18 : 16));
+  if (sz.x > room) f = wide ? &lv_font_montserrat_14 : &lv_font_montserrat_12;   // nombre largo
+  lv_obj_set_style_text_font(hotend_name, f, 0);
+  lv_obj_set_height(hotend_name, wide ? 20 : 17);
   lv_label_set_text(hotend_name, n.c_str());
-  lv_obj_set_width(hotend_btn, LV_SIZE_CONTENT);
-  lv_obj_set_style_text_font(word, &lv_font_montserrat_10, 0);
+  lv_obj_set_style_text_font(word, wide ? &lv_font_montserrat_12 : &lv_font_montserrat_10, 0);
   lv_obj_align(word, LV_ALIGN_LEFT_MID, wide ? 38 : 31, land ? -18 : -15);
-  lv_obj_set_height(hotend_btn, land ? 26 : 22);
+  lv_obj_set_size(hotend_btn, wide ? 150 : 102, land ? 27 : 22);
   lv_obj_set_style_pad_hor(hotend_btn, wide ? 8 : 5, 0);
-  lv_obj_set_style_pad_column(hotend_btn, wide ? 4 : 3, 0);
+  lv_obj_set_style_pad_column(hotend_btn, wide ? 4 : 2, 0);
   lv_obj_set_style_border_width(hotend_btn, 1, 0);
   lv_obj_align(hotend_btn, LV_ALIGN_LEFT_MID, wide ? 36 : 29, land ? 3 : 2);
+  if (!wide) {   // la temperatura, algo menor y mas a la derecha
+    lv_obj_set_style_text_font(extruder_temp.get_value(), &lv_font_montserrat_18, 0);
+    lv_obj_align(extruder_temp.get_value(), LV_ALIGN_RIGHT_MID, -56, -2);
+    lv_obj_align(extruder_temp.get_divider(), LV_ALIGN_RIGHT_MID, -49, -2);
+  }
 }
 
 /* La fila de sensores va bajo la temperatura; sin sensores no ocupa nada */

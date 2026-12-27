@@ -62,7 +62,7 @@ SettingPanel::SettingPanel(KWebSocketClient &c, std::mutex &l, lv_obj_t *parent,
   if (!ec && fs::exists(exe.parent_path() / "update.sh", ec)) {
     std::remove(LATEST_FILE);
     check_last = lv_tick_get();
-    check_timer = lv_timer_create([](lv_timer_t *tm) { ((SettingPanel *)tm->user_data)->check_update(); }, 3000, this);
+    check_timer = lv_timer_create([](lv_timer_t *tm) { ((SettingPanel *)tm->user_data)->check_update(); }, 500, this);
   }
 #endif
 
@@ -456,12 +456,9 @@ void SettingPanel::start_update() {
   }
 }
 
-#ifdef SIMULATOR
-static const uint32_t CHECK_FIRST_MS = 2000, CHECK_RETRY_MS = 5000;
-#else
-static const uint32_t CHECK_FIRST_MS = 20000, CHECK_RETRY_MS = 60000;
-#endif
-static const int CHECK_TRIES = 10;   // al encender, la WiFi puede tardar
+// Se mira nada mas abrir. Al encender, la WiFi puede tardar: 6 intentos seguidos y luego mas espaciados
+static const int CHECK_FAST = 6, CHECK_TRIES = 15;
+static const uint32_t CHECK_FAST_MS = 10000, CHECK_SLOW_MS = 60000;
 
 static bool parse_version(const std::string &s, std::array<int, 3> &v) {
   const auto p = s.rfind('v');   // "GuppyV-v16.11.2" o "v16.11.2"
@@ -479,7 +476,7 @@ static std::string installed_version() {
 #endif
 }
 
-/* Cada 3 s, ya con lv_lock, hasta que se sabe si hay version nueva y se pregunta */
+/* Cada medio segundo, ya con lv_lock, hasta que se sabe si hay version nueva y se pregunta */
 void SettingPanel::check_update() {
   if (update_box != NULL) {   // ha empezado una impresion: no molestar
     if (KUtils::is_printing()) lv_msgbox_close(update_box);
@@ -498,14 +495,14 @@ void SettingPanel::check_update() {
   const auto p = tag.find("/tag/");
   tag = p == std::string::npos ? "" : tag.substr(p + 5);
   if (!parse_version(tag, last)) {
-    const uint32_t wait = check_tries == 0 ? CHECK_FIRST_MS : CHECK_RETRY_MS;
-    if (lv_tick_elaps(check_last) < wait) return;
+    const bool fast = check_tries < CHECK_FAST;
+    if (check_tries > 0 && lv_tick_elaps(check_last) < (fast ? CHECK_FAST_MS : CHECK_SLOW_MS)) return;
     if (check_tries++ >= CHECK_TRIES) return stop();
     check_last = lv_tick_get();
     // Va aparte: sin internet, curl tarda y la pantalla no puede esperar
     const std::string cmd = fmt::format(
-      "(curl -fsIL --connect-timeout 8 -m 20 -o /dev/null -w '%{{url_effective}}' "
-      "https://github.com/jayo38/GuppyV/releases/latest > {0}.tmp && mv {0}.tmp {0}) >/dev/null 2>&1 < /dev/null &", LATEST_FILE);
+      "(curl -fsIL --connect-timeout 5 -m {1} -o /dev/null -w '%{{url_effective}}' "
+      "https://github.com/jayo38/GuppyV/releases/latest > {0}.tmp && mv {0}.tmp {0}) >/dev/null 2>&1 < /dev/null &", LATEST_FILE, fast ? 9 : 20);
     if (std::system(cmd.c_str()) != 0) spdlog::warn("update check could not be launched");
     return;
   }
