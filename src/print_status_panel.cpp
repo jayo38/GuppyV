@@ -970,7 +970,7 @@ void PrintStatusPanel::consume(json &j) {
   }
 
   // Track virtual_sdcard progress and filament usage so update_time_progress
-  // can average the file-, filament- and slicer-based ETAs like Mainsail (#126).
+  // can blend the file-, filament- and slicer-based ETAs (remaining_secs).
   auto progress = j["/params/0/virtual_sdcard/progress"_json_pointer];
   if (!progress.is_null()) {
     current_progress = progress.template get<double>();
@@ -1351,42 +1351,36 @@ void PrintStatusPanel::open_adjust(lv_obj_t *m) {
   QuickAdjust::open(q);
 }
 
+/* Segundos que quedan, o -1 si no se sabe. file y filament: fraccion hecha (0..1).
+ * Antes era la media simple de los tres calculos, como Mainsail: en una primera capa
+ * grande y lenta decia 13 h en una impresion de 2 h 34. Ahora manda el laminador y el
+ * ritmo real pesa file^2: casi nada al principio, casi todo al final. */
+static double remaining_secs(double passed, double file, double filament, double slicer) {
+  double pace = 0.0;
+  int n = 0;
+  for (double p : {file, filament}) {
+    if (p > 0.0 && p < 1.0 && passed > 0.0) { pace += passed / p - passed; ++n; }
+  }
+  if (n > 0) pace /= n;
+  if (slicer <= 0.0) return n > 0 ? pace : -1.0;
+  // reanudada tras un corte: el tiempo y el filamento cuentan desde cero, el archivo no
+  if (file - filament > 0.25) return slicer * (1.0 - std::min(file, 1.0));
+  double w = n > 0 ? std::min(file, 1.0) * std::min(file, 1.0) : 0.0;
+  return (1.0 - w) * std::max(slicer - passed, 0.0) + w * pace;
+}
+
 void PrintStatusPanel::update_time_progress(uint32_t time_passed) {
-    // Average the available remaining-time estimates the way Mainsail does: each
-    // method (file, filament, slicer) contributes only when it yields a positive
-    // value, and the displayed ETA is their unweighted mean (#126). This tracks
-    // Mainsail's ETA, which stays accurate when a print over/under-runs the
-    // slicer's static guess.
-    double total = 0.0;
-    int count = 0;
-
-    // file: extrapolate elapsed time over the virtual_sdcard progress fraction.
-    if (current_progress > 0.0 && time_passed > 0) {
-      double file_remaining = time_passed / current_progress - time_passed;
-      if (file_remaining > 0.0) { total += file_remaining; ++count; }
-    }
-
-    // filament: extrapolate elapsed time over the consumed/total filament ratio.
     double filament_total = 0.0;
     if (!current_file.is_null()) {
       auto ft = current_file["/filament_total"_json_pointer];
       if (!ft.is_null()) filament_total = ft.template get<double>();
     }
-    if (current_filament_used > 0.0 && filament_total > current_filament_used
-        && time_passed > 0) {
-      double filament_remaining =
-        time_passed / (current_filament_used / filament_total) - time_passed;
-      if (filament_remaining > 0.0) { total += filament_remaining; ++count; }
-    }
+    // sin total de filamento se usa solo el archivo
+    double filament = filament_total > 0.0 ? current_filament_used / filament_total : current_progress;
+    double left = remaining_secs(time_passed, current_progress, filament, estimated_time_s);
 
-    // slicer: the static estimate from the gcode metadata.
-    if (estimated_time_s > 0) {
-      double slicer_remaining = static_cast<double>(estimated_time_s) - time_passed;
-      if (slicer_remaining > 0.0) { total += slicer_remaining; ++count; }
-    }
-
-    if (count > 0) {
-      int64_t eta_secs = static_cast<int64_t>(total / count);
+    if (left >= 0.0) {
+      int64_t eta_secs = static_cast<int64_t>(left);
       time_left.update_label(KUtils::eta_string(eta_secs).c_str());
       mini_print_status.update_eta(eta_secs);
     } else {
@@ -1510,12 +1504,8 @@ void PrintStatusPanel::sim_setup_mock_data() {
 
   // reset() (inside consume) cleared the slicer estimate and metadata, so only
   // the file method had data above. Inject a slicer estimate + filament total
-  // the way handle_metadata would, then recompute so the displayed ETA shows
-  // the full Mainsail-style average of all three methods (#126):
-  //   file     = 600/0.20            - 600 = 2400 s
-  //   filament = 600/(1234.5/5000.0) - 600 ≈ 1831 s
-  //   slicer   = 3000                - 600 = 2400 s
-  //   mean ≈ 2210 s ≈ 36m50s remaining.
+  // the way handle_metadata would, then recompute: 20% done, so the slicer rules
+  // (0.96 * 2400 + 0.04 * ~2115 = ~39m48s remaining).
   estimated_time_s = 3000;
   current_file = {{"filament_total", 5000.0}};
   {
