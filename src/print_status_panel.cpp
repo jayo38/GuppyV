@@ -493,8 +493,10 @@ void PrintStatusPanel::refresh_runout() {
   else lv_obj_add_flag(runout_chip, LV_OBJ_FLAG_HIDDEN);
   lv_obj_set_style_text_align(printing_lbl, on ? LV_TEXT_ALIGN_RIGHT : LV_TEXT_ALIGN_CENTER, 0);
   // el anillo cede lo que ocupa la fila, y si no cabe todo, "Printing:" sobra
-  const lv_coord_t arc = ui::landscape() ? std::min(170, ui::height() - (on ? 174 : 160)) : on ? 112 : 124;
+  const lv_coord_t arc = ui::landscape() ? std::min(170, ui::height() - (on ? 184 : 160)) : on ? 112 : 124;
   lv_obj_set_size(progress_arc, arc, arc);
+  // en horizontal, la fila arriba y separada del nombre
+  lv_obj_set_style_pad_bottom(lv_obj_get_parent(runout_chip), !on || !ui::landscape() ? 0 : ui::height() >= 400 ? 36 : 10, 0);
   if (on && ui::landscape() && ui::width() < 560) lv_obj_add_flag(printing_lbl, LV_OBJ_FLAG_HIDDEN);
   else lv_obj_clear_flag(printing_lbl, LV_OBJ_FLAG_HIDDEN);
   if (!on) return;
