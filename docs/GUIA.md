@@ -50,9 +50,12 @@ switch_pin: PB0            # el pin de tu placa
 pause_on_runout: False
 ```
 
-**¿Se pausa la impresión?** Lo decide Klipper, no GuppyV:
+**¿Se pausa la impresión?** Depende del interruptor y de Klipper:
 
-- `pause_on_runout: False`: sale el aviso y **la impresora sigue imprimiendo**, aunque nadie toque la pantalla.
+- **Pause on runout** en la pantalla: está arriba en la pantalla de impresión y en la lista de sensores de Extrude. Se cambia en cualquier momento, también imprimiendo y sin reiniciar Klipper. El icono es verde si hay filamento y rojo si no.
+  - Con `pause_on_runout: False`, la pausa la manda GuppyV: tiene que estar en marcha. El ajuste se guarda.
+  - Con `pause_on_runout: True`, apagarlo desactiva el sensor hasta que Klipper se reinicie.
+- `pause_on_runout: False` y el interruptor apagado: sale el aviso y **la impresora sigue imprimiendo**, aunque nadie toque la pantalla.
 - `pause_on_runout: True`: Klipper pausa. Es lo que hace si no pones la línea. Sale directamente la ventana de pausa, con los botones apagados hasta que la impresora se para.
 
 **Los botones:**

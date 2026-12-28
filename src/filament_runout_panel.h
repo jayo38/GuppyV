@@ -10,7 +10,7 @@
 #include <string>
 
 /* Aviso cuando un sensor encendido se queda sin filamento imprimiendo. Klipper
- * decide si pausa (pause_on_runout); la ventana se adapta a lo que haga:
+ * decide si pausa (pause_on_runout), o GuppyV si esta puesto su Pause on runout; la ventana se adapta a lo que haga:
  *   imprimiendo: Keep printing / Pause / Cancel print
  *   en pausa:    Load (o Stop) / Resume / Cancel print
  * Con pause_on_runout Klipper avisa del filamento un poco antes que de la pausa:
@@ -43,6 +43,7 @@ class FilamentRunoutPanel : public NotifyConsumer {
   void refresh();                    // botones y texto segun imprima o este en pausa
   void handle_btn();
   void ask_cancel();
+  void not_paused();                 // se esperaba la pausa y no ha llegado: se pregunta
   void cancel_print();
   void set_mbox_text(const std::string &txt);
   std::string idle_text() const;

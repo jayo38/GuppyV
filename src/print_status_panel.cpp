@@ -1,6 +1,7 @@
 #include "print_status_panel.h"
 #include "quick_adjust.h"
 #include "theme_colors.h"
+#include "filament_sensors.h"
 #include "finetune_panel.h"
 #include "z_save.h"
 #include "z_test.h"
@@ -197,11 +198,42 @@ PrintStatusPanel::PrintStatusPanel(KWebSocketClient &websocket_client,
     lv_obj_add_flag(thumbnail, LV_OBJ_FLAG_HIDDEN);
     lv_obj_add_flag(pbar_cont, LV_OBJ_FLAG_HIDDEN);
 
-    printing_lbl = lv_label_create(thumbnail_cont);
+    lv_obj_t *head = lv_obj_create(thumbnail_cont);
+    lv_obj_remove_style_all(head);
+    lv_obj_clear_flag(head, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_size(head, LV_PCT(100), LV_SIZE_CONTENT);
+    lv_obj_set_flex_flow(head, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(head, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    runout_chip = lv_obj_create(head);
+    lv_obj_remove_style_all(runout_chip);
+    lv_obj_clear_flag(runout_chip, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_size(runout_chip, LV_SIZE_CONTENT, 26);
+    lv_obj_set_ext_click_area(runout_chip, 8);   // se puede tocar entero, no solo el interruptor
+    lv_obj_set_style_pad_column(runout_chip, 6, 0);
+    lv_obj_set_flex_flow(runout_chip, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(runout_chip, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    runout_icon = lv_img_create(runout_chip);
+    lv_img_set_src(runout_icon, &spoolman_img);
+    lv_img_set_size_mode(runout_icon, LV_IMG_SIZE_MODE_REAL);
+    lv_img_set_zoom(runout_icon, (uint16_t)(ui::px(18) * 256 / spoolman_img.header.w));
+    lv_obj_set_style_img_recolor_opa(runout_icon, LV_OPA_COVER, 0);
+    pui_label(runout_chip, "Pause on runout", &lv_font_montserrat_12, TC_TITLE);
+    runout_sw = lv_switch_create(runout_chip);
+    lv_obj_set_size(runout_sw, 34, 18);
+    lv_obj_clear_flag(runout_sw, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(runout_chip, [](lv_event_t *e) {
+      auto *self = (PrintStatusPanel *)lv_event_get_user_data(e);
+      FilamentSensors::set_pause(self->ws, !FilamentSensors::pause_on(), []() {});
+    }, LV_EVENT_CLICKED, this);
+    FilamentSensors::on_change([this]() { refresh_runout(); });
+
+    printing_lbl = lv_label_create(head);
+    lv_obj_set_flex_grow(printing_lbl, 1);
+    lv_label_set_long_mode(printing_lbl, LV_LABEL_LONG_DOT);
     lv_label_set_text(printing_lbl, "Printing:");
     lv_obj_set_style_text_font(printing_lbl, &lv_font_montserrat_12, 0);
     lv_obj_set_style_text_color(printing_lbl, lv_color_hex(TC_MUTED), 0);
-    lv_obj_move_to_index(printing_lbl, 0);
+    lv_obj_move_to_index(head, 0);
     lv_obj_set_style_text_font(filename_label, &lv_font_montserrat_16, 0);
     lv_obj_set_style_text_color(filename_label, lv_color_hex(TC_WHITE), 0);
 
@@ -378,6 +410,7 @@ PrintStatusPanel::PrintStatusPanel(KWebSocketClient &websocket_client,
     lv_obj_set_style_arc_width(progress_arc, 14, LV_PART_INDICATOR);
     lv_obj_set_style_text_font(progress_label, &lv_font_montserrat_32, 0);
   }
+  refresh_runout();
 
   // ---- completion overlay (own full-screen layer, shown by show_completion) ----
   complete_cont = lv_obj_create(lv_scr_act());
@@ -453,6 +486,23 @@ PrintStatusPanel::PrintStatusPanel(KWebSocketClient &websocket_client,
   });
 }
 
+void PrintStatusPanel::refresh_runout() {
+  if (runout_chip == NULL) return;
+  const bool on = FilamentSensors::can_pause() && !resuming;   // reanudando, el texto necesita el sitio
+  if (on) lv_obj_clear_flag(runout_chip, LV_OBJ_FLAG_HIDDEN);
+  else lv_obj_add_flag(runout_chip, LV_OBJ_FLAG_HIDDEN);
+  lv_obj_set_style_text_align(printing_lbl, on ? LV_TEXT_ALIGN_RIGHT : LV_TEXT_ALIGN_CENTER, 0);
+  // el anillo cede lo que ocupa la fila, y si no cabe todo, "Printing:" sobra
+  const lv_coord_t arc = ui::landscape() ? std::min(170, ui::height() - (on ? 174 : 160)) : on ? 112 : 124;
+  lv_obj_set_size(progress_arc, arc, arc);
+  if (on && ui::landscape() && ui::width() < 560) lv_obj_add_flag(printing_lbl, LV_OBJ_FLAG_HIDDEN);
+  else lv_obj_clear_flag(printing_lbl, LV_OBJ_FLAG_HIDDEN);
+  if (!on) return;
+  lv_obj_set_style_img_recolor(runout_icon, lv_color_hex(FilamentSensors::filament_ok() ? TC_OK : TC_DANGER), 0);
+  if (FilamentSensors::pause_on()) lv_obj_add_state(runout_sw, LV_STATE_CHECKED);
+  else lv_obj_clear_state(runout_sw, LV_STATE_CHECKED);
+}
+
 /* Los mensajes de PLR_REANUDAR (recuperacion.cfg) dicen por donde va, se lance
  * desde aqui, desde el aviso o desde Mainsail. */
 void PrintStatusPanel::on_plr(const std::string &line) {
@@ -463,6 +513,7 @@ void PrintStatusPanel::on_plr(const std::string &line) {
 
   if (start) {
     resuming = true;
+    refresh_runout();
     lv_obj_move_background(complete_cont);
     reset();
     pause_btn.disable();   // aun no hay nada que pausar
@@ -495,6 +546,7 @@ void PrintStatusPanel::on_plr(const std::string &line) {
 void PrintStatusPanel::end_resuming(bool ok) {
   if (!resuming) return;
   resuming = false;
+  refresh_runout();
   pause_btn.enable();
   if (printing_lbl) lv_label_set_text(printing_lbl, "Printing:");
   if (ok) return;
@@ -513,6 +565,7 @@ PrintStatusPanel::~PrintStatusPanel() {
 
 void PrintStatusPanel::foreground() {
   // populate();
+  refresh_runout();
   lv_obj_move_foreground(status_cont);
 }
 

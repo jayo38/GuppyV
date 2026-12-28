@@ -11,7 +11,8 @@
 namespace FilamentSensors {
 
 static std::vector<FilamentSensor> list;
-static std::function<void()> changed;
+static std::vector<std::function<void()>> listeners;
+static void changed() { for (auto &cb : listeners) cb(); }
 
 static bool is_sensor(const std::string &key) {
   return key.rfind("filament_switch_sensor ", 0) == 0 || key.rfind("filament_motion_sensor ", 0) == 0;
@@ -52,7 +53,7 @@ void load() {
       list.push_back(s);
     }
   }
-  if (changed) changed();
+  changed();
 }
 
 // configfile/settings trae tambien los valores por defecto, con las secciones en minusculas
@@ -61,8 +62,12 @@ static bool pauses_alone(const FilamentSensor &s) {
   std::transform(key.begin(), key.end(), key.begin(), [](unsigned char c) { return std::tolower(c); });
   auto cfg = State::get_instance()->get_data("/printer_state/configfile/settings"_json_pointer);
   if (!cfg.is_object() || !cfg.contains(key) || !cfg[key].is_object()) return false;
-  auto it = cfg[key].find("pause_on_runout");
-  return it != cfg[key].end() && it->is_boolean() && it->get<bool>();
+  const json &c = cfg[key];
+  if (c.contains("pause_on_runout") && c["pause_on_runout"].is_boolean() && c["pause_on_runout"].get<bool>()) return true;
+  if (!c.contains("runout_gcode") || !c["runout_gcode"].is_string()) return false;
+  std::string g = c["runout_gcode"].get<std::string>();
+  std::transform(g.begin(), g.end(), g.begin(), [](unsigned char ch) { return std::toupper(ch); });
+  return g.find("PAUSE") != std::string::npos || g.find("M600") != std::string::npos;
 }
 
 bool apply(json &status, bool &runout, bool &pauses) {
@@ -80,7 +85,7 @@ bool apply(json &status, bool &runout, bool &pauses) {
       if (pauses_alone(s)) pauses = true;
     }
   }
-  if (any && changed) changed();
+  if (any) changed();
   return any;
 }
 
@@ -93,7 +98,62 @@ int watched() {
   return std::count_if(list.begin(), list.end(), [](const FilamentSensor &s) { return !s.cutter; });
 }
 
-void on_change(std::function<void()> cb) { changed = cb; }
+void on_change(std::function<void()> cb) { listeners.push_back(std::move(cb)); }
+
+static bool counts(const FilamentSensor &s) { return !s.cutter && !s.mmu; }
+
+bool can_pause() {
+  auto mmu = State::get_instance()->get_data("/printer_state/mmu/enabled"_json_pointer);
+  if (mmu.is_boolean() && mmu.get<bool>()) return false;
+  return std::any_of(list.begin(), list.end(), counts);
+}
+
+static json &wanted() {
+  Config *conf = Config::get_instance();
+  return conf->get_json(conf->df() + "pause_on_runout");
+}
+
+bool pause_wanted() {
+  const json &w = wanted();
+  return w.is_boolean() && w.get<bool>();
+}
+
+bool pause_on() {
+  return std::any_of(list.begin(), list.end(), [](const FilamentSensor &s) {
+    return counts(s) && s.enabled && (pause_wanted() || pauses_alone(s));
+  });
+}
+
+bool filament_ok() {
+  return std::all_of(list.begin(), list.end(), [](const FilamentSensor &s) { return !counts(s) || s.detected; });
+}
+
+static void apply_pause(KWebSocketClient &ws, bool on) {
+  wanted() = on;
+  Config::get_instance()->save();
+  const bool none = std::none_of(list.begin(), list.end(), [](const FilamentSensor &s) { return counts(s) && s.enabled; });
+  for (const auto &s : list) {
+    if (!counts(s) || s.enabled == on) continue;
+    if (!pauses_alone(s) && !(on && none)) continue;
+    ws.gcode_script(fmt::format("SET_FILAMENT_SENSOR SENSOR={} ENABLE={}", s.name, on ? 1 : 0));   // el estado llega solo
+  }
+  changed();
+}
+
+void set_pause(KWebSocketClient &ws, bool on, std::function<void()> undo) {
+  if (!on || filament_ok()) { apply_pause(ws, on); return; }
+  // Kalico, al encender un sensor sin filamento, pausa en el acto
+  const bool now = KUtils::is_printing() && std::any_of(list.begin(), list.end(), [](const FilamentSensor &s) {
+    return counts(s) && !s.enabled && !s.detected && pauses_alone(s);
+  });
+  if (now) {
+    undo();   // hasta que diga que si
+    KUtils::confirm("The sensor sees no filament.\nThe print may pause right now.", [&ws]() { apply_pause(ws, true); });
+    return;
+  }
+  apply_pause(ws, on);
+  KUtils::notify_toast("The sensor sees no filament now.\nIt can only pause after it detects some.");
+}
 
 }  // namespace FilamentSensors
 
@@ -217,6 +277,10 @@ void FilamentSensorRow::refresh() {
   }
 
   if (overlay == NULL) return;
+  if (pause_sw != NULL) {
+    if (FilamentSensors::pause_on()) lv_obj_add_state(pause_sw, LV_STATE_CHECKED);
+    else lv_obj_clear_state(pause_sw, LV_STATE_CHECKED);
+  }
   bool same = lines.size() == list.size();
   for (size_t i = 0; same && i < list.size(); i++) same = lines[i].key == list[i].key;
   if (!same) { close(); return; }   // Klipper ha vuelto con otros sensores
@@ -263,6 +327,35 @@ void FilamentSensorRow::open() {
   lv_obj_set_style_pad_row(body, 6, 0);
   lv_obj_set_flex_flow(body, LV_FLEX_FLOW_COLUMN);
   lv_obj_set_scroll_dir(body, LV_DIR_VER);
+
+  if (FilamentSensors::can_pause()) {
+    lv_obj_t *r = lv_obj_create(body);
+    lv_obj_set_size(r, LV_PCT(100), 50);
+    lv_obj_clear_flag(r, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_style_bg_opa(r, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_border_width(r, 1, 0);
+    lv_obj_set_style_border_color(r, lv_color_hex(TC_ACCENT), 0);
+    lv_obj_set_style_radius(r, 10, 0);
+    lv_obj_set_style_pad_all(r, 0, 0);
+    lv_obj_t *n = lv_label_create(r);
+    lv_label_set_text(n, "Pause on runout");
+    lv_obj_set_style_text_font(n, &lv_font_montserrat_14, 0);
+    lv_obj_set_style_text_color(n, lv_color_hex(TC_TITLE), 0);
+    lv_obj_align(n, LV_ALIGN_TOP_LEFT, 10, 6);
+    lv_obj_t *st = lv_label_create(r);
+    lv_label_set_text(st, "If filament runs out");
+    lv_obj_set_style_text_font(st, &lv_font_montserrat_12, 0);
+    lv_obj_set_style_text_color(st, lv_color_hex(TC_TEXT2), 0);
+    lv_obj_align(st, LV_ALIGN_BOTTOM_LEFT, 10, -6);
+    pause_sw = lv_switch_create(r);
+    lv_obj_set_size(pause_sw, 44, 24);
+    lv_obj_align(pause_sw, LV_ALIGN_RIGHT_MID, -10, 0);
+    lv_obj_add_event_cb(pause_sw, [](lv_event_t *e) {
+      auto *self = (FilamentSensorRow *)lv_event_get_user_data(e);
+      FilamentSensors::set_pause(self->ws, lv_obj_has_state(lv_event_get_target(e), LV_STATE_CHECKED),
+                                 [self]() { self->refresh(); });
+    }, LV_EVENT_VALUE_CHANGED, this);
+  }
 
   for (const auto &s : FilamentSensors::all()) {
     lv_obj_t *r = lv_obj_create(body);
@@ -331,6 +424,7 @@ void FilamentSensorRow::open() {
 
 void FilamentSensorRow::close() {
   if (overlay == NULL) return;
+  pause_sw = NULL;
   lines.clear();
   lv_obj_del_async(overlay);   // se cierra desde un boton suyo
   overlay = NULL;

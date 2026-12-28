@@ -26,11 +26,20 @@ namespace FilamentSensors {
 const std::vector<FilamentSensor> &all();
 void load();                  // lista completa, al conectar
 // Aplica un notify_status_update. runout: alguno encendido acaba de quedarse sin filamento
-// pauses: ese sensor lleva pause_on_runout, Klipper pausa solo
+// pauses: ese sensor ya para el solo la impresion (pause_on_runout o su runout_gcode)
 bool apply(json &status, bool &runout, bool &pauses);
 const FilamentSensor *first_missing();
 int watched();                // cuantos dicen si hay filamento
-void on_change(std::function<void()> cb);
+void on_change(std::function<void()> cb);   // se pueden apuntar varios
+
+/* Pause on runout, sin reiniciar Klipper. Klipper no deja cambiar pause_on_runout en marcha:
+ *   sensor que no pausa solo: pausa GuppyV, si el ajuste esta puesto (se guarda)
+ *   sensor que pausa solo:    se enciende o apaga el sensor; sigue diciendo si hay filamento */
+bool can_pause();             // hay algun sensor que valga y no los lleva un MMU
+bool pause_on();
+bool pause_wanted();          // el ajuste guardado: le toca pausar a GuppyV
+void set_pause(KWebSocketClient &ws, bool on, std::function<void()> undo);   // undo: al final no se cambia
+bool filament_ok();           // todos ven filamento, aunque esten apagados
 
 }  // namespace FilamentSensors
 
@@ -61,6 +70,7 @@ class FilamentSensorRow {
   std::string chip_keys;
   lv_obj_t *overlay = NULL;
   std::vector<Line> lines;
+  lv_obj_t *pause_sw = NULL;
   bool shown = false;
 };
 

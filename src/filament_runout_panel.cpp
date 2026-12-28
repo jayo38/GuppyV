@@ -90,10 +90,7 @@ void FilamentRunoutPanel::show(bool klipper_pauses) {
     pause_timeout = lv_timer_create([](lv_timer_t *tm) {
       auto *self = (FilamentRunoutPanel *)tm->user_data;
       self->pause_timeout = NULL;   // LVGL borra solo este temporizador
-      self->pausing = false;
-      if (self->mbox != NULL && !KUtils::is_paused())
-        lv_btnmatrix_set_map(lv_msgbox_get_btns(self->mbox), BTNS_RUNNING);
-      self->refresh();
+      self->not_paused();
     }, 15000, this);
     lv_timer_set_repeat_count(pause_timeout, 1);
   }
@@ -120,6 +117,14 @@ void FilamentRunoutPanel::show(bool klipper_pauses) {
   lv_obj_add_event_cb(x, [](lv_event_t *e) {
     ((FilamentRunoutPanel *)lv_event_get_user_data(e))->dismiss();
   }, LV_EVENT_CLICKED, this);
+}
+
+void FilamentRunoutPanel::not_paused() {
+  stop_pause_timeout();
+  pausing = false;
+  if (mbox != NULL && !KUtils::is_paused())
+    lv_btnmatrix_set_map(lv_msgbox_get_btns(mbox), BTNS_RUNNING);
+  refresh();
 }
 
 void FilamentRunoutPanel::stop_pause_timeout() {
@@ -244,7 +249,15 @@ void FilamentRunoutPanel::consume(json &j) {
   if (runout && quiet == NO && mbox == NULL) {
     auto mmu = State::get_instance()->get_data("/printer_state/mmu/enabled"_json_pointer);
     if (mmu.is_boolean() && mmu.get<bool>()) return;
-    if (has_m600_macro) pending_m600_fallback = true;
+    if (!pauses && FilamentSensors::pause_wanted() && !KUtils::is_paused()) {
+      spdlog::info("filament runout: pausing the print");
+      show(true);
+      ws.send_jsonrpc("printer.print.pause", [this](json &r) {
+        if (!r.contains("error")) return;
+        std::lock_guard<std::mutex> lock(lv_lock);
+        if (pausing) not_paused();
+      });
+    } else if (has_m600_macro) pending_m600_fallback = true;
     else show(pauses);
     return;
   }

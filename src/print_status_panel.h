@@ -142,6 +142,13 @@ class PrintStatusPanel : public NotifyConsumer {
 
   // Reanudar tras un corte de luz (PLR_REANUDAR): se abre ya, antes de que haya G-code
   bool resuming = false;
+
+  // Fila de arriba: icono (verde: hay filamento) y Pause on runout
+  void refresh_runout();
+  lv_obj_t *runout_chip = NULL;
+  lv_obj_t *runout_icon = NULL;
+  lv_obj_t *runout_sw = NULL;
+
   void on_plr(const std::string &line);
   void end_resuming(bool ok);
 
