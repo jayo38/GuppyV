@@ -4,6 +4,7 @@ English | [Español](GUIA.md) · [Back to the README](../README.md)
 
 The things that are not always obvious at first sight.
 
+- [What your printer.cfg needs](#what-your-printercfg-needs)
 - [Things that only show up if you have them](#things-that-only-show-up-if-you-have-them)
 - [Press and hold](#press-and-hold)
 - [While printing](#while-printing)
@@ -12,6 +13,21 @@ The things that are not always obvious at first sight.
 - [Several hotends (Kalico)](#several-hotends-kalico)
 - [MMU (Happy Hare)](#mmu-happy-hare)
 - [More tips](#more-tips)
+
+## What your printer.cfg needs
+
+**Almost nothing: no GuppyV macros are required.** Printing, pausing and cancelling need these three sections. If you already use Mainsail or Fluidd with its `mainsail.cfg` or `fluidd.cfg`, you most likely have them; don't add them twice:
+
+```ini
+[virtual_sdcard]
+path: ~/printer_data/gcodes
+[display_status]
+[pause_resume]
+```
+
+When you pause or cancel, the head only moves away if your `PAUSE` and `CANCEL_PRINT` macros do it. Load, Unload, Extrude and Test print don't use macros.
+
+Everything else is optional and listed in the next table.
 
 ## Things that only show up if you have them
 
@@ -23,9 +39,16 @@ GuppyV shows what is in your configuration. If something is missing, this is usu
 | MMU panel | Happy Hare |
 | Choosing a spool | Spoolman enabled in Moonraker |
 | Measuring the bed screws | `[screws_tilt_adjust]` |
+| Measuring the bed mesh | `[bed_mesh]` and a probe |
+| Saving the Z offset | Nothing special: it uses the probe or the endstop of your Z axis |
+| Axis Twist compensation | `[axis_twist_compensation]` |
+| Skew correction | `[skew_correction]` |
+| Lights | An LED section (for example `[neopixel ...]`) or `[output_pin ...]` |
 | Excluding objects while printing | `[exclude_object]` and a G-code with labeled objects |
 | Choosing the hotend | Kalico (uses its PID profiles) |
 | Cold extrusion | Kalico (mainline Klipper refuses it) |
+| Input Shaper | An accelerometer and `[resonance_tester]`. It uses Klipper's own `SHAPER_CALIBRATE`. With one accelerometer fixed on each axis (`accel_chip_x` and `accel_chip_y`) it measures both in a row; with only one, it tells you when to move it. Values set by hand last until Klipper restarts |
+| Resuming after a power cut | The macros in `recuperacion.cfg`, which **the installer does not add** |
 
 ## Press and hold
 

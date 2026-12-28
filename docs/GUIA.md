@@ -4,6 +4,7 @@
 
 Lo que no siempre se ve a simple vista. Los nombres de los botones van en inglés, como en la pantalla.
 
+- [Qué necesita tu printer.cfg](#qué-necesita-tu-printercfg)
 - [Lo que aparece solo si lo tienes](#lo-que-aparece-solo-si-lo-tienes)
 - [Mantener pulsado](#mantener-pulsado)
 - [Al imprimir](#al-imprimir)
@@ -12,6 +13,21 @@ Lo que no siempre se ve a simple vista. Los nombres de los botones van en inglé
 - [Varios hotends (Kalico)](#varios-hotends-kalico)
 - [MMU (Happy Hare)](#mmu-happy-hare)
 - [Otros trucos](#otros-trucos)
+
+## Qué necesita tu printer.cfg
+
+**Casi nada: no hace falta ninguna macro de GuppyV.** Para imprimir, pausar y cancelar hacen falta estas tres secciones. Si ya usas Mainsail o Fluidd con su `mainsail.cfg` o `fluidd.cfg`, seguramente ya las tienes; no las repitas:
+
+```ini
+[virtual_sdcard]
+path: ~/printer_data/gcodes
+[display_status]
+[pause_resume]
+```
+
+Al pausar o cancelar, el cabezal se aparta solo si lo hacen tus macros `PAUSE` y `CANCEL_PRINT`. Load, Unload, Extrude y Test print no usan macros.
+
+El resto es opcional y va en la tabla siguiente.
 
 ## Lo que aparece solo si lo tienes
 
@@ -23,9 +39,16 @@ GuppyV enseña lo que hay en tu configuración. Si no ves algo, suele ser por es
 | Panel MMU | Happy Hare |
 | Elegir bobina | Spoolman activado en Moonraker |
 | Medir los tornillos de la cama | `[screws_tilt_adjust]` |
+| Medir la malla de la cama | `[bed_mesh]` y una sonda |
+| Guardar el Z offset | Nada especial: usa la sonda o el final de carrera de tu eje Z |
+| Compensar la torsión del eje (Axis Twist) | `[axis_twist_compensation]` |
+| Corregir la escuadra (Skew) | `[skew_correction]` |
+| Luces | Una sección de LED (por ejemplo `[neopixel ...]`) o `[output_pin ...]` |
 | Excluir objetos al imprimir | `[exclude_object]` y un G-code con los objetos marcados |
 | Elegir hotend | Kalico (usa sus perfiles PID) |
 | Extrude en frío | Kalico (Klipper normal lo rechaza) |
+| Input Shaper | Un acelerómetro y `[resonance_tester]`. Usa el `SHAPER_CALIBRATE` de Klipper. Si hay un acelerómetro fijo en cada eje (`accel_chip_x` y `accel_chip_y`), mide los dos seguidos; con uno solo, avisa para moverlo. Los valores puestos a mano duran hasta que Klipper se reinicie |
+| Seguir tras un corte de luz | Las macros de `recuperacion.cfg`, que **el instalador no pone** |
 
 ## Mantener pulsado
 

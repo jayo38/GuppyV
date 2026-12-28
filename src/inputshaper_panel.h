@@ -7,6 +7,8 @@
 
 #include <vector>
 #include <mutex>
+#include <string>
+#include <utility>
 
 class InputShaperPanel {
  public:
@@ -50,6 +52,11 @@ class InputShaperPanel {
     panel->handle_watchdog();
   };
   void handle_watchdog();
+  // one axis measured: hide its spinner, tell the result and go on with Y if it was waiting
+  void finish_axis(bool is_x, json &res);
+  // without the old installer's scripts: Klipper's own SHAPER_CALIBRATE + SAVE_CONFIG
+  void read_native(const std::string &resp);
+  void save_native(const std::string &xtype, int x10, const std::string &ytype, int y10);
   // kick off TEST_RESONANCES for one axis (gcode + spinner/graph reset)
   void start_axis(bool is_x);
   // lock controls + home (if needed) + watchdog + run one axis
@@ -116,6 +123,9 @@ class InputShaperPanel {
   bool y_after_move;   // both axes selected: Y is deferred until the sensor is moved (X runs first)
   bool next_axis_is_x; // which axis the active placement prompt will start on Continue
   lv_timer_t *cal_watchdog;
+  bool scripts = false;                          // RUN_SHELL_COMMAND scripts installed (graphs)
+  json native_res;                               // what SHAPER_CALIBRATE is saying
+  std::pair<std::string, int> measured[2];       // X, Y: type and Hz x10, measured and not saved
 
   static std::vector<std::string> shapers;
   

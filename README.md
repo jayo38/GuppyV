@@ -45,6 +45,8 @@ curl -fsSL https://raw.githubusercontent.com/jayo38/GuppyV/guppyv/universal/inst
 
 The installer finds your screen, uses its full resolution, and tries to keep the orientation it had (if not, change it in Settings > System > Rotation). The first time, touch the 3 crosses to calibrate. That's all.
 
+**Do I have to change my `printer.cfg`?** Usually not: no GuppyV macros are needed. [What it needs and what is optional](docs/GUIDE.md#what-your-printercfg-needs).
+
 **Already using KlipperScreen, HelixScreen or another screen?** The installer finds it, asks you, and only switches it off. Home then shows a small **Keep GuppyV?** button: keep GuppyV, go back to the old screen, or delete KlipperScreen, all by touch. The old screen also comes back by itself if GuppyV cannot start, or when you uninstall:
 
 ```sh

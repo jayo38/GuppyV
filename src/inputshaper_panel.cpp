@@ -6,6 +6,8 @@
 #include "spdlog/spdlog.h"
 
 #include <algorithm>
+#include <cmath>
+#include <cstdio>
 
 LV_IMG_DECLARE(resume);
 LV_IMG_DECLARE(sd_img);
@@ -26,6 +28,37 @@ std::vector<std::string> InputShaperPanel::shapers = {
   "2hump_ei",
   "3hump_ei"
 };
+
+static json klipper_config(const std::string &path) {
+  return State::get_instance()->get_data(json::json_pointer("/printer_state/configfile/" + path));
+}
+
+/* El instalador antiguo ponia sus scripts (con grafica) y SAVE_INPUT_SHAPER.
+ * Sin ellos se usa SHAPER_CALIBRATE, que ya trae Klipper. */
+static bool has_scripts() {
+  json c = klipper_config("config");
+  return c.is_object() && c.contains("gcode_shell_command guppy_input_shaper") && c.contains("calibrate_shaper_config");
+}
+
+/* Un acelerometro fijo en cada eje: no hay que mover nada entre X e Y */
+static bool two_sensors() {
+  json c = klipper_config("config/resonance_tester");
+  if (!c.is_object()) return false;
+  auto x = c.find("accel_chip_x"), y = c.find("accel_chip_y");
+  return x != c.end() && y != c.end() && *x != *y;
+}
+
+/* Lo guardado en printer.cfg: tipo y frecuencia x10 (0 = sin poner) */
+static std::pair<std::string, int> saved_shaper(const std::string &axis) {
+  json c = klipper_config("config/input_shaper");
+  std::pair<std::string, int> r = {"mzv", 0};   // mzv es el de serie en Klipper
+  if (!c.is_object()) return r;
+  for (const std::string &k : {std::string("shaper_type"), "shaper_type_" + axis})
+    if (c.contains(k) && c[k].is_string()) r.first = c[k].template get<std::string>();
+  const std::string f = "shaper_freq_" + axis;
+  if (c.contains(f) && c[f].is_string()) r.second = (int)std::lround(std::atof(c[f].template get<std::string>().c_str()) * 10);
+  return r;
+}
 
 InputShaperPanel::InputShaperPanel(KWebSocketClient &c, std::mutex &l)
   : ws(c)
@@ -218,56 +251,31 @@ InputShaperPanel::InputShaperPanel(KWebSocketClient &c, std::mutex &l)
 
   lv_dropdown_set_options(yshaper_dd, fmt::format("{}", fmt::join(shapers, "\n")).c_str());
 
-  static lv_coord_t grid_main_row_dsc[] = {LV_GRID_FR(2), LV_GRID_FR(1), LV_GRID_FR(1),
-    LV_GRID_TEMPLATE_LAST};
-  static lv_coord_t grid_main_col_dsc[] = {LV_GRID_FR(3), LV_GRID_FR(7), LV_GRID_FR(7),
-    LV_GRID_TEMPLATE_LAST};
-
-  lv_obj_set_grid_dsc_array(cont, grid_main_col_dsc, grid_main_row_dsc);
-
-  // row 1, col 2/3
-  lv_obj_set_grid_cell(xspinner, LV_GRID_ALIGN_CENTER, 1, 1, LV_GRID_ALIGN_CENTER, 0, 1);
-  lv_obj_set_grid_cell(yspinner, LV_GRID_ALIGN_CENTER, 2, 1, LV_GRID_ALIGN_CENTER, 0, 1);
-  lv_obj_set_grid_cell(xgraph_cont, LV_GRID_ALIGN_CENTER, 1, 1, LV_GRID_ALIGN_CENTER, 0, 1);
-  lv_obj_set_grid_cell(ygraph_cont, LV_GRID_ALIGN_CENTER, 2, 1, LV_GRID_ALIGN_CENTER, 0, 1);
-  lv_obj_set_grid_cell(xoutput, LV_GRID_ALIGN_CENTER, 1, 1, LV_GRID_ALIGN_CENTER, 0, 1);
-  lv_obj_set_grid_cell(youtput, LV_GRID_ALIGN_CENTER, 2, 1, LV_GRID_ALIGN_CENTER, 0, 1);
-
-  // row 2, col 2 span 2
-  lv_obj_set_grid_cell(xcontrol, LV_GRID_ALIGN_START, 1, 2, LV_GRID_ALIGN_START, 1, 1);
-
-  // row 3, col 2 span 2
-  lv_obj_set_grid_cell(ycontrol, LV_GRID_ALIGN_START, 1, 2, LV_GRID_ALIGN_START, 2, 1);
-
-  // row 1, col 1
-  lv_obj_set_grid_cell(button_cont, LV_GRID_ALIGN_CENTER, 0, 1, LV_GRID_ALIGN_CENTER, 0, 3);
-
-  lv_obj_add_flag(back_btn.get_container(), LV_OBJ_FLAG_FLOATING);
-  lv_obj_align(back_btn.get_container(), LV_ALIGN_BOTTOM_RIGHT, 0, -20);
-
-  if (ui::landscape()) {
-    /* Horizontal: X a la izquierda, Y a la derecha y los botones en una fila abajo */
+  {
+    /* Horizontal: X a la izquierda e Y a la derecha. Vertical: X arriba e Y debajo.
+     * Cada eje, su resultado y sus controles; los botones, en una fila abajo. */
+    const bool land = ui::landscape();
     static lv_coord_t l_row[] = {LV_GRID_FR(1), 100, 54, LV_GRID_TEMPLATE_LAST};
     static lv_coord_t l_col[] = {LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
-    lv_obj_set_grid_dsc_array(cont, l_col, l_row);
+    static lv_coord_t p_row[] = {LV_GRID_FR(1), 88, LV_GRID_FR(1), 88, 48, LV_GRID_TEMPLATE_LAST};
+    static lv_coord_t p_col[] = {LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
+    lv_obj_set_grid_dsc_array(cont, land ? l_col : p_col, land ? l_row : p_row);
     lv_obj_set_style_pad_all(cont, 8, 0);
     lv_obj_set_style_pad_gap(cont, 8, 0);
-    lv_obj_t *axis[2][4] = {{xgraph_cont, xoutput, xspinner, xcontrol}, {ygraph_cont, youtput, yspinner, ycontrol}};
+    lv_obj_t *controls[2] = {xcontrol, ycontrol};
+    layout_panes(false, true, true);
     for (int c = 0; c < 2; c++) {
-      lv_obj_set_grid_cell(axis[c][0], LV_GRID_ALIGN_STRETCH, c, 1, LV_GRID_ALIGN_STRETCH, 0, 1);
-      lv_obj_set_grid_cell(axis[c][1], LV_GRID_ALIGN_STRETCH, c, 1, LV_GRID_ALIGN_STRETCH, 0, 1);
-      lv_obj_set_grid_cell(axis[c][2], LV_GRID_ALIGN_CENTER, c, 1, LV_GRID_ALIGN_CENTER, 0, 1);
-      lv_obj_set_grid_cell(axis[c][3], LV_GRID_ALIGN_STRETCH, c, 1, LV_GRID_ALIGN_STRETCH, 1, 1);
-      lv_obj_set_style_bg_color(axis[c][3], lv_color_hex(TC_CARD), 0);
-      lv_obj_set_style_bg_opa(axis[c][3], LV_OPA_COVER, 0);
-      lv_obj_set_style_radius(axis[c][3], 12, 0);
-      lv_obj_set_style_pad_all(axis[c][3], 8, 0);
-      lv_obj_set_style_pad_column(axis[c][3], 4, 0);
+      lv_obj_set_grid_cell(controls[c], LV_GRID_ALIGN_STRETCH, land ? c : 0, 1, LV_GRID_ALIGN_STRETCH, land ? 1 : c * 2 + 1, 1);
+      lv_obj_set_style_bg_color(controls[c], lv_color_hex(TC_CARD), 0);
+      lv_obj_set_style_bg_opa(controls[c], LV_OPA_COVER, 0);
+      lv_obj_set_style_radius(controls[c], 12, 0);
+      lv_obj_set_style_pad_all(controls[c], 8, 0);
+      lv_obj_set_style_pad_column(controls[c], 4, 0);
     }
     // arriba nombre y tipo; abajo interruptor y deslizador ancho
-    for (lv_obj_t *o : {xaxis_label, yaxis_label}) lv_obj_set_width(o, LV_PCT(50));
+    for (lv_obj_t *o : {xaxis_label, yaxis_label}) lv_obj_set_width(o, LV_PCT(44));
     for (lv_obj_t *o : {xshaper_dd, yshaper_dd}) {
-      lv_obj_set_width(o, 84);
+      lv_obj_set_width(o, 104);   // cabe 2hump_ei con la flecha
       lv_obj_move_to_index(o, 1);
     }
     for (lv_obj_t *o : {xslider_cont, yslider_cont}) {
@@ -277,16 +285,16 @@ InputShaperPanel::InputShaperPanel(KWebSocketClient &c, std::mutex &l)
     for (lv_obj_t *o : {xslider, yslider}) lv_obj_align(o, LV_ALIGN_TOP_MID, 0, 8);
     for (lv_obj_t *o : {xlabel, ylabel}) lv_obj_align(o, LV_ALIGN_BOTTOM_MID, 0, 0);
     for (lv_obj_t *o : {x_switch, y_switch}) lv_obj_add_flag(o, LV_OBJ_FLAG_FLEX_IN_NEW_TRACK);
-    lv_obj_set_grid_cell(button_cont, LV_GRID_ALIGN_STRETCH, 0, 2, LV_GRID_ALIGN_STRETCH, 2, 1);
+    lv_obj_set_grid_cell(button_cont, LV_GRID_ALIGN_STRETCH, 0, land ? 2 : 1, LV_GRID_ALIGN_STRETCH, land ? 2 : 4, 1);
     lv_obj_set_flex_flow(button_cont, LV_FLEX_FLOW_ROW);
     lv_obj_set_style_pad_all(button_cont, 0, 0);
-    lv_obj_set_style_pad_column(button_cont, 8, 0);
+    lv_obj_set_style_pad_column(button_cont, land ? 8 : 5, 0);
     lv_obj_set_width(switch_cont, 60);
-    lv_obj_clear_flag(back_btn.get_container(), LV_OBJ_FLAG_FLOATING);
     lv_obj_set_parent(back_btn.get_container(), button_cont);
     for (ButtonContainer *b : {&calibrate_btn, &save_btn, &emergency_btn, &back_btn}) {
       b->make_wide(NULL, 0);
-      lv_obj_set_size(b->get_container(), 10, 54);
+      lv_obj_set_size(b->get_container(), 10, land ? 54 : 48);
+      if (!land) lv_obj_set_style_pad_hor(b->get_container(), 0, 0);
       lv_obj_set_flex_grow(b->get_container(), 1);
     }
   }
@@ -296,6 +304,15 @@ InputShaperPanel::InputShaperPanel(KWebSocketClient &c, std::mutex &l)
   ws.register_method_callback("notify_gcode_response",
     "InputShaperPanel",
     [this](json &d) { this->handle_macro_response(d); });
+  // al reiniciarse, Klipper olvida lo medido y sin guardar
+  ws.register_method_callback("notify_klippy_disconnected", "InputShaperPanel", [this](json &) {
+    std::lock_guard<std::mutex> lock(lv_lock);
+    measured[0] = measured[1] = {"", 0};
+    if (x_pending || y_pending) {
+      x_pending = y_pending = y_after_move = false;
+      end_calibration_ui();
+    }
+  });
 }
 
 InputShaperPanel::~InputShaperPanel() {
@@ -306,38 +323,24 @@ InputShaperPanel::~InputShaperPanel() {
 }
 
 void InputShaperPanel::foreground() {
-  auto inputshaper = State::get_instance()
-    ->get_data("/printer_state/configfile/config/input_shaper"_json_pointer);
-  spdlog::trace("input shapper {}", inputshaper.dump());
+  scripts = has_scripts();
+  if (scripts) {
+    lv_obj_clear_flag(switch_cont, LV_OBJ_FLAG_HIDDEN);
+  } else {                                  // la grafica la dibujan los scripts
+    lv_obj_clear_state(graph_switch, LV_STATE_CHECKED);
+    lv_obj_add_flag(switch_cont, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_add_flag(xgraph_cont, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_add_flag(ygraph_cont, LV_OBJ_FLAG_HIDDEN);
+    if (measured[0].first.empty() && !x_pending) lv_label_set_text(xoutput, "X: not measured yet");
+    if (measured[1].first.empty() && !y_pending) lv_label_set_text(youtput, "Y: not measured yet");
+  }
 
-  if (!inputshaper.is_null()) {
-    auto v = inputshaper["/shaper_freq_x"_json_pointer];
-    if (!v.is_null()) {
-      double hz = std::stod(v.template get<std::string>());
-      lv_slider_set_value(xslider, hz * 10, LV_ANIM_OFF);
-      lv_label_set_text(xlabel, fmt::format("{} Hz", hz).c_str());
-    }
-
-    v = inputshaper["/shaper_type_x"_json_pointer];
-    if (!v.is_null()) {
-      auto shaper = v.template get<std::string>();
-      auto idx = find_shaper_index(shapers, shaper);
-      lv_dropdown_set_selected(xshaper_dd, idx);
-    }
-
-    v = inputshaper["/shaper_freq_y"_json_pointer];
-    if (!v.is_null()) {
-      double hz = std::stod(v.template get<std::string>());
-      lv_slider_set_value(yslider, hz * 10, LV_ANIM_OFF);
-      lv_label_set_text(ylabel, fmt::format("{} Hz", hz).c_str());
-    }
-
-    v = inputshaper["/shaper_type_y"_json_pointer];
-    if (!v.is_null()) {
-      auto shaper = v.template get<std::string>();
-      auto idx = find_shaper_index(shapers, shaper);
-      lv_dropdown_set_selected(yshaper_dd, idx);
-    }
+  for (bool is_x : {true, false}) {
+    if (!measured[is_x ? 0 : 1].first.empty()) continue;   // medido y sin guardar: se queda a la vista
+    const auto now = saved_shaper(is_x ? "x" : "y");
+    lv_slider_set_value(is_x ? xslider : yslider, now.second, LV_ANIM_OFF);
+    lv_label_set_text(is_x ? xlabel : ylabel, fmt::format("{:.1f} Hz", now.second / 10.0).c_str());
+    lv_dropdown_set_selected(is_x ? xshaper_dd : yshaper_dd, find_shaper_index(shapers, now.first));
   }
 
   lv_obj_move_foreground(cont);
@@ -352,6 +355,10 @@ void InputShaperPanel::handle_callback(lv_event_t *event) {
 
     if (!x_requested && !y_requested) {
       KUtils::notify_toast("Pick X and/or Y first, then Calibrate.", 2500);
+      return;
+    }
+    if (!klipper_config("config/resonance_tester").is_object()) {
+      KUtils::notify_toast("No accelerometer set up.\nAdd [resonance_tester] to printer.cfg.", 4000);
       return;
     }
 
@@ -372,6 +379,11 @@ void InputShaperPanel::handle_callback(lv_event_t *event) {
 
     char ybuf[10];
     lv_dropdown_get_selected_str(yshaper_dd, ybuf, sizeof(ybuf));
+
+    if (!scripts) {
+      save_native(xbuf, lv_slider_get_value(xslider), ybuf, lv_slider_get_value(yslider));
+      return;
+    }
 
     ws.gcode_script(fmt::format("SAVE_INPUT_SHAPER SHAPER_FREQ_X={} SHAPER_TYPE_X={} SHAPER_FREQ_Y={} SHAPER_TYPE_Y={}\nSAVE_CONFIG",
       xhz, xbuf, yhz, ybuf));
@@ -394,6 +406,10 @@ void InputShaperPanel::handle_macro_response(json &j) {
   if (!v.is_null()) {
     std::string resp = v.template get<std::string>();
     std::lock_guard<std::mutex> lock(lv_lock);
+    if (!scripts) {
+      read_native(resp);
+      return;
+    }
     bool graph_requested = lv_obj_has_state(graph_switch, LV_STATE_CHECKED);
     if (resp.rfind("// {\"shapers\":", 0) == 0) {
       auto res = json::parse(resp.substr(3));
@@ -432,30 +448,7 @@ void InputShaperPanel::handle_macro_response(json &j) {
             lv_obj_move_foreground(xoutput);
           }
 
-          lv_obj_add_flag(xspinner, LV_OBJ_FLAG_HIDDEN);
-          lv_obj_move_background(xspinner);
-          {
-            auto &b = res["/best"_json_pointer];
-            if (b.is_string()) {
-              auto bn = b.template get<std::string>();
-              auto &fq = res["shapers"][bn]["freq"];
-              if (fq.is_number()) {
-                KUtils::notify_toast(fmt::format("X done - recommended {} @ {:.1f} Hz. Tap Save to apply.",
-                  bn, fq.template get<double>()), 4000);
-              }
-            }
-          }
-          x_pending = false;   // X is finished regardless of what's next
-          if (y_after_move) {
-            // both axes: pause the watchdog and prompt to move the sensor for Y
-            if (cal_watchdog != NULL) {
-              lv_timer_del(cal_watchdog);
-              cal_watchdog = NULL;
-            }
-            show_placement_prompt(/*is_x=*/false, /*moving=*/true);
-          } else if (!x_pending && !y_pending) {
-            end_calibration_ui();
-          }
+          finish_axis(true, res);
 
         } else if (Y_DATA == fn) {
           if (graph_requested && !axis_png.is_null()) {
@@ -487,23 +480,7 @@ void InputShaperPanel::handle_macro_response(json &j) {
             lv_obj_move_foreground(youtput);
           }
 
-          lv_obj_add_flag(yspinner, LV_OBJ_FLAG_HIDDEN);
-          lv_obj_move_background(yspinner);
-          {
-            auto &b = res["/best"_json_pointer];
-            if (b.is_string()) {
-              auto bn = b.template get<std::string>();
-              auto &fq = res["shapers"][bn]["freq"];
-              if (fq.is_number()) {
-                KUtils::notify_toast(fmt::format("Y done - recommended {} @ {:.1f} Hz. Tap Save to apply.",
-                  bn, fq.template get<double>()), 4000);
-              }
-            }
-          }
-          y_pending = false;   // Y is the last axis when both are run
-          if (!x_pending && !y_pending) {
-            end_calibration_ui();
-          }
+          finish_axis(false, res);
         }
       }
 
@@ -532,6 +509,77 @@ void InputShaperPanel::handle_macro_response(json &j) {
       ws.gcode_script(fmt::format("RUN_SHELL_COMMAND CMD=guppy_input_shaper PARAMS={:?}", arg));
     }
   }
+}
+
+void InputShaperPanel::finish_axis(bool is_x, json &res) {
+  lv_obj_t *spinner = is_x ? xspinner : yspinner;
+  lv_obj_add_flag(spinner, LV_OBJ_FLAG_HIDDEN);
+  lv_obj_move_background(spinner);
+  auto &b = res["/best"_json_pointer];
+  if (b.is_string()) {
+    auto bn = b.template get<std::string>();
+    auto &fq = res["shapers"][bn]["freq"];
+    if (fq.is_number()) {
+      KUtils::notify_toast(fmt::format("{} done - recommended {} @ {:.1f} Hz. Tap Save to apply.",
+        is_x ? "X" : "Y", bn, fq.template get<double>()), 4000);
+    }
+  }
+  (is_x ? x_pending : y_pending) = false;
+  if (is_x && y_after_move) {
+    // both axes: pause the watchdog and go on with Y (moving the sensor if there is only one)
+    if (cal_watchdog != NULL) {
+      lv_timer_del(cal_watchdog);
+      cal_watchdog = NULL;
+    }
+    show_placement_prompt(/*is_x=*/false, /*moving=*/true);
+  } else if (!x_pending && !y_pending) {
+    end_calibration_ui();
+  }
+}
+
+/* Mensajes de SHAPER_CALIBRATE, iguales en Klipper y Kalico */
+void InputShaperPanel::read_native(const std::string &resp) {
+  if (!x_pending && !y_pending) return;
+  char name[24], axis = 0;
+  double hz = 0, vib = 0;
+  if (sscanf(resp.c_str(), "// Fitted shaper '%23[^']' frequency = %lf Hz (vibrations = %lf%%", name, &hz, &vib) == 3) {
+    native_res["shapers"][name] = {{"freq", hz}, {"vib", vib}};
+  } else if (sscanf(resp.c_str(), "// Recommended shaper_type_%c = %23[^,], shaper_freq_%*c = %lf Hz", &axis, name, &hz) == 3) {
+    if (!native_res["shapers"].contains(name)) native_res["shapers"][name] = {{"vib", 0.0}};
+    native_res["shapers"][name]["freq"] = hz;
+    native_res["best"] = name;
+  }
+}
+
+/* SAVE_CONFIG guarda lo que midio Klipper. Otros valores puestos a mano no se
+ * pueden escribir desde aqui: se aplican hasta que Klipper se reinicie. */
+void InputShaperPanel::save_native(const std::string &xtype, int x10, const std::string &ytype, int y10) {
+  if (KUtils::is_printing()) { KUtils::notify_locked(); return; }
+  const std::pair<std::string, int> want[2] = {{xtype, x10}, {ytype, y10}};
+  bool as_measured = true, any = false;
+  for (int i = 0; i < 2; i++) {
+    const bool m = !measured[i].first.empty();
+    any = any || m;
+    const auto ref = m ? measured[i] : saved_shaper(i == 0 ? "x" : "y");
+    if (want[i] != ref && (want[i].second != 0 || ref.second != 0)) as_measured = false;
+  }
+  if (as_measured) {
+    if (!any) { KUtils::notify_toast("Nothing new to save. Tap Calibrate first.", 3000); return; }
+    ws.gcode_script("SAVE_CONFIG");
+    KUtils::notify_toast("Saving input shaper...\nKlipper will restart.", 4000);
+    return;
+  }
+  if (!klipper_config("config/input_shaper").is_object()) {
+    KUtils::notify_toast("To set it by hand, add [input_shaper]\nto printer.cfg first.", 5000);
+    return;
+  }
+  std::string cmd = "SET_INPUT_SHAPER";
+  for (int i = 0; i < 2; i++)
+    if (want[i].second > 0) cmd += fmt::format(" SHAPER_TYPE_{0}={1} SHAPER_FREQ_{0}={2:.1f}", i == 0 ? "X" : "Y", want[i].first, want[i].second / 10.0);
+  ws.gcode_script(cmd, [](json &j) {
+    if (!j.contains("error"))
+      KUtils::notify_toast("Applied until Klipper restarts.\nTo keep it, write it in [input_shaper].", 6000);
+  });
 }
 
 void InputShaperPanel::handle_image_clicked(lv_event_t *e) {
@@ -637,7 +685,7 @@ void InputShaperPanel::set_shaper_detail(json &res,
       uint32_t idx = find_shaper_index(shapers, bs_name);
       lv_dropdown_set_selected(dd, idx);
 
-      lv_slider_set_value(slider, f * 10, LV_ANIM_OFF);
+      lv_slider_set_value(slider, std::lround(f * 10), LV_ANIM_OFF);
       lv_label_set_text(slider_label, fmt::format("{:.1f} Hz", f).c_str());
     }
 
@@ -675,21 +723,21 @@ void InputShaperPanel::set_shaper_detail(json &res,
 }
 
 void InputShaperPanel::layout_panes(bool graph, bool x_sel, bool y_sel) {
-  auto cell = [](lv_obj_t *o, uint8_t col) {
-    lv_obj_set_grid_cell(o, LV_GRID_ALIGN_CENTER, col, 1, LV_GRID_ALIGN_CENTER, 0, 1);
+  // pane 0 = X's place, 1 = Y's: side by side in landscape, stacked in portrait
+  auto cell = [](lv_obj_t *o, uint8_t pane, lv_grid_align_t al) {
+    const bool land = ui::landscape();
+    lv_obj_set_grid_cell(o, al, land ? pane : 0, 1, al, land ? 0 : pane * 2, 1);
   };
   // wipe stale console text so a previous run can't peek out behind a new pane
   lv_label_set_text(xoutput, "");
   lv_label_set_text(youtput, "");
-  // default: each axis owns its column (X=1, Y=2) - graphs side by side
-  cell(xspinner, 1); cell(xgraph_cont, 1); cell(xoutput, 1);
-  cell(yspinner, 2); cell(ygraph_cont, 2); cell(youtput, 2);
-
-  // single axis WITH graph -> graph on the left, its text console on the right
-  if (graph && x_sel && !y_sel) {
-    cell(xoutput, 2);                       // X graph stays col1, console to col2
-  } else if (graph && y_sel && !x_sel) {
-    cell(yspinner, 1); cell(ygraph_cont, 1); // Y graph to col1, console stays col2
+  // one axis WITH graph -> its graph in the first pane and its text in the second
+  const bool one = graph && x_sel != y_sel;
+  lv_obj_t *graphs[] = {xgraph_cont, ygraph_cont}, *texts[] = {xoutput, youtput}, *spins[] = {xspinner, yspinner};
+  for (int i = 0; i < 2; i++) {
+    cell(graphs[i], one ? 0 : i, LV_GRID_ALIGN_STRETCH);
+    cell(spins[i], one ? 0 : i, LV_GRID_ALIGN_CENTER);
+    cell(texts[i], one ? 1 : i, LV_GRID_ALIGN_STRETCH);
   }
 }
 
@@ -731,8 +779,29 @@ void InputShaperPanel::start_axis(bool is_x) {
   lv_obj_t *output = is_x ? xoutput : youtput;
   lv_obj_t *spinner = is_x ? xspinner : yspinner;
 
-  ws.gcode_script(fmt::format("TEST_RESONANCES AXIS={} NAME={}\nM400",
-    is_x ? "X" : "Y", is_x ? "x" : "y"));
+  if (scripts) {
+    ws.gcode_script(fmt::format("TEST_RESONANCES AXIS={} NAME={}\nM400",
+      is_x ? "X" : "Y", is_x ? "x" : "y"));
+  } else {
+    native_res = {{"shapers", json::object()}};
+    ws.gcode_script(is_x ? "SHAPER_CALIBRATE AXIS=X" : "SHAPER_CALIBRATE AXIS=Y", [this, is_x](json &j) {
+      std::lock_guard<std::mutex> lock(lv_lock);
+      if (!(is_x ? x_pending : y_pending)) return;   // ya se dio por perdida
+      if (j.contains("error") || !native_res.contains("best")) {
+        x_pending = y_pending = y_after_move = false;
+        end_calibration_ui();
+        // si Klipper da el motivo, ya sale en su propio aviso
+        if (!j.contains("error")) KUtils::notify_toast("Klipper gave no result. Nothing was changed.", 5000);
+        return;
+      }
+      const std::string best = native_res["best"].template get<std::string>();
+      measured[is_x ? 0 : 1] = {best, (int)std::lround(native_res["shapers"][best]["freq"].template get<double>() * 10)};
+      if (is_x) set_shaper_detail(native_res, xoutput, xslider, xlabel, xshaper_dd);
+      else set_shaper_detail(native_res, youtput, yslider, ylabel, yshaper_dd);
+      lv_obj_move_foreground(is_x ? xoutput : youtput);
+      finish_axis(is_x, native_res);
+    });
+  }
 
   // free src + hack to color in empty space (same as the original per-axis path)
   lv_img_set_src(graph, NULL);
@@ -786,6 +855,11 @@ void InputShaperPanel::begin_axis(bool is_x) {
 
 void InputShaperPanel::show_placement_prompt(bool is_x, bool moving) {
   next_axis_is_x = is_x;
+  if (two_sensors()) {
+    if (!is_x) y_after_move = false;
+    begin_axis(is_x);
+    return;
+  }
   static const char *btns[] = {"Continue", "Cancel", ""};
   const char *title = moving ? "Move the accelerometer" : "Position the accelerometer";
   std::string where = is_x ? "the TOOLHEAD (for X)" : "the BED (for Y)";
