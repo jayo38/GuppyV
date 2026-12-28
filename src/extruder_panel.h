@@ -13,6 +13,7 @@
 
 #include <map>
 #include <string>
+#include <vector>
 
 class ExtruderPanel : public NotifyConsumer {
  public:
@@ -30,6 +31,10 @@ class ExtruderPanel : public NotifyConsumer {
     ExtruderPanel *panel = (ExtruderPanel*)event->user_data;
     panel->handle_callback(event);
   };
+
+  // Ajustes de Load (engranaje). Los mm valen tambien para el Load del aviso sin filamento
+  static int load_mm();
+  static int load_temp();                // 0: pregunta el filamento cada vez
 
   void handle_filament_btns(lv_event_t *event);
   static void _handle_filament_btns(lv_event_t *event) {
@@ -74,6 +79,12 @@ class ExtruderPanel : public NotifyConsumer {
   void show_filament_dialog(bool load);
   void close_filament_dialog();
 
+  lv_obj_t *load_gear = NULL;
+  lv_obj_t *cfg_cont = NULL;
+  lv_obj_t *cfg_mm = NULL;
+  void show_load_settings();
+  void close_load_settings();
+
   // Live extruder telemetry, updated from consume().
   int current_temp = 0;
   int current_target = 0;
@@ -103,6 +114,9 @@ class ExtruderPanel : public NotifyConsumer {
   // Load / Unload a trozos: Stop y Back lo paran entre uno y otro
   bool load_active = false;
   bool load_stop = false;
+  struct Feed { int mm, f; };            // mm, mm/min
+  std::vector<Feed> feed_steps;
+  int feed_total = 0;
   size_t feed_step = 0;
   int fed_mm = 0;
 

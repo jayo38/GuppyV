@@ -98,7 +98,7 @@ The warning appears when the sensor goes from "filament" to "no filament". It st
 - **Extrude and Retract** only move the motor, using **Length** and **Speed**. They don't heat. Each tap queues another move; use STOP to cut them short. Below 170 °C they ask first. Moving filament while cold can grind it: use this to test the motor without filament.
 - **Hotend target:** tap a temperature to heat to it. **Cooldown** turns the heater off and clears the mark.
 - **Load and Unload** ask which filament it is and heat to its temperature. When done, they go back to the previous one. They don't use Length or Speed.
-  - **Load** feeds 130 mm.
+  - **Load** feeds 150 mm. The **gear** on the button sets how many and at what temperature; with a fixed temperature it no longer asks for the filament. The length also applies to Load in the no-filament window.
   - **Unload** pushes 20 mm and pulls 100 out.
   - You can end either with **Stop**.
 - **Other** uses the temperature in **Settings > System > Def. Temp**.

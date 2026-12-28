@@ -1,5 +1,6 @@
 #include "filament_runout_panel.h"
 #include "filament_sensors.h"
+#include "extruder_panel.h"
 #include "state.h"
 #include "theme_colors.h"
 #include "utils.h"
@@ -8,7 +9,6 @@
 #include <algorithm>
 #include <cstring>
 
-static const int RUNOUT_LOAD_TOTAL_MM = 150;
 static const int RUNOUT_LOAD_CHUNK_MM = 10;
 static const int RUNOUT_LOAD_FEED = 300;   // mm/min
 static const int HEAT_MARGIN = 3;          // C por debajo que ya valen
@@ -242,7 +242,7 @@ void FilamentRunoutPanel::refresh() {
 void FilamentRunoutPanel::begin_load() {
   load_active = true;
   load_stop = false;
-  load_remaining_mm = RUNOUT_LOAD_TOTAL_MM;
+  load_remaining_mm = ExtruderPanel::load_mm();   // el engranaje de Load, en Extrude
   lv_btnmatrix_set_map(lv_msgbox_get_btns(mbox), BTNS_LOADING);
   if (print_temp > 0) {
     heat_to_load();
@@ -255,7 +255,7 @@ void FilamentRunoutPanel::begin_load() {
       std::lock_guard<std::mutex> lock(lv_lock);
       auto t = j["/result/status/gcode_macro RESUME/last_extruder_temp/temp"_json_pointer];
       if (t.is_number()) print_temp = (int)t.get<double>();
-      if (print_temp <= 0) print_temp = nozzle_target;
+      if (print_temp <= 0) print_temp = nozzle_target > 0 ? nozzle_target : ExtruderPanel::load_temp();
       if (!load_active || mbox == NULL) return;
       if (load_stop || print_temp <= 0) {
         finish_load();

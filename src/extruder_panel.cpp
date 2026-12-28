@@ -24,20 +24,9 @@ static const uint32_t HEAT_TIMEOUT_MS = 5 * 60 * 1000;
 static const uint32_t ACTION_TIMEOUT_MS = 5 * 60 * 1000;
 
 // Load y Unload van a trozos, uno por respuesta de Klipper, para poder pararlos.
-// {mm, mm/min}. Load: acerca el filamento deprisa y purga despacio lo que hubiera.
+// Load: acerca el filamento deprisa y purga despacio los ultimos LOAD_PURGE.
 // Unload: empuja un poco para dar forma a la punta y lo saca.
-struct Feed { int mm, f; };
-static const std::vector<Feed> LOAD_STEPS = {
-  {10, 600}, {10, 600}, {10, 600}, {10, 600}, {10, 600}, {10, 600}, {10, 600}, {10, 600},
-  {10, 180}, {10, 180}, {10, 180}, {10, 180}, {10, 180}};
-static const std::vector<Feed> UNLOAD_STEPS = {
-  {10, 300}, {10, 300}, {-20, 1500},
-  {-10, 600}, {-10, 600}, {-10, 600}, {-10, 600}, {-10, 600}, {-10, 600}, {-10, 600}, {-10, 600}};
-static int total_mm(const std::vector<Feed> &v) {
-  int n = 0;
-  for (auto &s : v) n += std::abs(s.mm);
-  return n;
-}
+static const int LOAD_DEF = 150, LOAD_MIN = 20, LOAD_MAX = 1000, LOAD_PURGE = 50;
 
 // Por debajo de esto se pregunta antes de mover, aunque Klipper lo permita
 static const int COLD_WARN = 170;
@@ -56,6 +45,17 @@ static int safe_temp(int t) {
 static int other_temp() {
   auto v = Config::get_instance()->get_json("/default_extruder_temp");
   return safe_temp(v.is_number() ? v.template get<int>() : 240);
+}
+
+int ExtruderPanel::load_mm() {
+  auto v = Config::get_instance()->get_json("/load_length");
+  return v.is_number() ? std::max(LOAD_MIN, std::min(v.template get<int>(), LOAD_MAX)) : LOAD_DEF;
+}
+
+int ExtruderPanel::load_temp() {
+  auto v = Config::get_instance()->get_json("/load_temp");
+  const int t = v.is_number() ? v.template get<int>() : 0;
+  return t > 0 ? safe_temp(t) : 0;
 }
 
 static int material_temp(std::string m) {
@@ -281,6 +281,26 @@ ExtruderPanel::ExtruderPanel(KWebSocketClient &websocket_client,
     layout_sensor_row(false);
   }
 
+  load_gear = lv_btn_create(load_btn.get_container());
+  lv_obj_add_flag(load_gear, LV_OBJ_FLAG_FLOATING);
+  lv_obj_set_size(load_gear, 30, 30);
+  lv_obj_set_ext_click_area(load_gear, 6);
+  lv_obj_align(load_gear, LV_ALIGN_TOP_RIGHT, 4, -4);
+  lv_obj_set_style_shadow_width(load_gear, 0, 0);
+  lv_obj_set_style_radius(load_gear, 9, 0);
+  lv_obj_set_style_bg_opa(load_gear, LV_OPA_TRANSP, 0);
+  lv_obj_set_style_bg_color(load_gear, lv_color_hex(TC_BTN_NEUTRAL), 0);
+  lv_obj_set_style_bg_opa(load_gear, LV_OPA_COVER, LV_STATE_PRESSED);
+  lv_obj_t *gear = lv_label_create(load_gear);
+  lv_label_set_text(gear, LV_SYMBOL_SETTINGS);
+  lv_obj_set_style_text_font(gear, &lv_font_montserrat_16, 0);
+  lv_obj_set_style_text_color(gear, lv_color_hex(TC_TEXT2), 0);
+  lv_obj_center(gear);
+  lv_obj_add_event_cb(load_gear, [](lv_event_t *e) {
+    auto *self = (ExtruderPanel *)lv_event_get_user_data(e);
+    if (!self->load_active && !self->pending) self->show_load_settings();
+  }, LV_EVENT_CLICKED, this);
+
   if (ui::landscape()) {
     // Horizontal: el circulo y una palabra dentro de la tarjeta de temperatura, junto al icono
     busy_card = lv_obj_create(extruder_temp.get_sensor());
@@ -362,6 +382,7 @@ ExtruderPanel::~ExtruderPanel() {
     panel_cont = NULL;
   }
   close_filament_dialog();
+  close_load_settings();
 }
 
 /* "Hotend" en pequeno y debajo el desplegable, lejos de la temperatura. En tarjetas
@@ -550,6 +571,104 @@ void ExtruderPanel::close_filament_dialog() {
   fil_cont = NULL;
 }
 
+/* Engranaje de Load: cuantos mm mete y a que temperatura. Se guarda al cerrar */
+void ExtruderPanel::show_load_settings() {
+  if (cfg_cont != NULL) return;
+  const bool land = ui::landscape();
+  cfg_cont = lv_obj_create(lv_scr_act());
+  KUtils::style_dialog_overlay(cfg_cont);
+  lv_obj_t *box = lv_obj_create(cfg_cont);
+  KUtils::style_dialog_box(box);
+  lv_obj_set_style_radius(box, 16, 0);
+  lv_obj_set_size(box, std::min<lv_coord_t>(land ? 420 : 256, ui::width() - 16), LV_SIZE_CONTENT);
+  lv_obj_center(box);
+  lv_obj_set_flex_flow(box, LV_FLEX_FLOW_COLUMN);
+  lv_obj_set_style_pad_row(box, 8, 0);
+
+  auto label = [](lv_obj_t *p, const char *s, const lv_font_t *f, uint32_t c) {
+    lv_obj_t *l = lv_label_create(p);
+    lv_label_set_text(l, s);
+    lv_obj_set_style_text_font(l, f, 0);
+    lv_obj_set_style_text_color(l, lv_color_hex(c), 0);
+    return l;
+  };
+  auto matrix = [box](const char **map, lv_coord_t h) {
+    lv_obj_t *m = lv_btnmatrix_create(box);
+    lv_btnmatrix_set_map(m, map);
+    lv_obj_set_size(m, LV_PCT(100), h);
+    lv_obj_set_style_pad_all(m, 0, 0);
+    lv_obj_set_style_pad_gap(m, 8, 0);
+    lv_obj_set_style_border_width(m, 0, 0);
+    lv_obj_set_style_bg_opa(m, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_radius(m, 10, LV_PART_ITEMS);
+    lv_obj_set_style_shadow_width(m, 0, LV_PART_ITEMS);
+    lv_obj_set_style_text_font(m, &lv_font_montserrat_14, LV_PART_ITEMS);
+    lv_obj_set_style_text_color(m, lv_color_hex(TC_TITLE), LV_PART_ITEMS);
+    lv_obj_set_style_bg_color(m, lv_color_hex(TC_BTN_NEUTRAL), LV_PART_ITEMS);
+    lv_obj_set_style_bg_color(m, lv_color_hex(TC_ORANGE), LV_PART_ITEMS | LV_STATE_CHECKED);
+    lv_obj_set_style_text_color(m, lv_color_hex(TC_WHITE), LV_PART_ITEMS | LV_STATE_CHECKED);
+    return m;
+  };
+
+  lv_obj_set_height(label(box, "Load settings", &lv_font_montserrat_18, TC_TITLE), 26);
+
+  lv_obj_t *row = lv_obj_create(box);
+  lv_obj_remove_style_all(row);
+  lv_obj_set_size(row, LV_PCT(100), 24);
+  lv_obj_align(label(row, "Length", &lv_font_montserrat_14, TC_TEXT2), LV_ALIGN_LEFT_MID, 0, 0);
+  cfg_mm = label(row, fmt::format("{} mm", load_mm()).c_str(), &lv_font_montserrat_18, TC_WHITE);
+  lv_obj_align(cfg_mm, LV_ALIGN_RIGHT_MID, 0, 0);
+  static const char *steps[] = {"-50", "-10", "+10", "+50", ""};
+  lv_obj_add_event_cb(matrix(steps, 44), [](lv_event_t *e) {
+    lv_obj_t *m = lv_event_get_target(e);
+    const char *t = lv_btnmatrix_get_btn_text(m, lv_btnmatrix_get_selected_btn(m));
+    if (t == NULL) return;
+    const int mm = std::max(LOAD_MIN, std::min(load_mm() + std::atoi(t), LOAD_MAX));
+    Config::get_instance()->set<int>("/load_length", mm);
+    lv_label_set_text(((ExtruderPanel *)lv_event_get_user_data(e))->cfg_mm, fmt::format("{} mm", mm).c_str());
+  }, LV_EVENT_VALUE_CHANGED, this);
+
+  label(box, "Temperature (°C)", &lv_font_montserrat_14, TC_TEXT2);
+  static const char *t_land[] = {"Ask", "220", "240", "250", "260", "270", ""};
+  static const char *t_port[] = {"Ask", "220", "240", "\n", "250", "260", "270", ""};
+  static const int temps[] = {0, 220, 240, 250, 260, 270};
+  lv_obj_t *tm = matrix(land ? t_land : t_port, land ? 44 : 96);
+  lv_btnmatrix_set_btn_ctrl_all(tm, LV_BTNMATRIX_CTRL_CHECKABLE);
+  lv_btnmatrix_set_one_checked(tm, true);
+  auto saved = Config::get_instance()->get_json("/load_temp");
+  const int cur = saved.is_number() ? saved.template get<int>() : 0;
+  for (int i = 0; i < 6; i++) if (temps[i] == cur) lv_btnmatrix_set_btn_ctrl(tm, i, LV_BTNMATRIX_CTRL_CHECKED);
+  lv_obj_add_event_cb(tm, [](lv_event_t *e) {
+    const uint16_t i = lv_btnmatrix_get_selected_btn(lv_event_get_target(e));
+    if (i < 6) Config::get_instance()->set<int>("/load_temp", temps[i]);
+  }, LV_EVENT_VALUE_CHANGED, NULL);
+  lv_obj_t *hint = label(box, "Ask: choose the filament each time.", &lv_font_montserrat_12, TC_TEXT2);
+  lv_obj_set_width(hint, LV_PCT(100));
+  lv_label_set_long_mode(hint, LV_LABEL_LONG_WRAP);
+
+  lv_obj_t *x = lv_btn_create(box);
+  lv_obj_add_flag(x, LV_OBJ_FLAG_FLOATING);
+  lv_obj_set_size(x, 36, 36);
+  lv_obj_align(x, LV_ALIGN_TOP_RIGHT, 4, -4);
+  lv_obj_set_ext_click_area(x, 8);
+  lv_obj_set_style_shadow_width(x, 0, 0);
+  lv_obj_set_style_bg_color(x, lv_color_hex(TC_BTN_NEUTRAL), 0);
+  lv_obj_set_style_bg_opa(x, LV_OPA_TRANSP, 0);
+  lv_obj_set_style_bg_opa(x, LV_OPA_COVER, LV_STATE_PRESSED);
+  lv_obj_center(label(x, LV_SYMBOL_CLOSE, &lv_font_montserrat_16, TC_TEXT2));
+  lv_obj_add_event_cb(x, [](lv_event_t *e) {
+    Config::get_instance()->save();
+    ((ExtruderPanel *)lv_event_get_user_data(e))->close_load_settings();
+  }, LV_EVENT_CLICKED, this);
+}
+
+void ExtruderPanel::close_load_settings() {
+  if (cfg_cont == NULL) return;
+  lv_obj_del_async(cfg_cont);   // viene de su X
+  lv_obj_add_flag(cfg_cont, LV_OBJ_FLAG_HIDDEN);
+  cfg_cont = cfg_mm = NULL;
+}
+
 void ExtruderPanel::handle_filament_btns(lv_event_t *event) {
   auto it = fil_temps.find(lv_event_get_current_target(event));
   if (fil_cont == NULL || it == fil_temps.end()) return;
@@ -692,7 +811,7 @@ void ExtruderPanel::update_busy_caption() {
   }
 
   if (ui::landscape()) {   // la temperatura y la meta ya se ven al lado
-    const std::string t = load_active ? fmt::format("{}/{} mm", fed_mm, total_mm(fil_load ? LOAD_STEPS : UNLOAD_STEPS))
+    const std::string t = load_active ? fmt::format("{}/{} mm", fed_mm, feed_total)
       : pending ? "Heating" : moves > 0 ? move_text
       : action_in_flight ? doing(action_name) : "Cooldown";
     if (t != lv_label_get_text(busy_label)) lv_label_set_text(busy_label, t.c_str());
@@ -703,7 +822,7 @@ void ExtruderPanel::update_busy_caption() {
     // Show progress + how to stop, so the slow feed never looks like a hang.
     lv_label_set_text(busy_label,
       fmt::format("{} {}/{} mm\nTap Stop to end", fil_load ? "Loading" : "Unloading",
-        fed_mm, total_mm(fil_load ? LOAD_STEPS : UNLOAD_STEPS)).c_str());
+        fed_mm, feed_total).c_str());
     lv_obj_clear_flag(busy_label, LV_OBJ_FLAG_HIDDEN);
   } else if (pending) {
     // Heating toward the action. Show live current->target so the number
@@ -837,18 +956,27 @@ void ExtruderPanel::begin_feed() {
   load_stop = false;
   feed_step = 0;
   fed_mm = 0;
+  feed_steps.clear();
+  if (fil_load) {
+    for (int left = load_mm(); left > 0; left -= 10)
+      feed_steps.push_back({std::min(left, 10), left > LOAD_PURGE ? 600 : 180});
+  } else {
+    feed_steps = {{10, 300}, {10, 300}, {-20, 1500}};
+    feed_steps.insert(feed_steps.end(), 8, {-10, 600});
+  }
+  feed_total = 0;
+  for (auto &s : feed_steps) feed_total += std::abs(s.mm);
   refresh_button_state();  // spinner + caption; Cooldown stays live as Stop
   send_feed_chunk();
 }
 
 void ExtruderPanel::send_feed_chunk() {
   if (!load_active) return;
-  const std::vector<Feed> &steps = fil_load ? LOAD_STEPS : UNLOAD_STEPS;
-  if (load_stop || feed_step >= steps.size()) {
+  if (load_stop || feed_step >= feed_steps.size()) {
     finish_feed();
     return;
   }
-  const Feed s = steps[feed_step++];
+  const Feed s = feed_steps[feed_step++];
   update_busy_caption();
   fed_mm += std::abs(s.mm);
   // El siguiente trozo solo sale de esta respuesta: Stop para en uno o dos trozos
@@ -994,7 +1122,9 @@ void ExtruderPanel::handle_callback(lv_event_t *e) {
 
     if (btn == load_btn.get_container() || btn == unload_btn.get_container()) {
       const bool load = btn == load_btn.get_container();
-      if (!mmu_filament_cb || !mmu_filament_cb(load)) show_filament_dialog(load);
+      if (mmu_filament_cb && mmu_filament_cb(load)) return;
+      if (load && load_temp() > 0) start_filament(true, load_temp());
+      else show_filament_dialog(load);
       return;
     }
   }
