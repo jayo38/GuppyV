@@ -2,6 +2,7 @@
 #include "quick_adjust.h"
 #include "theme_colors.h"
 #include "filament_sensors.h"
+#include "filament_runout_panel.h"
 #include "finetune_panel.h"
 #include "z_save.h"
 #include "z_test.h"
@@ -1163,7 +1164,7 @@ void PrintStatusPanel::handle_callback(lv_event_t *event) {
     pause_btn.disable();
 
   } else if (btn == resume_btn.get_container()) {
-    ws.send_jsonrpc("printer.print.resume");
+    FilamentRunoutPanel::resume_print(ws);
     resume_btn.disable();
   } else if (btn == cancel_btn.get_container()) {
     auto s = State::get_instance();

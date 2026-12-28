@@ -27,6 +27,8 @@ path: ~/printer_data/gcodes
 
 Al pausar o cancelar, el cabezal se aparta solo si lo hacen tus macros `PAUSE` y `CANCEL_PRINT`. Load, Unload, Extrude y Test print no usan macros.
 
+**Que la cama no se enfríe en pausa:** Klipper lo apaga todo a los 10 minutos parado, también en pausa, y la pieza se puede despegar. Con las macros de Mainsail (`mainsail.cfg`), pon `variable_idle_timeout: 43200` en `[gcode_macro _CLIENT_VARIABLE]` (12 horas; al reanudar vuelve a lo normal).
+
 El resto es opcional y va en la tabla siguiente.
 
 ## Lo que aparece solo si lo tienes
@@ -84,7 +86,7 @@ pause_on_runout: False
 **Los botones:**
 
 - **Si sigue imprimiendo:** **Keep printing**, **Pause** o **Cancel print**. Keep printing y la X callan el aviso hasta que acabe esa impresión.
-- **Si está en pausa:** **Load**, **Resume** o **Cancel print**. Resume funciona aunque el sensor diga que no hay filamento.
+- **Si está en pausa:** **Load**, **Resume** o **Cancel print**. Load y Resume calientan antes a la temperatura de la impresión. Resume vuelve siempre a la boquilla y la cama que llevaba antes de la pausa; si quieres otras, cámbialas después de reanudar. Resume funciona aunque el sensor diga que no hay filamento.
 - **Cancel print** siempre pregunta antes.
 
 **¿Un sensor falla?** En **Extrude**, toca la fila del sensor y apágalo. No avisará hasta que Klipper se reinicie. El **ojo** solo lo quita de la fila: si se queda sin filamento, sale el primero, en naranja. Con más de dos, desliza la fila de lado.

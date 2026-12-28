@@ -11,6 +11,7 @@
 static const int RUNOUT_LOAD_TOTAL_MM = 150;
 static const int RUNOUT_LOAD_CHUNK_MM = 10;
 static const int RUNOUT_LOAD_FEED = 300;   // mm/min
+static const int HEAT_MARGIN = 3;          // C por debajo que ya valen
 
 // LVGL guarda el puntero al mapa. "\n" no cuenta como boton.
 static const char *BTNS_RUNNING[] = {"Keep printing", "\n", "Pause", "Cancel print", ""};
@@ -64,6 +65,61 @@ void FilamentRunoutPanel::init() {
   quiet = NO;
   pending_m600_fallback = false;
   FilamentSensors::load();
+  auto e = State::get_instance()->get_data("/printer_state/extruder"_json_pointer);
+  auto b = State::get_instance()->get_data("/printer_state/heater_bed"_json_pointer);
+  json st = json::object();
+  if (e.is_object()) st["extruder"] = e;
+  if (b.is_object()) st["heater_bed"] = b;
+  track_temp(st);
+}
+
+/* La temperatura de la impresion se apunta mientras imprime: al pausar, la macro
+ * de pausa o idle_timeout la bajan y ya no hay de donde sacarla. */
+int FilamentRunoutPanel::print_temp = 0;
+int FilamentRunoutPanel::print_bed = 0;
+
+void FilamentRunoutPanel::track_temp(json &st) {
+  if (!st.is_object()) return;
+  // is_paused cambia antes que print_stats si la pausa sale del propio archivo
+  auto pr = State::get_instance()->get_data("/printer_state/pause_resume/is_paused"_json_pointer);
+  const bool printing = KUtils::is_printing() && !KUtils::is_paused() && !(pr.is_boolean() && pr.get<bool>());
+  if (printing && st.contains("heater_bed")) {
+    auto &b = st["heater_bed"];
+    if (b.contains("target") && b["target"].is_number()) print_bed = (int)b["target"].get<double>();
+  }
+  if (!st.contains("extruder")) return;
+  auto &e = st["extruder"];
+  if (e.contains("temperature") && e["temperature"].is_number()) nozzle_temp = e["temperature"].get<double>();
+  if (e.contains("target") && e["target"].is_number()) {
+    nozzle_target = (int)e["target"].get<double>();
+    if (nozzle_target > 0 && printing) print_temp = nozzle_target;
+  }
+}
+
+void FilamentRunoutPanel::resume_print(KWebSocketClient &ws) {
+  auto num = [](const char *heater, const char *k) {
+    auto v = State::get_instance()->get_data(json::json_pointer(fmt::format("/printer_state/{}/{}", heater, k)));
+    return v.is_number() ? v.get<double>() : 0.0;
+  };
+  std::string g;
+  bool wait = false;
+  if (print_bed > 0) {     // primero la cama: la boquilla caliente y parada gotea
+    if ((int)num("heater_bed", "target") != print_bed) g += fmt::format("M140 S{}\n", print_bed);
+    if (num("heater_bed", "temperature") < print_bed - HEAT_MARGIN) {
+      g += fmt::format("TEMPERATURE_WAIT SENSOR=heater_bed MINIMUM={}\n", print_bed - HEAT_MARGIN);
+      wait = true;
+    }
+  }
+  if (print_temp > 0 && ((int)num("extruder", "target") != print_temp
+      || num("extruder", "temperature") < print_temp - HEAT_MARGIN)) {
+    g += fmt::format("M109 S{}\n", print_temp);
+    wait = true;
+  }
+  if (wait) KUtils::notify_toast(print_bed > 0
+    ? fmt::format("Heating to {} / {} °C, then it resumes.", print_temp, print_bed)
+    : fmt::format("Heating to {} °C, then it resumes.", print_temp));
+  spdlog::info("resume: nozzle {} bed {}", print_temp, print_bed);
+  ws.gcode_script(g + "RESUME");
 }
 
 std::string FilamentRunoutPanel::idle_text() const {
@@ -137,6 +193,7 @@ void FilamentRunoutPanel::close() {
   stop_pause_timeout();
   load_stop = true;      // el siguiente trozo ya no sale
   load_active = false;
+  heating = false;
   cancelling = false;
   pausing = false;
   if (cancel_timeout != NULL) {
@@ -174,6 +231,7 @@ void FilamentRunoutPanel::refresh() {
     pausing = false;
     stop_pause_timeout();
     load_active = false;
+    heating = false;
     load_stop = true;
     lv_btnmatrix_set_map(lv_msgbox_get_btns(mbox), mode == PAUSED ? BTNS_PAUSED : BTNS_RUNNING);
   }
@@ -186,8 +244,53 @@ void FilamentRunoutPanel::begin_load() {
   load_stop = false;
   load_remaining_mm = RUNOUT_LOAD_TOTAL_MM;
   lv_btnmatrix_set_map(lv_msgbox_get_btns(mbox), BTNS_LOADING);
+  if (print_temp > 0) {
+    heat_to_load();
+    return;
+  }
+  // GuppyV arranco con la impresion ya en pausa: la apunta el PAUSE de Mainsail
+  set_mbox_text("Loading filament...\nPress Stop to halt.");
+  ws.send_jsonrpc("printer.objects.query", {{"objects", {{"gcode_macro RESUME", {"last_extruder_temp"}}}}},
+    [this](json &j) {
+      std::lock_guard<std::mutex> lock(lv_lock);
+      auto t = j["/result/status/gcode_macro RESUME/last_extruder_temp/temp"_json_pointer];
+      if (t.is_number()) print_temp = (int)t.get<double>();
+      if (print_temp <= 0) print_temp = nozzle_target;
+      if (!load_active || mbox == NULL) return;
+      if (load_stop || print_temp <= 0) {
+        finish_load();
+        if (print_temp <= 0) set_mbox_text("The hotend is off.\nHeat it in Extrude first.");
+        return;
+      }
+      heat_to_load();
+    });
+}
+
+void FilamentRunoutPanel::heat_to_load() {
+  heat_back = nozzle_target;
+  if (nozzle_target != print_temp)
+    ws.gcode_script(fmt::format("SET_HEATER_TEMPERATURE HEATER=extruder TARGET={}", print_temp));
+  heating = true;
+  load_step();
+}
+
+/* Sin M109: bloquearia a Klipper y Stop no podria parar nada */
+void FilamentRunoutPanel::load_step() {
+  if (!heating || mbox == NULL) return;
+  if (nozzle_temp < print_temp - HEAT_MARGIN) {
+    set_mbox_text(fmt::format("Heating {} / {} °C\nIt loads when ready.", (int)nozzle_temp, print_temp));
+    return;
+  }
+  heating = false;
   set_mbox_text("Loading filament...\nPress Stop to halt.");
   send_load_chunk();
+}
+
+void FilamentRunoutPanel::stop_heating(bool restore) {
+  if (!heating) return;
+  heating = false;
+  if (restore && heat_back != print_temp)
+    ws.gcode_script(fmt::format("SET_HEATER_TEMPERATURE HEATER=extruder TARGET={}", heat_back));
 }
 
 void FilamentRunoutPanel::send_load_chunk() {
@@ -232,12 +335,16 @@ void FilamentRunoutPanel::consume(json &j) {
 
   if (pending_m600_fallback && is_prompt_visible_fn()) pending_m600_fallback = false;
 
+  track_temp(st);
+  load_step();
+
   bool runout = false;
   bool pauses = false;
   const bool changed = FilamentSensors::apply(st, runout, pauses);
   if (!changed && !(st.is_object() && st.contains("print_stats"))) return;
 
   if (!KUtils::is_printing()) {   // ni imprimiendo ni en pausa
+    print_temp = print_bed = 0;
     quiet = NO;
     pending_m600_fallback = false;
     close();
@@ -285,9 +392,18 @@ void FilamentRunoutPanel::handle_btn() {
   } else if (b == "Load") {
     begin_load();
   } else if (b == "Stop") {
+    if (heating) {
+      stop_heating(true);
+      finish_load();
+      return;
+    }
     load_stop = true;
     set_mbox_text("Stopping load...");
   } else if (b == "Resume") {
+    if (heating) {
+      stop_heating(false);
+      finish_load();
+    }
     if (load_active) {
       load_stop = true;
       KUtils::notify_toast("Stopping load; tap Resume again.");
@@ -295,7 +411,7 @@ void FilamentRunoutPanel::handle_btn() {
     }
     // sin filamento segun el sensor: el usuario sabe mas, no se vuelve a avisar
     if (FilamentSensors::first_missing() != NULL) quiet = THIS_PRINT;
-    ws.gcode_script("RESUME");
+    resume_print(ws);
     close();
   } else if (b == "Cancel print") {
     ask_cancel();
@@ -319,6 +435,7 @@ void FilamentRunoutPanel::ask_cancel() {
 
 void FilamentRunoutPanel::cancel_print() {
   if (mbox == NULL) return;
+  stop_heating(false);
   load_stop = true;
   cancelling = true;
   ws.gcode_script("CANCEL_PRINT");

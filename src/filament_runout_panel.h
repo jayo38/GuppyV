@@ -32,6 +32,10 @@ class FilamentRunoutPanel : public NotifyConsumer {
   // InitPanel lo saca de objects/list: las gcode_macro no estan en printer_state
   void set_has_m600_macro(bool present) { has_m600_macro = present; }
 
+  // Todos los Resume pasan por aqui: devuelve cama y boquilla a lo que llevaba la
+  // impresion, aunque en la pausa se hayan apagado o cambiado, y reanuda.
+  static void resume_print(KWebSocketClient &ws);
+
  private:
   enum Mode { RUNNING, PAUSED };
   enum Quiet { NO, THIS_PAUSE, THIS_PRINT };
@@ -53,6 +57,12 @@ class FilamentRunoutPanel : public NotifyConsumer {
   void begin_load();
   void send_load_chunk();
   void finish_load();
+  // En pausa la boquilla suele estar templada o fria (idle_timeout): Load la
+  // pone antes a la temperatura de la impresion.
+  void heat_to_load();
+  void load_step();                  // sigue cuando llega a la temperatura
+  void stop_heating(bool restore);
+  void track_temp(json &st);
 
   KWebSocketClient &ws;
   lv_obj_t *mbox = NULL;
@@ -69,6 +79,12 @@ class FilamentRunoutPanel : public NotifyConsumer {
   bool load_active = false;
   bool load_stop = false;
   int load_remaining_mm = 0;
+  bool heating = false;
+  static int print_temp;             // boquilla y cama, las ultimas que llevo
+  static int print_bed;              // imprimiendo; 0: no se sabe
+  int heat_back = 0;                 // la que habia al pulsar Load, por si se para
+  double nozzle_temp = 0;
+  int nozzle_target = 0;
 
   // CANCEL_PRINT tarda unos segundos: la ventana espera a que acabe, o a cancel_timeout
   bool cancelling = false;

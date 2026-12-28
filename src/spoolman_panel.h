@@ -54,6 +54,11 @@ class SpoolmanPanel {
   void populate_cards(std::vector<json> &sorted_spools);
   void select_spool(int id);
   void set_archived(uint32_t id, bool archived);
+  void ask_remove(uint32_t id);      // archivar (se puede deshacer) o borrar
+  void ask_delete(uint32_t id);
+  void delete_spool(uint32_t id);
+  void clear_if_active(uint32_t id);
+  std::string spool_title(uint32_t id);
   void handle_card_click(lv_event_t *e);
   static void _handle_card_click(lv_event_t *e) { ((SpoolmanPanel*)e->user_data)->handle_card_click(e); }
   KWebSocketClient &ws;
@@ -68,6 +73,7 @@ class SpoolmanPanel {
   ButtonContainer reload_btn;
   ButtonContainer back_btn;
   int32_t active_id;
+  uint32_t asked_id = 0;             // la del dialogo abierto
   std::map<uint32_t, json> spools;
   uint32_t sorted_by;
   std::function<void()> select_for_print_cb;

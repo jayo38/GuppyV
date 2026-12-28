@@ -27,6 +27,8 @@ path: ~/printer_data/gcodes
 
 When you pause or cancel, the head only moves away if your `PAUSE` and `CANCEL_PRINT` macros do it. Load, Unload, Extrude and Test print don't use macros.
 
+**Keep the bed hot while paused:** Klipper turns every heater off after 10 minutes idle, also in a pause, and the part can come loose. With Mainsail's macros (`mainsail.cfg`), set `variable_idle_timeout: 43200` in `[gcode_macro _CLIENT_VARIABLE]` (12 hours; it goes back to normal on resume).
+
 Everything else is optional and listed in the next table.
 
 ## Things that only show up if you have them
@@ -84,7 +86,7 @@ pause_on_runout: False
 **The buttons:**
 
 - **Still printing:** **Keep printing**, **Pause** or **Cancel print**. Keep printing and the X silence the warning until that print ends.
-- **Paused:** **Load**, **Resume** or **Cancel print**. Resume works even if the sensor says there is no filament.
+- **Paused:** **Load**, **Resume** or **Cancel print**. Load and Resume first heat back to the print temperature. Resume always goes back to the nozzle and bed temperatures the print had before the pause; to use others, change them after resuming. Resume works even if the sensor says there is no filament.
 - **Cancel print** always asks first.
 
 **Faulty sensor?** In **Extrude**, tap the sensor row and turn it off. It won't warn until Klipper restarts. The **eye** only hides it from the row: if it runs out of filament, it shows up first, in orange. With more than two, swipe the row sideways.

@@ -309,7 +309,15 @@ void SpoolmanPanel::select_spool(int id) {
   }
 }
 
+/* Archivada o borrada: que Moonraker no le siga descontando lo que se imprime */
+void SpoolmanPanel::clear_if_active(uint32_t id) {
+  if ((int32_t)id != active_id) return;
+  active_id = -1;
+  ws.send_jsonrpc("server.spoolman.post_spool_id", json::object());
+}
+
 void SpoolmanPanel::set_archived(uint32_t id, bool archived) {
+  if (archived) clear_if_active(id);
   json param = {
     { "request_method", "PATCH" },
     { "path", fmt::format("/v1/spool/{}", id) },
@@ -320,22 +328,86 @@ void SpoolmanPanel::set_archived(uint32_t id, bool archived) {
   });
 }
 
+std::string SpoolmanPanel::spool_title(uint32_t id) {
+  auto it = spools.find(id);
+  if (it == spools.end()) return "";
+  auto &n = it->second["/filament/name"_json_pointer];
+  auto &w = it->second["/remaining_weight"_json_pointer];
+  return fmt::format("{}\n#{}, {:.0f} g left", n.is_string() ? n.get<std::string>() : "Spool", id,
+    w.is_number() ? w.get<double>() : 0.0);
+}
+
+void SpoolmanPanel::ask_remove(uint32_t id) {
+  auto it = spools.find(id);
+  if (it == spools.end()) return;
+  static const char *hide[] = {"Archive", "Delete", "\n", "Go back", ""};
+  static const char *bring[] = {"Restore", "Delete", "\n", "Go back", ""};
+  const bool archived = it->second["archived"].template get<bool>();
+  asked_id = id;
+  lv_obj_t *m = lv_msgbox_create(NULL, archived ? "Archived spool" : "Remove spool",
+    spool_title(id).c_str(), archived ? bring : hide, false);
+  KUtils::style_lock_mbox(m);
+  lv_obj_set_height(lv_msgbox_get_btns(m), 100);
+  lv_obj_add_event_cb(m, [](lv_event_t *e) {
+    auto *self = (SpoolmanPanel *)lv_event_get_user_data(e);
+    lv_obj_t *box = lv_event_get_current_target(e);
+    const char *t = lv_msgbox_get_active_btn_text(box);
+    if (t == NULL) return;
+    const std::string b = t;
+    lv_msgbox_close(box);
+    if (b == "Delete") self->ask_delete(self->asked_id);
+    else if (b != "Go back") self->set_archived(self->asked_id, b == "Archive");
+  }, LV_EVENT_VALUE_CHANGED, this);
+}
+
+void SpoolmanPanel::ask_delete(uint32_t id) {
+  static const char *btns[] = {"Go back", "Delete", ""};
+  lv_obj_t *m = lv_msgbox_create(NULL, "Delete for good?",
+    (spool_title(id) + "\nIts history is lost too.").c_str(), btns, false);
+  KUtils::style_lock_mbox(m);
+  lv_obj_add_event_cb(m, [](lv_event_t *e) {
+    auto *self = (SpoolmanPanel *)lv_event_get_user_data(e);
+    lv_obj_t *box = lv_event_get_current_target(e);
+    const uint16_t b = lv_msgbox_get_active_btn(box);
+    if (b == LV_BTNMATRIX_BTN_NONE) return;
+    lv_msgbox_close(box);
+    if (b == 1) self->delete_spool(self->asked_id);
+  }, LV_EVENT_VALUE_CHANGED, this);
+}
+
+void SpoolmanPanel::delete_spool(uint32_t id) {
+  json param = {
+    { "request_method", "DELETE" },
+    { "path", fmt::format("/v1/spool/{}", id) }
+  };
+  ws.send_jsonrpc("server.spoolman.proxy", param, [this, id](json &d) {
+    {
+      std::lock_guard<std::mutex> lock(lv_lock);
+      if (d.contains("error")) {
+        KUtils::notify_toast("Spoolman could not delete it.");
+        return;
+      }
+      clear_if_active(id);
+      spools.erase(id);
+      if (spools.empty()) lv_obj_clean(list_cont);
+    }
+    init();
+  });
+}
+
 void SpoolmanPanel::handle_card_click(lv_event_t *e) {
   lv_obj_t *t = lv_event_get_current_target(e);
   auto it = card_ids.find(t);
   if (it == card_ids.end()) return;
   uint32_t id = it->second;
+  // los botones de papelera guardan su id con el bit 31 puesto
+  if (id & 0x80000000u) {
+    ask_remove(id & 0x7fffffffu);
+    return;
+  }
   auto sp = spools.find(id);
   if (sp == spools.end()) return;
   bool archived = sp->second["archived"].template get<bool>();
-  // los botones de archivo guardan su id con el bit 31 puesto
-  if (id & 0x80000000u) {
-    uint32_t real = id & 0x7fffffffu;
-    auto s2 = spools.find(real);
-    if (s2 == spools.end()) return;
-    set_archived(real, !s2->second["archived"].template get<bool>());
-    return;
-  }
   if (!archived && (int32_t)id != active_id) select_spool((int)id);
 }
 
@@ -421,14 +493,15 @@ void SpoolmanPanel::populate_cards(std::vector<json> &sorted_spools) {
       lv_label_set_text(ok, LV_SYMBOL_OK);
       lv_obj_set_style_text_font(ok, &lv_font_montserrat_22, 0);
       lv_obj_set_style_text_color(ok, lv_color_hex(TC_ACCENT), 0);
-    } else {
+    }
+    {
       lv_obj_t *ab = lv_btn_create(card);
       lv_obj_set_size(ab, 36, 36);
       lv_obj_set_style_radius(ab, 12, 0);
       lv_obj_set_style_shadow_width(ab, 0, 0);
       lv_obj_set_style_bg_color(ab, lv_color_hex(TC_BTN_NEUTRAL), 0);
       lv_obj_t *al = lv_label_create(ab);
-      lv_label_set_text(al, is_archived ? LV_SYMBOL_UPLOAD : LV_SYMBOL_DRIVE);
+      lv_label_set_text(al, LV_SYMBOL_TRASH);
       lv_obj_center(al);
       card_ids[ab] = id | 0x80000000u;
       lv_obj_add_event_cb(ab, &SpoolmanPanel::_handle_card_click, LV_EVENT_CLICKED, this);

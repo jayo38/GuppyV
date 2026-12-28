@@ -808,6 +808,8 @@ void ExtruderPanel::start_filament(bool load, int temp) {
   fil_load = load;
   action_name = load ? "Load" : "Unload";
   heat_back = current_target;
+  // en pausa y apagada (idle_timeout): se deja caliente, o Resume no podria seguir
+  if (heat_back == 0 && KUtils::is_paused()) heat_back = temp;
   heat_want = temp;
   heat_seen = current_target == temp;
   if (!heat_seen) ws.gcode_script(fmt::format("SET_HEATER_TEMPERATURE HEATER=extruder TARGET={}", temp));
