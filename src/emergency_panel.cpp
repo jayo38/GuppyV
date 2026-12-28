@@ -214,7 +214,7 @@ void EmergencyPanel::refresh(St s, const std::string &message, bool working) {
   else if (body.empty()) body = "Klipper stopped. No reason given.";
   put(title, t);
   put(text, body.c_str());
-  put(main_lbl, working ? "Restarting..." : s == DOWN ? "Start Klipper" : LV_SYMBOL_REFRESH "  Restart Firmware");
+  put(main_lbl, working ? "Restarting..." : s == DOWN ? "Start Klipper" : LV_SYMBOL_REFRESH "  Firmware Restart");
   for (lv_obj_t *b : {main_btn, klipper_btn}) {
     if (working) lv_obj_add_state(b, LV_STATE_DISABLED);
     else         lv_obj_clear_state(b, LV_STATE_DISABLED);

@@ -281,7 +281,7 @@ void MainPanel::create_panel() {
     lv_obj_set_style_text_color(sl, lv_color_white(), 0);
     lv_obj_align(sl, LV_ALIGN_CENTER, 0, ic_sz == 30 ? 14 : 12);
     lv_obj_add_event_cb(stop, [](lv_event_t *e) {
-      KUtils::emergency_stop(((MainPanel *)lv_event_get_user_data(e))->ws);
+      KUtils::emergency_stop(((MainPanel *)lv_event_get_user_data(e))->ws, true);
     }, LV_EVENT_CLICKED, this);
   } else {
     lv_obj_set_style_bg_opa(tab_btns, LV_OPA_TRANSP, LV_PART_ITEMS);

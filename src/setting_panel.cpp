@@ -40,7 +40,7 @@ SettingPanel::SettingPanel(KWebSocketClient &c, std::mutex &l, lv_obj_t *parent,
   , spoolman_panel(sm)
   , wifi_btn(cont, &network_img, "WIFI", &SettingPanel::_handle_callback, this)
   , restart_klipper_btn(cont, &refresh_img, "Restart Klipper", &SettingPanel::_handle_callback, this)
-  , restart_firmware_btn(cont, &refresh_img, "Restart Firmware", &SettingPanel::_handle_callback, this)
+  , restart_firmware_btn(cont, &refresh_img, "Firmware Restart", &SettingPanel::_handle_callback, this)
 #ifdef ZBOLT
   , sysinfo_btn(cont, &info_img, "System", &SettingPanel::_handle_callback, this)
 #else
@@ -309,15 +309,7 @@ void SettingPanel::handle_callback(lv_event_t *event) {
       spoolman_panel.foreground();
     } else if (btn == guppy_restart_btn.get_container()) {
       spdlog::trace("restart guppy pressed");
-      Config *conf = Config::get_instance();
-      auto init_script = conf->get<std::string>("/guppy_init_script");
-      const fs::path script(init_script);
-      if (fs::exists(script) || init_script.rfind("service guppyscreen", 0) == 0) {
-        sp::call({init_script, "restart"});
-      } else {
-        spdlog::warn("Failed to restart Guppy Screen. Did not find restart script.");
-        KUtils::notify_toast("Restart script not found:\n" + init_script, 3000);
-      }
+      KUtils::restart_guppy();
     } else if (btn == guppy_update_btn.get_container()) {
       spdlog::trace("update guppy pressed");
       start_update();

@@ -40,8 +40,10 @@ namespace KUtils {
   void notify_toast(const std::string &msg, uint32_t timeout_ms = 1800);
   // Runs cb immediately when idle; while printing, shows a Confirm/Cancel modal
   // and only runs cb if the user confirms the override.
-  void confirm(const std::string &msg, const std::function<void()> &cb);  // pregunta siempre
-  void emergency_stop(KWebSocketClient &ws);  // pregunta segun Prompt Emergency Stop
+  lv_obj_t *confirm(const std::string &msg, const std::function<void()> &cb);  // pregunta siempre
+  void restart_guppy();
+  // shortcuts: añade abajo Firmware Restart y Restart GuppyV (nunca con una impresion a medias)
+  void emergency_stop(KWebSocketClient &ws, bool shortcuts = false);  // pregunta segun Prompt Emergency Stop
   void confirm_if_printing(const std::string &msg, const std::function<void()> &cb);
   // Sitio del boton Print en Home: true = abajo del todo, false = bajo las
   // temperaturas. Se elige en Ajustes para cada orientacion; si no, vertical

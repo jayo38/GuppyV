@@ -2,6 +2,7 @@
 #include "theme_colors.h"
 #include "hv/requests.h"
 #include "hv/hurl.h"
+#include "subprocess.hpp"
 #include "utils.h"
 #include "config.h"
 #include "state.h"
@@ -248,7 +249,75 @@ namespace KUtils {
     }, LV_EVENT_DELETE, t);
   }
 
-  void emergency_stop(KWebSocketClient &ws) {
+  void restart_guppy() {
+    const auto init_script = Config::get_instance()->get<std::string>("/guppy_init_script");
+    if (std::experimental::filesystem::exists(init_script) || init_script.rfind("service guppyscreen", 0) == 0) {
+      subprocess::call({init_script, "restart"});
+    } else {
+      spdlog::warn("Failed to restart Guppy Screen. Did not find restart script.");
+      notify_toast("Restart script not found:\n" + init_script, 3000);
+    }
+  }
+
+  // Pequeños, en gris y debajo: lo que manda en esa ventana es Confirm
+  static void add_stop_shortcuts(lv_obj_t *mbox, KWebSocketClient *ws) {
+    lv_obj_t *box = lv_obj_create(mbox);
+    lv_obj_remove_style_all(box);
+    lv_obj_clear_flag(box, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_size(box, LV_PCT(100), LV_SIZE_CONTENT);
+    lv_obj_set_style_border_width(box, 1, 0);
+    lv_obj_set_style_border_side(box, LV_BORDER_SIDE_TOP, 0);
+    lv_obj_set_style_border_color(box, lv_color_hex(TC_BTN_NEUTRAL), 0);
+    lv_obj_set_style_pad_top(box, 10, 0);
+    lv_obj_set_style_pad_row(box, 8, 0);
+    lv_obj_set_flex_flow(box, LV_FLEX_FLOW_ROW_WRAP);
+    lv_obj_set_flex_align(box, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_START);
+    lv_obj_t *cap = lv_label_create(box);
+    lv_obj_set_width(cap, LV_PCT(100));
+    lv_label_set_text(cap, "Or just restart:");
+    lv_obj_set_style_text_font(cap, &lv_font_montserrat_12, 0);
+    lv_obj_set_style_text_color(cap, lv_color_hex(TC_MUTED), 0);
+    auto add = [box](const char *text, lv_event_cb_t cb, void *data) {
+      lv_obj_t *b = lv_btn_create(box);
+      lv_obj_set_size(b, ui::landscape() ? LV_PCT(48) : LV_PCT(100), 40);   // en vertical no caben a la par
+      lv_obj_set_style_pad_hor(b, 2, 0);
+      lv_obj_set_style_radius(b, 10, 0);
+      lv_obj_set_style_shadow_width(b, 0, 0);
+      lv_obj_set_style_bg_opa(b, LV_OPA_TRANSP, 0);
+      lv_obj_set_style_bg_opa(b, LV_OPA_COVER, LV_STATE_PRESSED);
+      lv_obj_set_style_bg_color(b, lv_color_hex(TC_BTN_NEUTRAL), LV_STATE_PRESSED);
+      lv_obj_set_style_border_width(b, 1, 0);
+      lv_obj_set_style_border_color(b, lv_color_hex(TC_MUTED), 0);
+      lv_obj_t *l = lv_label_create(b);
+      lv_label_set_text(l, text);
+      lv_obj_set_style_text_font(l, &lv_font_montserrat_14, 0);
+      lv_obj_set_style_text_color(l, lv_color_hex(TC_TEXT2), 0);
+      lv_obj_center(l);
+      lv_obj_add_event_cb(b, cb, LV_EVENT_CLICKED, data);
+    };
+    // Cierra como Cancel, que ademas libera lo que guarda la ventana
+    static auto close = [](lv_event_t *e) {
+      lv_obj_t *btns = lv_msgbox_get_btns(lv_obj_get_parent(lv_obj_get_parent(lv_event_get_target(e))));
+      lv_btnmatrix_set_selected_btn(btns, 1);
+      lv_event_send(btns, LV_EVENT_VALUE_CHANGED, NULL);
+    };
+    add("Firmware Restart", [](lv_event_t *e) {
+      auto *c = (KWebSocketClient *)lv_event_get_user_data(e);
+      close(e);
+      confirm_if_printing("Printer is printing.\nThis will stop the print. Restart anyway?", [c]() {
+        spdlog::info("firmware restart from the stop dialog");
+        c->send_jsonrpc("printer.firmware_restart");
+        notify_toast("Restarting firmware...");
+      });
+    }, ws);
+    add("Restart GuppyV", [](lv_event_t *e) {
+      close(e);
+      restart_guppy();
+    }, NULL);
+    lv_obj_center(mbox);
+  }
+
+  void emergency_stop(KWebSocketClient &ws, bool shortcuts) {
     KWebSocketClient *c = &ws;
     auto go = [c]() {
       spdlog::warn("emergency stop pressed");
@@ -256,7 +325,10 @@ namespace KUtils {
     };
     auto ask = Config::get_instance()->get_json("/prompt_emergency_stop");
     if (ask.is_boolean() && !ask.template get<bool>()) go();
-    else confirm("Emergency stop?\nHeaters and motors turn off now.", go);
+    else {
+      lv_obj_t *mbox = confirm("Emergency stop?\nHeaters and motors turn off now.", go);
+      if (shortcuts && !is_printing() && !is_paused()) add_stop_shortcuts(mbox, c);
+    }
   }
 
   void confirm_if_printing(const std::string &msg, const std::function<void()> &cb) {
@@ -264,7 +336,7 @@ namespace KUtils {
     else cb();
   }
 
-  void confirm(const std::string &msg, const std::function<void()> &cb) {
+  lv_obj_t *confirm(const std::string &msg, const std::function<void()> &cb) {
     auto *heap_cb = new std::function<void()>(cb);
     static const char *btns[] = {"Confirm", "Cancel", ""};
     lv_obj_t *mbox = lv_msgbox_create(NULL, NULL, msg.c_str(), btns, false);
@@ -278,6 +350,7 @@ namespace KUtils {
       lv_msgbox_close(obj);
     }, LV_EVENT_VALUE_CHANGED, heap_cb);
     style_lock_mbox(mbox);
+    return mbox;
   }
 
   std::string printer_name() {
