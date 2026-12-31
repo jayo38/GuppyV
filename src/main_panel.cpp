@@ -2,6 +2,7 @@
 #include "config.h"
 #include "theme_colors.h"
 #include "main_panel.h"
+#include "calib_tools.h"
 #include "mesh_pick.h"
 #include "z_test.h"
 #include "hotends.h"
@@ -136,6 +137,7 @@ void MainPanel::init(json &j) {
   printertune_panel.init(j);
 
   Hotends::init();
+  CalibTools::restore_esteps();
 
   // Happy Hare: swap Extrude for the MMU panel
   auto mmu = j[json::json_pointer("/result/status/mmu")];

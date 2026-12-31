@@ -32,18 +32,18 @@ static bool is_hidden(const char *id) {
   return std::find(h.begin(), h.end(), json(id)) != h.end();
 }
 
-CalibrationMenuPanel::CalibrationMenuPanel(KWebSocketClient &websocket_client, std::mutex &l,
+CalibrationMenuPanel::CalibrationMenuPanel(KWebSocketClient &websocket_client,
                                            InputShaperPanel &inputshaper, AxisTwistPanel &axis_twist,
                                            SkewCorrectionPanel &skew, TmcTunePanel &tmc_tune)
   : ws(websocket_client)
   , panel_cont(lv_obj_create(lv_scr_act()))
-  , esteps_calibration_panel(websocket_client, l)
   , inputshaper_panel(inputshaper)
   , axis_twist_panel(axis_twist)
   , skew_correction_panel(skew)
   , tmc_tune_panel(tmc_tune)
   , tmc_tune_available(false)
 {
+  CalibTools::setup(ws);
   lv_obj_move_background(panel_cont);
   lv_obj_set_size(panel_cont, LV_PCT(100), LV_PCT(100));
   lv_obj_clear_flag(panel_cont, LV_OBJ_FLAG_SCROLLABLE);
@@ -180,6 +180,7 @@ void CalibrationMenuPanel::foreground() {
 void CalibrationMenuPanel::open(const std::string &id) {
   if (id == "bed_screws") { CalibTools::open_screws(ws); return; }
   if (id == "heater_pid") { CalibTools::open_pid(ws); return; }
+  if (id == "esteps") { CalibTools::open_esteps(ws); return; }
   // Estos dos modulos no salen en el estado de Klipper: se miran en la configuracion
   if (id == "axis_twist" && !AxisTwistPanel::is_enabled()) {
     KUtils::notify_toast("For a bent X axis when the probe sits beside the nozzle.\n"
@@ -198,7 +199,6 @@ void CalibrationMenuPanel::open(const std::string &id) {
   }
   if (KUtils::is_printing()) { KUtils::notify_locked(); return; }
   if (id == "input_shaper") inputshaper_panel.foreground();
-  else if (id == "esteps") esteps_calibration_panel.foreground();
   else if (id == "skew") skew_correction_panel.foreground();
   else if (id == "tmc") tmc_tune_panel.foreground();
   else if (id == "axis_twist") axis_twist_panel.foreground();

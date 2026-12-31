@@ -28,7 +28,7 @@ PrinterTunePanel::PrinterTunePanel(KWebSocketClient &c, std::mutex &l, lv_obj_t 
   , power_panel(c, l)
   , axis_twist_panel(c, l)
   , skew_correction_panel(c)
-  , calibration_menu_panel(c, l, inputshaper_panel, axis_twist_panel, skew_correction_panel, tmc_tune_panel)
+  , calibration_menu_panel(c, inputshaper_panel, axis_twist_panel, skew_correction_panel, tmc_tune_panel)
   , bedmesh_btn(cont, &bedmesh_img, "Bed Mesh", &PrinterTunePanel::_handle_callback, this)
   , maintenance_btn(cont, &fine_tune_img, "Maintenance", &PrinterTunePanel::_handle_callback, this)
   , led_btn(cont, &light_img, "LED", &PrinterTunePanel::_handle_callback, this)

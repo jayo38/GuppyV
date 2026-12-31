@@ -1,4 +1,5 @@
 #include "calib_tools.h"
+#include "config.h"
 #include "hotends.h"
 #include "portrait_ui.h"
 #include "quick_adjust.h"
@@ -375,7 +376,7 @@ void CalibTools::calibrate_hotend(KWebSocketClient &w, const std::string &profil
     [h, profile, label, on_save](int v) { start_pid(h, v, profile, "Hotend " + label, on_save); });
 }
 
-// ---------------------------------------------------------------- mantenimiento
+// ---------------------------------------------------------------- asistentes por pasos
 
 namespace {
 
@@ -384,14 +385,31 @@ struct Material { const char *name; int melt, pull; };
 const Material MATERIALS[] = {{"PLA", 215, 90}, {"PETG", 240, 100}, {"ABS / ASA", 250, 120}, {"Nylon", 260, 130}};
 const int MARGIN = 3;
 
-enum Step { HEATING, PUSH, COOLING, PULL, BLOB };
+enum Step { HEATING, PUSH, COOLING, PULL, SOFT, MARK, EXTRUDING, MEASURE, RESULT };
 Step step;
 Material mat;
-bool cold_pull;
+enum Job { COLD_PULL, BLOB, ESTEPS } job;
+const char *JOB_NAME[] = {"Cold pull", "Plastic stuck to the nozzle", "E-Steps"};
 int target;
 lv_obj_t *m_temp, *m_text, *m_foot;
 
 void m_send(const std::string &script) { ws->gcode_script(script); }
+
+/* E-Steps: marca a 120 mm de la entrada, extruye 100 y mide lo que queda.
+ * SAVE_CONFIG no puede escribir rotation_distance: se guarda en GuppyV y se pone al
+ * arrancar Klipper, solo mientras printer.cfg siga con el valor de entonces. */
+const double ES_MARK_MM = 120, ES_LENGTH = 100;
+std::atomic<double> rd_now{0};       // lo que dice Klipper que usa
+std::atomic_int es_extrude{IDLE};
+double rd_first = 0, rd_new = 0, es_gap = 0;   // rd_first: el de antes de empezar
+lv_obj_t *es_pad;
+
+json &es_saved() {
+  Config *c = Config::get_instance();
+  return c->get_json(c->df() + "esteps");
+}
+
+void set_rd(double v) { m_send(fmt::format("SET_EXTRUDER_ROTATION_DISTANCE EXTRUDER=extruder DISTANCE={:.6f}", v)); }
 
 void set_target(int t) {
   target = t;
@@ -408,6 +426,8 @@ double nozzle() {
 }
 
 void m_finish(bool cool) {
+  if (job == ESTEPS && rd_new != 0) set_rd(rd_first);   // sin Keep, como estaba
+  rd_new = 0;
   if (cool) m_send("M104 S0\nM107");
   close_page();
 }
@@ -418,13 +438,56 @@ void m_button(const char *txt, bool main, lv_event_cb_t cb) {
   lv_obj_add_event_cb(b, cb, LV_EVENT_CLICKED, NULL);
 }
 
+void show_step(Step s);
+
+void es_show_gap() { lv_label_set_text(m_temp, fmt::format("{:.1f} mm", es_gap).c_str()); }
+
+void es_steps_row() {
+  es_pad = pui_row(page);
+  lv_obj_move_to_index(es_pad, -2);   // encima de los botones de abajo
+  static const double by[] = {-5, -0.5, 0.5, 5};
+  for (const double &d : by) {
+    lv_obj_t *b = pui_btn(es_pad, fmt::format("{:+g}", d).c_str(), TC_BTN_NEUTRAL, lv_color_hex(TC_TITLE));
+    auto cb = [](lv_event_t *e) {
+      es_gap = std::max(0.0, std::min(50.0, es_gap + *(const double *)lv_event_get_user_data(e)));
+      es_show_gap();
+    };
+    lv_obj_add_event_cb(b, cb, LV_EVENT_SHORT_CLICKED, (void *)&d);
+    lv_obj_add_event_cb(b, cb, LV_EVENT_LONG_PRESSED_REPEAT, (void *)&d);
+  }
+}
+
+void es_apply() {
+  if (rd_now == 0) { KUtils::notify_toast("Klipper did not say its rotation_distance.", 3500); return; }
+  if (rd_new == 0) rd_first = rd_now;
+  rd_new = rd_now * (ES_MARK_MM - es_gap) / ES_LENGTH;
+  rd_new = std::round(rd_new * 10000) / 10000;
+  set_rd(rd_new);
+  show_step(RESULT);
+}
+
+void es_keep() {
+  json base = state("configfile/settings/extruder/rotation_distance");
+  if (base.is_number()) {
+    es_saved() = {{"base", base}, {"value", rd_new}};
+    Config::get_instance()->save();
+    KUtils::notify_toast("Kept. It is set again every time Klipper starts.", 3500);
+  }
+  rd_new = 0;
+  m_finish(true);
+}
+
 void show_step(Step s) {
   step = s;
   lv_obj_clean(m_foot);
+  if (es_pad) lv_obj_del(es_pad);
+  es_pad = NULL;
+  std::string es_txt;
   const char *txt = "";
   switch (s) {
     case HEATING:
-      txt = cold_pull ? "Heating the nozzle. It needs filament loaded down to the tip and the extruder lever closed." : "Heating to soften the plastic. Don't pull on it yet.";
+      txt = job == BLOB ? "Heating to soften the plastic. Don't pull on it yet."
+                        : "Heating the nozzle. It needs filament loaded down to the tip and the extruder lever closed.";
       break;
     case PUSH:
       txt = "Push filament until it comes out (10 mm each time). Then let it cool.";
@@ -447,28 +510,75 @@ void show_step(Step s) {
       m_button("+5°", false, [](lv_event_t *) { set_target(std::min(target + 5, mat.melt)); });
       m_button("Again", false, [](lv_event_t *) { m_send("M107"); set_target(mat.melt); show_step(HEATING); });
       break;
-    case BLOB:
+    case SOFT:
       txt = "HOT: use pliers, never your fingers. Pull the plastic off little by little, without touching the heater "
             "or sensor wires. If it is still hard, wait a minute.";
       break;
+    case MARK:
+      txt = "Take the tube off the extruder. Measure 120 mm of filament up from where it goes in and make a mark there.";
+      m_button("Extrude", true, [](lv_event_t *) {
+        std::string g = "SAVE_GCODE_STATE NAME=guppy_maint\nM221 S100\nM83\n";
+        for (int i = 0; i < (int)ES_LENGTH / 10; i++) g += "G1 E10 F60\n";   // de 10 en 10: max_extrude_only_distance
+        es_extrude = RUNNING;
+        ws->gcode_script(g + "M400\nRESTORE_GCODE_STATE NAME=guppy_maint", [](json &j) {
+          es_extrude = j.contains("error") ? FAILED : DONE;   // el error ya sale como aviso
+        });
+        show_step(EXTRUDING);
+      });
+      break;
+    case EXTRUDING:
+      txt = "Pushing 100 mm, very slowly. It takes almost 2 minutes. Don't touch the filament.";
+      break;
+    case MEASURE:
+      set_target(0);
+      es_gap = ES_MARK_MM - ES_LENGTH;
+      es_show_gap();
+      es_steps_row();
+      txt = "Measure from where the filament goes in to your mark. 20 mm is perfect. Set what you measured.";
+      m_button("Next", true, [](lv_event_t *) { es_apply(); });
+      break;
+    case RESULT: {
+      const double fed = ES_MARK_MM - es_gap;
+      lv_label_set_text(m_temp, fmt::format("{:.1f} / {:.0f} mm", fed, ES_LENGTH).c_str());
+      es_txt = std::fabs(fed - ES_LENGTH) > 10
+        ? "That is a big difference. Look for a clog or a slipping gear before keeping it."
+        : std::fabs(fed - ES_LENGTH) <= 0.5 ? "Very good, it hardly needed a change." : "Corrected. You can check it again to be sure.";
+      es_txt += fmt::format("\n\nrotation_distance\n{:.4f}  >  {:.4f}", rd_first, rd_new);
+      txt = es_txt.c_str();
+      m_button("Again", false, [](lv_event_t *) { set_target(mat.melt); show_step(HEATING); });
+      m_button("Keep", true, [](lv_event_t *) { es_keep(); });
+      break;
+    }
   }
   lv_label_set_text(m_text, txt);
-  lv_obj_t *end = pui_btn(m_foot, s == PULL || s == BLOB ? "Done" : "Cancel", TC_BACK_BG, lv_color_hex(TC_TITLE));
+  if (s == EXTRUDING) {   // Klipper no puede cortar lo que ya tiene en cola
+    lv_obj_t *stop = pui_btn(m_foot, "STOP", TC_DANGER_DARK, lv_color_white());
+    lv_obj_add_event_cb(stop, [](lv_event_t *) { KUtils::emergency_stop(*ws); }, LV_EVENT_CLICKED, NULL);
+    return;
+  }
+  lv_obj_t *end = pui_btn(m_foot, s == PULL || s == SOFT ? "Done" : "Cancel", TC_BACK_BG, lv_color_hex(TC_TITLE));
   lv_obj_add_event_cb(end, [](lv_event_t *) { m_finish(true); }, LV_EVENT_CLICKED, NULL);
 }
 
 void m_tick() {
   if (KUtils::is_printing()) { m_finish(false); return; }   // empezada desde Mainsail: no tocar su calor
+  if (!ws->is_online() || !ws->is_klippy_connected()) { rd_new = 0; close_page(); return; }   // STOP o reinicio
+  if (step == EXTRUDING && es_extrude != RUNNING) show_step(es_extrude == DONE ? MEASURE : MARK);
+  if (step == MEASURE || step == RESULT) return;   // el numero grande es otro
   const double t = nozzle();
   lv_label_set_text(m_temp, fmt::format("{:.0f} / {}°", t, target).c_str());
-  if (step == HEATING && t >= target - MARGIN) show_step(cold_pull ? PUSH : BLOB);
+  if (step == HEATING && t >= target - MARGIN) show_step(job == COLD_PULL ? PUSH : job == BLOB ? SOFT : MARK);
   else if (step == COOLING && t <= target + MARGIN) show_step(PULL);
 }
 
 void m_start(const Material &m) {
   if (KUtils::is_printing()) { KUtils::notify_locked(); return; }
   mat = m;
-  lv_obj_t *mid = make_page(cold_pull ? "Cold pull" : "Plastic stuck to the nozzle", mat.name);
+  es_pad = NULL;
+  rd_new = 0;
+  rd_now = 0;
+  if (job == ESTEPS) m_send("SET_EXTRUDER_ROTATION_DISTANCE EXTRUDER=extruder");   // sin DISTANCE solo lo dice
+  lv_obj_t *mid = make_page(JOB_NAME[job], mat.name);
   lv_obj_set_flex_align(mid, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
   m_temp = pui_label(mid, "", &lv_font_montserrat_32, TC_ORANGE);
   m_text = pui_label(mid, "", &lv_font_montserrat_16, TC_TITLE);
@@ -500,12 +610,14 @@ void m_choice(lv_obj_t *mid, const char *title, const char *sub, lv_event_cb_t c
   lv_obj_add_event_cb(c, cb, LV_EVENT_CLICKED, NULL);
 }
 
-void m_materials(bool cold) {
-  cold_pull = cold;
-  lv_obj_t *mid = make_page(cold ? "Cold pull" : "Plastic stuck to the nozzle", "Which filament is in the nozzle?");
+void m_materials(Job j) {
+  job = j;
+  lv_obj_t *mid = make_page(JOB_NAME[j], j == ESTEPS
+    ? "Checks that 100 mm of filament are really 100. You need a ruler and a pen. Which filament is loaded?"
+    : "Which filament is in the nozzle?");
   for (size_t i = 0; i < sizeof(MATERIALS) / sizeof(*MATERIALS); i++) {
     const Material &m = MATERIALS[i];
-    const std::string sub = cold ? fmt::format("Heats to {}°, pull at {}°", m.melt, m.pull) : fmt::format("Heats to {}°", m.melt);
+    const std::string sub = j == COLD_PULL ? fmt::format("Heats to {}°, pull at {}°", m.melt, m.pull) : fmt::format("Heats to {}°", m.melt);
     m_choice(mid, m.name, sub.c_str(), [](lv_event_t *e) {
       m_start(MATERIALS[(size_t)(intptr_t)lv_obj_get_user_data(lv_event_get_current_target(e))]);
     }, i);
@@ -521,8 +633,37 @@ void CalibTools::open_maintenance(KWebSocketClient &w) {
   if (pid_state != IDLE) { KUtils::notify_toast("A calibration is already running.", 2500); return; }
   lv_obj_t *mid = make_page(LV_SYMBOL_SETTINGS "  Maintenance", "Step by step: the printer heats and waits, you follow the screen.");
   m_choice(mid, "Cold pull", "Partial clog or dirty nozzle: pulls the dirt out with the filament.",
-           [](lv_event_t *) { m_materials(true); }, 0);
+           [](lv_event_t *) { m_materials(COLD_PULL); }, 0);
   m_choice(mid, "Plastic stuck to the nozzle", "Softens the blob so you can remove it.",
-           [](lv_event_t *) { m_materials(false); }, 0);
+           [](lv_event_t *) { m_materials(BLOB); }, 0);
   add_back(pui_row(page));
+}
+
+void CalibTools::open_esteps(KWebSocketClient &w) {
+  ws = &w;
+  if (KUtils::is_printing()) { KUtils::notify_locked(); return; }
+  if (pid_state != IDLE) { KUtils::notify_toast("A calibration is already running.", 2500); return; }
+  m_materials(ESTEPS);
+}
+
+void CalibTools::setup(KWebSocketClient &w) {
+  ws = &w;
+  ws->register_method_callback("notify_gcode_response", "CalibTools", [](json &j) {
+    auto &v = j["/params/0"_json_pointer];
+    double d;
+    if (v.is_string() && sscanf(v.template get<std::string>().c_str(), "// Extruder 'extruder' rotation distance set to %lf", &d) == 1) rd_now = d;
+  });
+}
+
+void CalibTools::restore_esteps() {
+  json &s = es_saved();
+  json base = state("configfile/settings/extruder/rotation_distance");
+  if (!s.is_object() || !base.is_number() || KUtils::is_printing()) return;
+  if (!s["base"].is_number() || !s["value"].is_number()
+      || std::fabs(s["base"].template get<double>() - base.template get<double>()) > 1e-6) {
+    s = nullptr;   // lo han cambiado en printer.cfg: manda ese
+    Config::get_instance()->save();
+    return;
+  }
+  set_rd(s["value"].template get<double>());
 }
