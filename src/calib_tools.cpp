@@ -12,6 +12,7 @@
 #include <atomic>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <string>
 #include <vector>
 
@@ -62,18 +63,19 @@ struct Screw { std::string key; double x, y; int col, row; };
 std::vector<Screw> screws;
 std::vector<std::pair<lv_obj_t *, lv_obj_t *>> cells;   // texto grande y altura
 std::vector<lv_coord_t> gcol, grow;
+lv_obj_t *summary;
 std::string shown;
 
 json screws_config() {
 #ifdef SIMULATOR
-  return R"({"screw1":[30,30],"screw2":[220,30],"screw3":[220,220],"screw4":[30,220]})"_json;
+  if (!getenv("GUPPY_SIM_WS")) return R"({"screw1":[30,30],"screw2":[220,30],"screw3":[220,220],"screw4":[30,220]})"_json;
 #endif
   return state("configfile/settings/screws_tilt_adjust");
 }
 
 json screws_results() {
 #ifdef SIMULATOR
-  return R"({"screw1":{"z":1.02,"sign":"CW","adjust":"00:00","is_base":true},
+  if (!getenv("GUPPY_SIM_WS")) return R"({"screw1":{"z":1.02,"sign":"CW","adjust":"00:00","is_base":true},
              "screw2":{"z":0.96,"sign":"CW","adjust":"00:07","is_base":false},
              "screw3":{"z":1.19,"sign":"CCW","adjust":"00:20","is_base":false},
              "screw4":{"z":1.03,"sign":"CCW","adjust":"00:01","is_base":false}})"_json;
@@ -123,21 +125,29 @@ void refresh_screws() {
   const std::string now = r.dump();
   if (now == shown) return;
   shown = now;
+  double base = 0, worst = 0;
+  bool measured = false, all_ok = true;
+  if (r.is_object()) for (auto &kv : r.items()) if (kv.value().value("is_base", false)) { base = kv.value().value("z", 0.0); measured = true; }
   for (size_t i = 0; i < screws.size(); i++) {
     std::string big = "-", small = "not measured";
     uint32_t color = TC_TEXT2;
     if (r.is_object() && r.contains(screws[i].key)) {
       const json &s = r[screws[i].key];
       const std::string turn = turn_text(s.value("adjust", ""));
-      small = fmt::format("Z {:.3f}", s.value("z", 0.0));
-      if (s.value("is_base", false)) { big = "Base"; color = TC_ACCENT; small += "  don't turn"; }
-      else if (turn.empty()) { big = LV_SYMBOL_OK " OK"; color = TC_OK; }
-      else { big = s.value("sign", "") + "  " + turn; color = TC_WARN; }
+      const double low = base - s.value("z", 0.0);   // > 0: ahi la cama esta mas baja que en Base
+      worst = std::max(worst, std::fabs(low));
+      small = fmt::format("{} {:.2f} mm", low > 0 ? "raise" : "lower", std::fabs(low));
+      if (s.value("is_base", false)) { big = "Base"; color = TC_ACCENT; small = "don't turn"; }
+      else if (turn.empty()) { big = LV_SYMBOL_OK " OK"; color = TC_OK; small = fmt::format("{:.2f} mm", std::fabs(low)); }
+      else { all_ok = false; big = s.value("sign", "") + "  " + turn; color = TC_WARN; }
     }
     lv_label_set_text(cells[i].first, big.c_str());
     lv_obj_set_style_text_color(cells[i].first, lv_color_hex(color), 0);
     lv_label_set_text(cells[i].second, small.c_str());
   }
+  lv_label_set_text(summary, !measured ? "Press Measure to start."
+    : fmt::format(all_ok ? LV_SYMBOL_OK "  Done, within {:.2f} mm" : "Up to {:.2f} mm off. Turn, then measure again.", worst).c_str());
+  lv_obj_set_style_text_color(summary, lv_color_hex(measured && all_ok ? TC_OK : TC_TITLE), 0);
 }
 
 // ---------------------------------------------------------------- PID / MPC
@@ -269,7 +279,8 @@ void CalibTools::open_screws(KWebSocketClient &w) {
     screws.push_back({key, x, y, 0, 0});
   }
   if (screws.empty()) {
-    KUtils::notify_toast("Bed screws aren't set up.\nAdd [screws_tilt_adjust] to printer.cfg.", 4000);
+    KUtils::notify_toast("For beds with screws or wheels you can turn. If yours are fixed, the bed mesh is enough.\n"
+                         "To use it, add [screws_tilt_adjust] to printer.cfg.", 6000);
     return;
   }
 
@@ -283,7 +294,7 @@ void CalibTools::open_screws(KWebSocketClient &w) {
   }
 
   lv_obj_t *mid = make_page(LV_SYMBOL_SETTINGS "  Bed Screws",
-    "Seen from above, front at the bottom. CW = clockwise, CCW = counter-clockwise, in turns. Measure again until all say OK.");
+    "Front of the bed at the bottom. Turns as seen from ABOVE, even for wheels under the bed: CW = clockwise, CCW = the other way.");
   lv_obj_clear_flag(mid, LV_OBJ_FLAG_SCROLLABLE);
   gcol.assign(xs.size(), LV_GRID_FR(1));
   grow.assign(ys.size(), LV_GRID_FR(1));
@@ -303,12 +314,20 @@ void CalibTools::open_screws(KWebSocketClient &w) {
     cells.push_back({big, small});
   }
 
+  summary = pui_label(page, "", &lv_font_montserrat_14, TC_TITLE);
+  lv_obj_set_width(summary, LV_PCT(100));
+  lv_label_set_long_mode(summary, LV_LABEL_LONG_WRAP);
+  lv_obj_set_style_text_align(summary, LV_TEXT_ALIGN_CENTER, 0);
+
   lv_obj_t *foot = pui_row(page);
   lv_obj_t *go = pui_btn(foot, "Measure", TC_BTN_PRIMARY, lv_color_white());
   lv_obj_add_event_cb(go, [](lv_event_t *) {
     if (KUtils::is_printing()) { KUtils::notify_locked(); return; }
-    KUtils::confirm("Measure the bed screws?\nThe printer will home and probe the bed.", []() {
-      ws->gcode_script("G28\nSCREWS_TILT_CALCULATE");
+    // la galga mide tocando con la boquilla: un resto de plastico falsea la medida
+    KUtils::confirm(state("configfile/settings/load_cell_probe").is_object()
+      ? "Measure the bed screws?\nThe nozzle will touch the bed: clean it first."
+      : "Measure the bed screws?\nThe probe will touch the bed at each one.", []() {
+      ws->gcode_script(KUtils::is_homed() ? "SCREWS_TILT_CALCULATE" : "G28\nSCREWS_TILT_CALCULATE");
     });
   }, LV_EVENT_CLICKED, NULL);
   add_back(foot);
