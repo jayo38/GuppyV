@@ -145,6 +145,7 @@ void refresh_screws() {
 struct Heater { std::string name, label, method; int max, target; };
 std::vector<Heater> heaters;
 std::vector<lv_obj_t *> temps;
+lv_obj_t *hotend_lbl = NULL;
 enum { IDLE, RUNNING, DONE, FAILED };
 std::atomic_int pid_state{IDLE};
 
@@ -188,9 +189,9 @@ void refresh_temps() {
     // el nombre puede llevar espacio, pero no "/"
     json t = state(heaters[i].name + "/temperature");
     std::string s = t.is_number() ? fmt::format("Now {:.0f}°", t.template get<double>()) : "Now -";
-    if (heaters[i].name == "extruder" && Hotends::supported()) s += "   " + Hotends::label(Hotends::current());
     lv_label_set_text(temps[i], s.c_str());
   }
+  if (hotend_lbl) lv_label_set_text(hotend_lbl, ("Hotend: " + Hotends::label(Hotends::current()) + "   " LV_SYMBOL_DOWN).c_str());
 }
 
 /* Espera el final aunque se haya salido de la pantalla y ofrece guardar. */
@@ -320,6 +321,7 @@ void CalibTools::open_pid(KWebSocketClient &w) {
   ws = &w;
   find_heaters();
   temps.clear();
+  hotend_lbl = NULL;
   if (heaters.empty()) {
     KUtils::notify_toast("No heaters found yet.\nIs the printer connected?", 3000);
     return;
@@ -349,10 +351,20 @@ void CalibTools::open_pid(KWebSocketClient &w) {
     lv_obj_add_event_cb(b, [](lv_event_t *e) {
       if (KUtils::is_printing()) { KUtils::notify_locked(); return; }
       const Heater h = heaters[(size_t)(intptr_t)lv_obj_get_user_data(lv_event_get_current_target(e))];
-      ask_temp(h, h.label + " " + h.method,
+      const bool hot = h.name == "extruder" && Hotends::supported();
+      ask_temp(h, hot ? "Hotend " + Hotends::label(Hotends::current()) : h.label + " " + h.method,
         "The heater goes up and down around this temperature several times. Don't touch it.",
         [h](int v) { start_pid(h, v); });
     }, LV_EVENT_CLICKED, NULL);
+    if (heaters[i].name == "extruder" && Hotends::supported()) {
+      lv_obj_set_flex_flow(c, LV_FLEX_FLOW_ROW_WRAP);
+      lv_obj_set_style_pad_row(c, 8, 0);
+      lv_obj_t *hb = pui_btn(c, "", TC_BTN_NEUTRAL, lv_color_hex(TC_TITLE));
+      lv_obj_set_flex_grow(hb, 0);
+      lv_obj_set_size(hb, LV_PCT(100), 42);
+      hotend_lbl = lv_obj_get_child(hb, 0);
+      lv_obj_add_event_cb(hb, [](lv_event_t *) { Hotends::open(); }, LV_EVENT_CLICKED, NULL);
+    }
   }
   add_back(pui_row(page));
   refresh_temps();

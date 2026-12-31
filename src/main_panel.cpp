@@ -138,6 +138,7 @@ void MainPanel::init(json &j) {
 
   Hotends::init();
   CalibTools::restore_esteps();
+  SkewCorrectionPanel::restore(ws);
 
   // Happy Hare: swap Extrude for the MMU panel
   auto mmu = j[json::json_pointer("/result/status/mmu")];
