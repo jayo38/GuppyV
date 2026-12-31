@@ -5,7 +5,6 @@
 #include "zoffset_panel.h"
 #include "bedmesh_panel.h"
 #include "inputshaper_panel.h"
-#include "tmc_tune_panel.h"
 #include "power_panel.h"
 #include "axis_twist_panel.h"
 #include "skew_correction_panel.h"
@@ -22,7 +21,6 @@ class PrinterTunePanel {
   lv_obj_t *get_container();
   BedMeshPanel &get_bedmesh_panel();
   PowerPanel &get_power_panel();
-  void init(json &j);
   void handle_callback(lv_event_t *event);
 
   static void _handle_callback(lv_event_t *event) {
@@ -36,13 +34,12 @@ class PrinterTunePanel {
   BedMeshPanel bedmesh_panel;
   ZOffsetPanel &zoffset_panel;
   InputShaperPanel inputshaper_panel;
-  TmcTunePanel tmc_tune_panel;
   PowerPanel power_panel;
   AxisTwistPanel axis_twist_panel;
   SkewCorrectionPanel skew_correction_panel;
   // Constructed last: takes references to several of the panels above, which
   // it now owns the Tune-tab entry point for (Input Shaper, Axis Twist, Skew,
-  // TMC Autotune, plus Bed Mesh - Bed Mesh doubles as its own top-level tile
+  // plus Bed Mesh - Bed Mesh doubles as its own top-level tile
   // below since viewing it is routine even though calibrating it isn't).
   CalibrationMenuPanel calibration_menu_panel;
   ButtonContainer bedmesh_btn;

@@ -20,6 +20,8 @@
 #include "theme.h"
 #include "utils.h"
 
+#include <experimental/filesystem>
+
 /* Estilo global 2026 para modales lv_msgbox (backdrop oscuro + tarjeta con borde fino). */
 static void guppy_theme_apply_cb(lv_theme_t *th, lv_obj_t *obj) {
   LV_UNUSED(th);
@@ -105,7 +107,7 @@ GuppyScreen *GuppyScreen::init(std::function<void(lv_color_t, lv_color_t)> hal_i
   auto selected_theme = conf->get_json("/theme").empty()
           ? "blue.json"
           : conf->get<std::string>("/theme") + ".json";
-  auto theme_config = fs::canonical(conf->get_path()).parent_path() / "themes" / selected_theme;
+  auto theme_config = std::experimental::filesystem::canonical(conf->get_path()).parent_path() / "themes" / selected_theme;
 
   ThemeConfig *theme_conf = ThemeConfig::get_instance();
   theme_conf->init(theme_config);

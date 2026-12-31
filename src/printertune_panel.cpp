@@ -23,11 +23,10 @@ PrinterTunePanel::PrinterTunePanel(KWebSocketClient &c, std::mutex &l, lv_obj_t 
   , bedmesh_panel(c, l)
   , zoffset_panel(zoffset)
   , inputshaper_panel(c, l)
-  , tmc_tune_panel(c)
   , power_panel(c, l)
   , axis_twist_panel(c, l)
   , skew_correction_panel(c)
-  , calibration_menu_panel(c, inputshaper_panel, axis_twist_panel, skew_correction_panel, tmc_tune_panel)
+  , calibration_menu_panel(c, inputshaper_panel, axis_twist_panel, skew_correction_panel)
   , bedmesh_btn(cont, &bedmesh_img, "Bed Mesh", &PrinterTunePanel::_handle_callback, this)
   , maintenance_btn(cont, &fine_tune_img, "Maintenance", &PrinterTunePanel::_handle_callback, this)
   , led_btn(cont, &light_img, "LED", &PrinterTunePanel::_handle_callback, this)
@@ -88,12 +87,6 @@ BedMeshPanel &PrinterTunePanel::get_bedmesh_panel() {
 
 PowerPanel &PrinterTunePanel::get_power_panel() {
   return power_panel;
-}
-
-void PrinterTunePanel::init(json &j) {
-  // TMC Autotune's motor_database.cfg detection now lives with the row itself,
-  // inside the Calibration hub.
-  calibration_menu_panel.init(j);
 }
 
 void PrinterTunePanel::handle_callback(lv_event_t *event) {

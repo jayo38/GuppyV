@@ -7,15 +7,11 @@
 #include "left_scrollbar.h"
 
 #include <algorithm>
-#include <experimental/filesystem>
-
-namespace fs = std::experimental::filesystem;
 
 LV_IMG_DECLARE(extrude_img);
 LV_IMG_DECLARE(layers_img);
 LV_IMG_DECLARE(inputshaper_img);
 LV_IMG_DECLARE(skew_img);
-LV_IMG_DECLARE(motor_img);
 LV_IMG_DECLARE(fine_tune_img);
 LV_IMG_DECLARE(heater);
 
@@ -34,14 +30,12 @@ static bool is_hidden(const char *id) {
 
 CalibrationMenuPanel::CalibrationMenuPanel(KWebSocketClient &websocket_client,
                                            InputShaperPanel &inputshaper, AxisTwistPanel &axis_twist,
-                                           SkewCorrectionPanel &skew, TmcTunePanel &tmc_tune)
+                                           SkewCorrectionPanel &skew)
   : ws(websocket_client)
   , panel_cont(lv_obj_create(lv_scr_act()))
   , inputshaper_panel(inputshaper)
   , axis_twist_panel(axis_twist)
   , skew_correction_panel(skew)
-  , tmc_tune_panel(tmc_tune)
-  , tmc_tune_available(false)
 {
   CalibTools::setup(ws);
   lv_obj_move_background(panel_cont);
@@ -64,7 +58,6 @@ CalibrationMenuPanel::CalibrationMenuPanel(KWebSocketClient &websocket_client,
   add_row("esteps", &extrude_img, "E-Steps", "Exact amount of filament");
   add_row("skew", &skew_img, "Skew", "Square parts, not diamonds");
   add_row("bed_screws", &fine_tune_img, "Bed Screws", "How much to turn each one");
-  add_row("tmc", &motor_img, "TMC Autotune", "Quieter, cooler motors");
   add_row("axis_twist", &layers_img, "Axis Twist", "Bent X with a side probe");
 
   hidden_label = pui_label(list_cont, "HIDDEN", &lv_font_montserrat_12, TC_TEXT2);
@@ -163,14 +156,6 @@ void CalibrationMenuPanel::arrange() {
   else lv_obj_add_flag(hidden_label, LV_OBJ_FLAG_HIDDEN);
 }
 
-void CalibrationMenuPanel::init(json &j) {
-  auto kp = State::get_instance()->get_data("/printer_info/klipper_path"_json_pointer);
-  if (!kp.is_string()) return;
-  auto p = fs::path(kp.template get<std::string>()) / "klippy/extras/motor_database.cfg";
-  tmc_tune_available = fs::exists(p);
-  if (tmc_tune_available) tmc_tune_panel.init(j, p);
-}
-
 void CalibrationMenuPanel::foreground() {
   arrange();
   lv_obj_scroll_to_y(list_cont, 0, LV_ANIM_OFF);
@@ -192,14 +177,8 @@ void CalibrationMenuPanel::open(const std::string &id) {
                          "To use it, add [skew_correction] to printer.cfg.", 5000);
     return;
   }
-  if (id == "tmc" && !tmc_tune_available) {
-    KUtils::notify_toast("Adjusts the motor drivers to your motors.\n"
-                         "It needs the Klipper TMC Autotune add-on, which is not installed.", 5000);
-    return;
-  }
   if (KUtils::is_printing()) { KUtils::notify_locked(); return; }
   if (id == "input_shaper") inputshaper_panel.foreground();
   else if (id == "skew") skew_correction_panel.foreground();
-  else if (id == "tmc") tmc_tune_panel.foreground();
   else if (id == "axis_twist") axis_twist_panel.foreground();
 }

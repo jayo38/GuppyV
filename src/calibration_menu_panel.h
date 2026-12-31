@@ -6,7 +6,6 @@
 #include "inputshaper_panel.h"
 #include "axis_twist_panel.h"
 #include "skew_correction_panel.h"
-#include "tmc_tune_panel.h"
 
 #include <vector>
 
@@ -16,10 +15,9 @@
 class CalibrationMenuPanel {
  public:
   CalibrationMenuPanel(KWebSocketClient &, InputShaperPanel &,
-                       AxisTwistPanel &, SkewCorrectionPanel &, TmcTunePanel &);
+                       AxisTwistPanel &, SkewCorrectionPanel &);
   ~CalibrationMenuPanel();
 
-  void init(json &j);   // busca motor_database.cfg para TMC Autotune
   void foreground();
 
  private:
@@ -39,8 +37,6 @@ class CalibrationMenuPanel {
   InputShaperPanel &inputshaper_panel;
   AxisTwistPanel &axis_twist_panel;
   SkewCorrectionPanel &skew_correction_panel;
-  TmcTunePanel &tmc_tune_panel;
-  bool tmc_tune_available;
 };
 
 #endif  // __CALIBRATION_MENU_PANEL_H__
