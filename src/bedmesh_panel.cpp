@@ -1,5 +1,6 @@
 #include "bedmesh_panel.h"
 #include "fb_window.h"
+#include "mesh_pick.h"
 #include "theme_colors.h"
 #include "state.h"
 #include "utils.h"
@@ -317,7 +318,7 @@ BedMeshPanel::BedMeshPanel(KWebSocketClient &c, std::mutex &l)
   lv_label_set_text(label, "Saving the profile will restart the printer.");
   lv_obj_set_style_text_color(label, lv_color_hex(TC_TEXT2), 0);
 
-  lv_obj_t *prompt_save_btn = lv_btn_create(msgbox);
+  prompt_save_btn = lv_btn_create(msgbox);
   lv_obj_t *prompt_cancel_btn = lv_btn_create(msgbox);
   lv_obj_set_size(prompt_save_btn, LV_PCT(47), 38);
   lv_obj_set_style_bg_color(prompt_save_btn, lv_color_hex(TC_BTN_PRIMARY), 0);
@@ -740,14 +741,7 @@ void BedMeshPanel::handle_callback(lv_event_t *event) {
 
   if (btn == save_btn.get_container()) {
     spdlog::trace("mesh save pressed");
-    lv_obj_clear_flag(prompt, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_clear_flag(kb, LV_OBJ_FLAG_HIDDEN);
-
-    if (active_profile.length() > 0) {
-      lv_textarea_set_text(input, active_profile.c_str());
-    }
-
-    lv_obj_move_foreground(prompt);
+    ask_name(false);
 
   } else if (btn == clear_btn.get_container()) {
     spdlog::trace("mesh clear pressed");
@@ -755,9 +749,7 @@ void BedMeshPanel::handle_callback(lv_event_t *event) {
 
   } else if (btn == calibrate_btn.get_container()) {
     spdlog::trace("mesh calibrate pressed");
-    KUtils::confirm("Start bed mesh calibration?\nThe printer will home and probe the bed.", [this]() {
-      ws.gcode_script("G28 X Y Z\nBED_MESH_CALIBRATE");   // el progreso lo ensena BusyPanel
-    });
+    ask_name(true);
 
   } else if (btn == back_btn.get_container()) {
     spdlog::trace("back button pressed");
@@ -797,46 +789,54 @@ void BedMeshPanel::handle_profile_action(lv_event_t *e) {
   }
 }
 
-void BedMeshPanel::handle_prompt_save(lv_event_t *e) {
-  lv_event_code_t code = lv_event_get_code(e);
-  if (code == LV_EVENT_CLICKED) {
-    const char *profile_name = lv_textarea_get_text(input);
-    if (profile_name == NULL || strlen(profile_name) == 0) {
-      return;
-    }
+void BedMeshPanel::ask_name(bool to_calibrate) {
+  naming_calibration = to_calibrate;
+  // calibrar empieza en blanco: asi no se pisa sin querer la malla en uso
+  lv_textarea_set_text(input, to_calibrate ? "" : active_profile.c_str());
+  lv_textarea_set_placeholder_text(input, to_calibrate ? "New mesh name" : "Name");
+  lv_label_set_text(lv_obj_get_child(prompt_save_btn, 0), to_calibrate ? "Calibrate" : "Save");
+  lv_obj_clear_flag(prompt, LV_OBJ_FLAG_HIDDEN);
+  lv_obj_clear_flag(kb, LV_OBJ_FLAG_HIDDEN);
+  lv_obj_move_foreground(prompt);
+}
 
-    ws.gcode_script(fmt::format("BED_MESH_PROFILE SAVE=\"{}\"\nSAVE_CONFIG", profile_name));
+void BedMeshPanel::close_prompt() {
+  lv_textarea_set_text(input, "");
+  lv_obj_add_flag(prompt, LV_OBJ_FLAG_HIDDEN);
+  lv_obj_move_background(prompt);
+}
 
-    lv_textarea_set_text(input, "");
-    lv_obj_add_flag(prompt, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_move_background(prompt);
+void BedMeshPanel::name_done() {
+  const std::string name = MeshPick::clean(lv_textarea_get_text(input));
+  if (name.empty()) {
+    KUtils::notify_toast("Type a name, for example Smooth.");
+    return;
   }
+  const bool calibrate = naming_calibration;
+  close_prompt();
+  if (!calibrate) {
+    ws.gcode_script(fmt::format("BED_MESH_PROFILE SAVE=\"{}\"\nSAVE_CONFIG", name));
+    return;
+  }
+  auto all = State::get_instance()->get_data("/printer_state/bed_mesh/profiles"_json_pointer);
+  const char *what = all.is_object() && all.contains(name) ? "Replace the \"{}\" mesh?" : "Calibrate \"{}\"?";
+  KUtils::confirm(fmt::format(what, name) + "\nThe printer will home and probe the bed. Klipper restarts at the end to save it.", [this, name]() {
+    // con nombre: sin PROFILE Klipper pisa "default". El progreso lo ensena BusyPanel
+    ws.gcode_script(fmt::format("G28 X Y Z\nBED_MESH_CALIBRATE PROFILE=\"{}\"\nSAVE_CONFIG", name));
+  });
+}
+
+void BedMeshPanel::handle_prompt_save(lv_event_t *e) {
+  if (lv_event_get_code(e) == LV_EVENT_CLICKED) name_done();
 }
 
 void BedMeshPanel::handle_prompt_cancel(lv_event_t *e) {
-  lv_event_code_t code = lv_event_get_code(e);
-  if (code == LV_EVENT_CLICKED) {
-    lv_obj_add_flag(prompt, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_move_background(prompt);
-  }
+  if (lv_event_get_code(e) == LV_EVENT_CLICKED) close_prompt();
 }
-
 
 void BedMeshPanel::handle_kb_input(lv_event_t *e)
 {
-  const lv_event_code_t code = lv_event_get_code(e);
-  if (code == LV_EVENT_READY) {
-    const char *profile_name = lv_textarea_get_text(input);
-    if (profile_name == NULL || strlen(profile_name) == 0) {
-      return;
-    }
-
-    ws.gcode_script(fmt::format("BED_MESH_PROFILE SAVE=\"{}\"\nSAVE_CONFIG", profile_name));
-
-    lv_textarea_set_text(input, "");
-    lv_obj_add_flag(prompt, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_move_background(prompt);
-  }
+  if (lv_event_get_code(e) == LV_EVENT_READY) name_done();
 }
 
 void BedMeshPanel::mesh_draw_cb(lv_event_t *e)

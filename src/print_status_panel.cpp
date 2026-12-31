@@ -1,4 +1,5 @@
 #include "print_status_panel.h"
+#include "mesh_pick.h"
 #include "quick_adjust.h"
 #include "theme_colors.h"
 #include "filament_sensors.h"
@@ -22,6 +23,7 @@ LV_IMG_DECLARE(home_z);
 LV_IMG_DECLARE(fan);
 LV_IMG_DECLARE(heater);
 LV_IMG_DECLARE(layers_img);
+LV_IMG_DECLARE(bedmesh_img);
 
 LV_IMG_DECLARE(fine_tune_img);
 LV_IMG_DECLARE(delete_img);
@@ -71,6 +73,7 @@ PrintStatusPanel::PrintStatusPanel(KWebSocketClient &websocket_client,
   , z_offset(detail_cont, &home_z, 100, "0.0 mm")
   , flow_rate(detail_cont, &extrude, 100, "0.0 mm3/s")
   , layers(detail_cont, &layers_img, 100, "...")
+  , mesh(detail_cont, &bedmesh_img, 100, "")
   , fan0(detail_cont, &fan, 100, "0%")
   , elapsed(detail_cont, &clock_img, 100, "0s")
   , time_left(detail_cont, &hourglass, 100, "...")
@@ -269,7 +272,7 @@ PrintStatusPanel::PrintStatusPanel(KWebSocketClient &websocket_client,
     lv_obj_set_style_pad_all(detail_cont, 6, 0);
     lv_obj_set_style_pad_column(detail_cont, 8, 0);
     ImageLabel *metrics[] = {&extruder_temp, &bed_temp, &chamber_temp, &print_speed, &z_offset,
-                             &flow_rate, &layers, &elapsed, &fan0, &time_left};
+                             &flow_rate, &layers, &mesh, &elapsed, &fan0, &time_left};
     for (ImageLabel *m : metrics) {
       lv_obj_t *c = m->get_container();
       lv_obj_set_style_border_width(c, 0, 0);
@@ -289,7 +292,8 @@ PrintStatusPanel::PrintStatusPanel(KWebSocketClient &websocket_client,
     struct Tap { ImageLabel *m; uint32_t color; int col, row; };
     const Tap taps[] = {{&extruder_temp, TC_ORANGE, 0, 0}, {&bed_temp, TC_PURPLE, 1, 0},
                         {&print_speed, TC_ACCENT, 0, 1}, {&flow_rate, TC_WARN, 1, 1},
-                        {&fan0, TC_TEAL, 0, 2}, {&z_offset, TC_CYAN, 1, 2}};
+                        {&fan0, TC_TEAL, 0, 2}, {&z_offset, TC_CYAN, 1, 2},
+                        {&mesh, TC_ACCENT, 1, 3}};
     for (const Tap &t : taps) {
       lv_obj_t *c = t.m->get_container();
       lv_obj_set_grid_cell(c, LV_GRID_ALIGN_STRETCH, t.col, 1, LV_GRID_ALIGN_STRETCH, t.row, 1);
@@ -306,6 +310,11 @@ PrintStatusPanel::PrintStatusPanel(KWebSocketClient &websocket_client,
       lv_obj_add_flag(c, LV_OBJ_FLAG_CLICKABLE);
       lv_obj_add_event_cb(c, &PrintStatusPanel::_handle_callback, LV_EVENT_CLICKED, this);
     }
+    lv_obj_t *ml = lv_obj_get_child(mesh.get_container(), 1);   // un nombre largo no pisa el icono
+    lv_obj_set_width(ml, LV_PCT(78));
+    lv_label_set_long_mode(ml, LV_LABEL_LONG_DOT);
+    (lv_obj_set_height)(ml, ui::font(&lv_font_montserrat_14)->line_height);
+    lv_obj_set_style_text_align(ml, LV_TEXT_ALIGN_RIGHT, 0);
     lv_obj_set_grid_cell(chamber_temp.get_container(), LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, 3, 1);
     lv_obj_set_grid_cell(layers.get_container(), LV_GRID_ALIGN_STRETCH, 1, 1, LV_GRID_ALIGN_STRETCH, 3, 1);
     lv_obj_set_grid_cell(elapsed.get_container(), LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, 4, 1);
@@ -470,6 +479,10 @@ PrintStatusPanel::PrintStatusPanel(KWebSocketClient &websocket_client,
   z_refresh();
 
   ws.register_notify_update(this);
+  FilamentRunoutPanel::on_resume_reply = [this]() {
+    std::lock_guard<std::mutex> lock(lv_lock);
+    refresh_resume();
+  };
 
   // Klipper se para o se reinicia: el ajuste se ha perdido, no hay nada que guardar
   for (const char *m : {"notify_klippy_shutdown", "notify_klippy_disconnected"})
@@ -546,6 +559,31 @@ void PrintStatusPanel::on_plr(const std::string &line) {
   }
 }
 
+/* Capas a la izquierda y malla a la derecha; sin mallas guardadas, las capas ocupan la fila.
+ * shortcut: con sensor de camara no queda sitio y la malla no sale; si hace falta, otra fila. */
+void PrintStatusPanel::refresh_mesh() {
+  const bool on = !has_chamber && MeshPick::any();
+  lv_obj_t *c = mesh.get_container();
+  if (on) lv_obj_clear_flag(c, LV_OBJ_FLAG_HIDDEN);
+  else lv_obj_add_flag(c, LV_OBJ_FLAG_HIDDEN);
+  lv_obj_set_grid_cell(layers.get_container(), LV_GRID_ALIGN_STRETCH, has_chamber ? 1 : 0, has_chamber || on ? 1 : 2, LV_GRID_ALIGN_STRETCH, 3, 1);
+  if (!on) return;
+  const std::string next = MeshPick::next(), now = MeshPick::active();
+  // en ambar: la elegida para la siguiente, no la de esta impresion
+  lv_obj_set_style_text_color(lv_obj_get_child(mesh.get_container(), 1), lv_color_hex(next.empty() ? TC_TITLE : TC_WARN), 0);
+  mesh.update_label(!next.empty() ? next.c_str() : now.empty() ? "No mesh" : now.c_str());
+}
+
+void PrintStatusPanel::refresh_resume() {
+  if (!KUtils::is_paused()) return;
+  const bool busy = FilamentRunoutPanel::resuming();
+  if (busy == (lv_obj_has_state(resume_btn.get_container(), LV_STATE_DISABLED))) return;
+  resume_btn.set_text(busy ? "Heating..." : LV_SYMBOL_PLAY "  Resume");
+  if (busy) resume_btn.disable();
+  else resume_btn.enable();
+  if (printing_lbl) lv_label_set_text(printing_lbl, busy ? "Resuming, heating:" : "Paused:");
+}
+
 void PrintStatusPanel::end_resuming(bool ok) {
   if (!resuming) return;
   resuming = false;
@@ -582,6 +620,12 @@ void PrintStatusPanel::show_completion(const std::string &state) {
   spdlog::info("print ended: {} ({})", state, last_file);
 
   const ZTest::Kind test = ZTest::kind(last_file);
+  if (ZTest::save_accepted()) {   // "Looks good": la ha parado para guardar
+    lv_obj_move_background(status_cont);
+    zoffset_panel.background();
+    z_forget();
+    return;
+  }
   if (ok && test != ZTest::NONE) {   // la prueba de Z pregunta ella, y guarda ella
     lv_obj_move_background(status_cont);
     z_forget();
@@ -717,16 +761,17 @@ void PrintStatusPanel::reset() {
 }
 
 void PrintStatusPanel::init(json &fans) {
-  // sin camara no hay temperatura que ensenar: Layers ocupa la fila
+  // sin camara no hay temperatura que ensenar: Layers comparte la fila con la malla
   if (ui::modern()) {
     State *st = State::get_instance();
     bool chamber = !st->get_data("/printer_state/temperature_sensor chamber_temp"_json_pointer).is_null();
     json sensors = st->get_display_sensors();
     for (auto &i : sensors.items())
       if (i.value().contains("display_name") && i.value()["display_name"] == "Chamber") chamber = true;
+    has_chamber = chamber;
     if (chamber) lv_obj_clear_flag(chamber_temp.get_container(), LV_OBJ_FLAG_HIDDEN);
     else lv_obj_add_flag(chamber_temp.get_container(), LV_OBJ_FLAG_HIDDEN);
-    lv_obj_set_grid_cell(layers.get_container(), LV_GRID_ALIGN_STRETCH, chamber ? 1 : 0, chamber ? 1 : 2, LV_GRID_ALIGN_STRETCH, 3, 1);
+    refresh_mesh();
   }
 
   fan_speeds.clear();
@@ -786,6 +831,7 @@ void PrintStatusPanel::init(json &fans) {
   z_screen0 = ZSave::by_screen();
   zoffset_panel.refresh();
   finetune_panel.refresh();
+  MeshPick::apply_next();
 
 }
 
@@ -935,6 +981,7 @@ void PrintStatusPanel::consume(json &j) {
       if (last_print_state == "printing" || last_print_state == "paused") {
         // standby: algo ha limpiado el archivo (SDCARD_RESET_FILE) nada mas acabar
         show_completion(print_status != "standby" ? print_status : current_progress > 0.99 ? "complete" : "cancelled");
+        MeshPick::apply_next();
       }
     } else if (print_status == "paused") {
       // Swap the big overlay for a small "Paused" chip so the Homing/Extrude
@@ -1103,6 +1150,7 @@ void PrintStatusPanel::consume(json &j) {
     bool is_paused = v.template get<bool>();
     if (is_paused) {
       resume_btn.enable();
+      resume_btn.set_text(LV_SYMBOL_PLAY "  Resume");   // la pausa anterior lo dejo en "Heating..."
       if (printing_lbl) lv_label_set_text(printing_lbl, "Paused:");
       lv_obj_clear_flag(resume_btn.get_container(), LV_OBJ_FLAG_HIDDEN);
 
@@ -1118,6 +1166,9 @@ void PrintStatusPanel::consume(json &j) {
       lv_obj_add_flag(resume_btn.get_container(), LV_OBJ_FLAG_HIDDEN);
     }
   }
+
+  refresh_resume();
+  if (!j["/params/0/bed_mesh"_json_pointer].is_null()) refresh_mesh();
 
   // layers
   v = j["/params/0/print_stats/info"_json_pointer];
@@ -1157,6 +1208,9 @@ void PrintStatusPanel::handle_callback(lv_event_t *event) {
              || btn == fan0.get_container()) {
     open_adjust(btn);
 
+  } else if (btn == mesh.get_container()) {
+    MeshPick::open([this]() { refresh_mesh(); });
+
   } else if (btn == emergency_btn.get_container()) {
     ws.send_jsonrpc("printer.emergency_stop");
   } else if (btn == pause_btn.get_container()) {
@@ -1165,7 +1219,7 @@ void PrintStatusPanel::handle_callback(lv_event_t *event) {
 
   } else if (btn == resume_btn.get_container()) {
     FilamentRunoutPanel::resume_print(ws);
-    resume_btn.disable();
+    refresh_resume();
   } else if (btn == cancel_btn.get_container()) {
     auto s = State::get_instance();
     auto etarget_j = s->get_data("/printer_state/extruder/target"_json_pointer);

@@ -5,6 +5,7 @@
 #include "websocket_client.h"
 #include "notify_consumer.h"
 
+#include <atomic>
 #include <functional>
 #include <mutex>
 #include <string>
@@ -35,6 +36,8 @@ class FilamentRunoutPanel : public NotifyConsumer {
   // Todos los Resume pasan por aqui: devuelve cama y boquilla a lo que llevaba la
   // impresion, aunque en la pausa se hayan apagado o cambiado, y reanuda.
   static void resume_print(KWebSocketClient &ws);
+  static std::function<void()> on_resume_reply;    // ha contestado; se llama sin lv_lock
+  static bool resuming() { return resume_sent; }   // enviado y sin respuesta de Klipper: calentando
 
  private:
   enum Mode { RUNNING, PAUSED };
@@ -78,6 +81,9 @@ class FilamentRunoutPanel : public NotifyConsumer {
 
   bool load_active = false;
   bool load_stop = false;
+  bool resume_wanted = false;        // Resume con Load en marcha: reanuda al parar
+  void resume_now();
+  static std::atomic<bool> resume_sent;
   int load_remaining_mm = 0;
   bool heating = false;
   static int print_temp;             // boquilla y cama, las ultimas que llevo

@@ -63,6 +63,7 @@ void FilamentRunoutPanel::init() {
   std::lock_guard<std::mutex> lock(lv_lock);
   close();
   quiet = NO;
+  resume_sent = false;   // si Klipper se ha reiniciado, aquella respuesta no llega
   pending_m600_fallback = false;
   FilamentSensors::load();
   auto e = State::get_instance()->get_data("/printer_state/extruder"_json_pointer);
@@ -77,6 +78,8 @@ void FilamentRunoutPanel::init() {
  * de pausa o idle_timeout la bajan y ya no hay de donde sacarla. */
 int FilamentRunoutPanel::print_temp = 0;
 int FilamentRunoutPanel::print_bed = 0;
+std::atomic<bool> FilamentRunoutPanel::resume_sent{false};
+std::function<void()> FilamentRunoutPanel::on_resume_reply;
 
 void FilamentRunoutPanel::track_temp(json &st) {
   if (!st.is_object()) return;
@@ -97,6 +100,11 @@ void FilamentRunoutPanel::track_temp(json &st) {
 }
 
 void FilamentRunoutPanel::resume_print(KWebSocketClient &ws) {
+  // Otro RESUME en la cola saldria con la pieza ya imprimiendo: limpiaria la boquilla encima
+  if (resume_sent.exchange(true)) {
+    KUtils::notify_toast("Already resuming: it is heating.");
+    return;
+  }
   auto num = [](const char *heater, const char *k) {
     auto v = State::get_instance()->get_data(json::json_pointer(fmt::format("/printer_state/{}/{}", heater, k)));
     return v.is_number() ? v.get<double>() : 0.0;
@@ -119,7 +127,11 @@ void FilamentRunoutPanel::resume_print(KWebSocketClient &ws) {
     ? fmt::format("Heating to {} / {} °C, then it resumes.", print_temp, print_bed)
     : fmt::format("Heating to {} °C, then it resumes.", print_temp));
   spdlog::info("resume: nozzle {} bed {}", print_temp, print_bed);
-  ws.gcode_script(g + "RESUME");
+  ws.gcode_script(g + "RESUME", [](json &j) {
+    resume_sent = false;   // bien o mal: si sigue en pausa, el boton vuelve
+    if (j.contains("error")) spdlog::warn("resume failed: {}", j["error"].dump());
+    if (on_resume_reply) on_resume_reply();
+  });
 }
 
 std::string FilamentRunoutPanel::idle_text() const {
@@ -242,6 +254,7 @@ void FilamentRunoutPanel::refresh() {
 void FilamentRunoutPanel::begin_load() {
   load_active = true;
   load_stop = false;
+  resume_wanted = false;
   load_remaining_mm = ExtruderPanel::load_mm();   // el engranaje de Load, en Extrude
   lv_btnmatrix_set_map(lv_msgbox_get_btns(mbox), BTNS_LOADING);
   if (print_temp > 0) {
@@ -315,6 +328,10 @@ void FilamentRunoutPanel::finish_load() {
   load_stop = false;
   load_remaining_mm = 0;
   if (mbox == NULL || cancelling) return;
+  if (resume_wanted) {
+    resume_now();
+    return;
+  }
   lv_btnmatrix_set_map(lv_msgbox_get_btns(mbox), BTNS_PAUSED);
   set_mbox_text(idle_text());
 }
@@ -406,16 +423,23 @@ void FilamentRunoutPanel::handle_btn() {
     }
     if (load_active) {
       load_stop = true;
-      KUtils::notify_toast("Stopping load; tap Resume again.");
+      resume_wanted = true;
+      set_mbox_text("Stopping load, then it resumes...");
       return;
     }
-    // sin filamento segun el sensor: el usuario sabe mas, no se vuelve a avisar
-    if (FilamentSensors::first_missing() != NULL) quiet = THIS_PRINT;
-    resume_print(ws);
-    close();
+    resume_now();
   } else if (b == "Cancel print") {
     ask_cancel();
   }
+}
+
+void FilamentRunoutPanel::resume_now() {
+  resume_wanted = false;
+  // sin filamento segun el sensor: el usuario sabe mas, no se vuelve a avisar. Con
+  // filamento, si el sensor parpadea mientras calienta tampoco: ya ha dicho que siga
+  quiet = FilamentSensors::first_missing() != NULL ? THIS_PRINT : THIS_PAUSE;
+  resume_print(ws);
+  close();
 }
 
 void FilamentRunoutPanel::ask_cancel() {

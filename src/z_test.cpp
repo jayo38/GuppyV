@@ -2,6 +2,7 @@
 #include "z_save.h"
 #include "config.h"
 #include "hotends.h"
+#include "mesh_pick.h"
 #include "portrait_ui.h"
 #include "state.h"
 #include "utils.h"
@@ -29,7 +30,9 @@ std::mutex *lv_lock = NULL;
 struct Material { std::string name; int hot, bed; };
 std::vector<Material> mats;
 int mat = 0, noz = 1;       // elegidos
-int slot = 0;               // sitio libre para el cuadro repetido
+int slot = 0;               // sitio libre para el cuadro repetido; -1: el grande, en el centro
+bool accepted = false;      // "Looks good" pulsado, esperando a que pare
+double accepted_z = 0;
 bool sending = false;
 
 lv_obj_t *page = NULL, *info = NULL;
@@ -189,7 +192,8 @@ std::string start_gcode() {
   }
   std::string s = fmt::format("M140 S{}\nM104 S150\nM190 S{}\nG28", bed(), bed());
   json m = state("bed_mesh/profiles");
-  if (m.is_object() && m.contains("default")) s += "\nBED_MESH_PROFILE LOAD=default";
+  const std::string mesh = !MeshPick::active().empty() ? MeshPick::active() : "default";
+  if (m.is_object() && m.contains(mesh)) s += "\nBED_MESH_PROFILE LOAD=\"" + mesh + "\"";
   return s;
 }
 
@@ -208,7 +212,8 @@ Layout layout(const Area &a) {
 Gcode build(ZTest::Kind k, const Area &a) {
   Gcode g;
   const Layout l = layout(a);
-  const bool ready = k == ZTest::SQUARE && KUtils::is_homed();   // mismo cero de Z que los cinco
+  const bool big = k == ZTest::SQUARE && slot < 0;
+  const bool ready = k == ZTest::SQUARE && !big && KUtils::is_homed();   // mismo cero de Z que los cinco
   g.add("; GuppyV: Z test");
   if (ready) g.add(fmt::format("M140 S{}", bed()));
   else g.add(start_gcode());
@@ -220,6 +225,10 @@ Gcode build(ZTest::Kind k, const Area &a) {
     g.prime(a.x, a.y - l.reach - 6, 2 * l.reach);
     for (int i = 0; i < 5; i++)
       g.square(a.x + POS[i][0] * l.off, a.y + POS[i][1] * l.off, l.size, g.h + (i - 2) * z_step(), 40);
+  } else if (big) {
+    const double size = std::min(70.0, 2 * (a.half - 10));
+    g.prime(a.x, a.y - size / 2 - 5, size);
+    g.square(a.x, a.y, size, g.h, 45);
   } else {
     const double d = l.reach + 10 + l.big / 2;
     const double x = a.x + (slot == 0 ? d : slot == 1 ? -d : 0), y = a.y + (slot == 2 ? d : 0);
@@ -320,9 +329,9 @@ void refresh_open() {
   for (int i = 0; i < 4; i++) mark(noz_btns[i], i == noz);
   Area a;
   if (!find_area(a)) { lv_label_set_text(info, "The bed size is unknown or too small"); return; }
-  const Gcode g = build(ZTest::FIVE, a);
+  const Gcode g = build(ZTest::SQUARE, a);
   const double grams = g.e_total * g.af * 1.25 / 1000;
-  lv_label_set_text(info, fmt::format("{}\u00b0 / {}\u00b0 bed\n{:.1f} g of filament, about {} min plus heating",
+  lv_label_set_text(info, fmt::format(fmt::runtime(ui::landscape() ? "{}\u00b0 / {}\u00b0 bed, {:.1f} g of filament, about {} min plus heating" : "{}\u00b0 / {}\u00b0 bed\n{:.1f} g of filament, about {} min plus heating"),
     hot(), bed(), grams, (int)std::ceil(g.secs / 60 * 1.1)).c_str());
 }
 
@@ -445,7 +454,8 @@ void open() {
   const bool land = ui::landscape();
   new_page();
   pui_title(page, "Z test print");
-  text(page, "Prints 5 squares, each at a different height. Then you tap the one that came out best.",
+  text(page, land ? "One big square: adjust the height while it prints." :
+       "Prints one big square. Raise or lower the nozzle while it prints and stop when it looks good.",
        &lv_font_montserrat_14, TC_TEXT2);
   text(page, "Material", &lv_font_montserrat_12, TC_MUTED);
   lv_obj_t *r = pui_row(page);
@@ -463,24 +473,73 @@ void open() {
     lv_obj_set_height(noz_btns[i], 42);
     lv_obj_set_flex_grow(noz_btns[i], 1);
   }
+  slot = -1;   // el grande; y despues, los tres sitios libres
   info = text(page, "", &lv_font_montserrat_14, TC_TITLE);
   text(page, "The bed must be empty.", &lv_font_montserrat_12, TC_WARN);
   lv_obj_t *gap = lv_obj_create(page);
   lv_obj_remove_style_all(gap);
   lv_obj_set_flex_grow(gap, 1);
+  lv_obj_t *five = btn(page, land ? "Compare 5" : "Compare 5 heights instead", TC_BTN_NEUTRAL, TC_TITLE, [](lv_event_t *) {
+    if (sending) return;
+    KUtils::confirm("Print 5 squares, each at a different height?\nThen you tap the one that came out best.", []() {
+      remember();
+      send(FIVE);
+    });
+  });
+  lv_obj_set_size(five, LV_PCT(100), 38);
   r = pui_row(page);
   lv_obj_t *no = btn(r, LV_SYMBOL_LEFT "  Back", TC_BACK_BG, TC_TITLE, [](lv_event_t *) { close_page(); });
   lv_obj_t *go = btn(r, LV_SYMBOL_PLAY "  Print", TC_BTN_PRIMARY, TC_WHITE, [](lv_event_t *) {
     if (sending) return;
     remember();
-    slot = -1;   // los tres sitios libres
-    send(FIVE);
+    send(SQUARE);
   });
   for (lv_obj_t *b : {no, go}) { lv_obj_set_height(b, 46); lv_obj_set_flex_grow(b, 1); }
+  if (land) {   // no hay alto para otra fila
+    lv_obj_set_parent(five, r);
+    lv_obj_move_to_index(five, 1);
+    lv_obj_set_size(five, LV_PCT(32), 46);
+  }
   refresh_open();
 }
 
-void close() { close_page(); }
+void close() { close_page(); accepted = false; }
+
+bool adjusting() {
+  json f = state("print_stats/filename");
+  return f.is_string() && kind(f.get<std::string>()) == SQUARE;
+}
+
+bool accepting() { return accepted; }
+
+void accept() {
+  if (ws == NULL || accepted) return;
+  accepted = true;
+  accepted_z = ZSave::current();
+  KUtils::notify_toast("Stopping the test...", 3000);
+  ws->gcode_script("CANCEL_PRINT", [](json &j) {
+    if (!j.contains("error")) return;
+    std::lock_guard<std::mutex> lock(*lv_lock);
+    accepted = false;
+  });
+}
+
+bool save_accepted() {
+  if (!accepted) return false;
+  accepted = false;
+  ws->send_jsonrpc("server.files.delete_file", json{{"path", std::string("gcodes/") + FILES[SQUARE]}});
+  if (ZSave::is_zero(accepted_z) || ZSave::auto_saved()) {
+    KUtils::notify_toast("Nothing to save: this is the height already saved", 3000);
+    ws->gcode_script("TURN_OFF_HEATERS");
+  } else if (ZSave::script().empty()) {
+    KUtils::notify_toast("This printer has no way to save it", 3000);
+  } else {
+    // una macro de cancelar puede haber tocado el ajuste
+    if (!ZSave::is_zero(ZSave::current() - accepted_z)) ws->gcode_script(fmt::format("SET_GCODE_OFFSET Z={:.3f}", accepted_z));
+    ZSave::save(*ws);
+  }
+  return true;
+}
 
 void finished(Kind k) {
   if (ws == NULL || k == NONE) return;

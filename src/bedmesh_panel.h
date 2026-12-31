@@ -24,6 +24,9 @@ class BedMeshPanel : public NotifyConsumer {
   void handle_profile_action(lv_event_t *event);
   void handle_prompt_save(lv_event_t *event);
   void handle_prompt_cancel(lv_event_t *event);
+  void ask_name(bool to_calibrate);   // el mismo cuadro para guardar y para calibrar
+  void name_done();
+  void close_prompt();
   void handle_kb_input(lv_event_t *e);
   void mesh_draw_cb(lv_event_t *e);
   void draw_3d_mesh();
@@ -283,6 +286,8 @@ class BedMeshPanel : public NotifyConsumer {
   lv_obj_t *input;
   lv_obj_t *kb;
   std::string active_profile;
+  bool naming_calibration = false;
+  lv_obj_t *prompt_save_btn = NULL;
   std::vector<std::vector<double>> mesh;
   int current_view_angle;
   void *canvas_draw_buf;

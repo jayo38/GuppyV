@@ -6,7 +6,7 @@
 static const int    TAB_W      = 60;     // left tab bar width
 static const size_t MAX_TOASTS = 3;
 static const uint32_t INFO_MS  = 4000;   // info auto-dismiss
-static const uint32_t ALERT_MS = 5000;   // warning/error auto-dismiss
+static const uint32_t ALERT_MS = 5000;   // warning auto-dismiss; los errores, hasta tocarlos
 
 NotificationManager::NotificationManager(KWebSocketClient &websocket_client, std::mutex &lock)
   : NotifyConsumer(lock)
@@ -89,9 +89,12 @@ void NotificationManager::handle_gcode_response(json &j) {
       continue;
     }
     std::string line = el.template get<std::string>();
-    // "!! " = Klipper error; "// action:" belongs to PromptPanel; skip the rest
-    if (line.rfind("!! ", 0) == 0) {
+    // Klipper avisa de dos formas: "!! texto" (o "!! {json}") si falla una orden, y
+    // "// {json}" si no la conoce. "// action:" es de PromptPanel; lo demas, charla
+    if (line.rfind("!! ", 0) == 0 || line.rfind("// {", 0) == 0) {
       std::string err = line.substr(3);
+      json ej = json::parse(err, nullptr, false);
+      if (ej.is_object() && ej.contains("msg") && ej["msg"].is_string()) err = ej["msg"].template get<std::string>();
       // a homing-required error becomes an actionable modal instead of a toast
       if (err.find("Must home axis first") != std::string::npos) {
         show_homing_prompt();
@@ -215,10 +218,17 @@ void NotificationManager::push(const std::string &text, Severity sev) {
   lv_obj_set_style_text_font(lbl, &lv_font_montserrat_16, 0);
   lv_obj_set_style_text_color(lbl, lv_color_white(), 0);
 
-  // everything auto-dismisses (info 4 s, warning/error 5 s); tap closes earlier
-  lv_timer_t *timer = lv_timer_create(&NotificationManager::_timer_cb,
-                                      sev == INFO ? INFO_MS : ALERT_MS, card);
-  lv_timer_set_repeat_count(timer, 1);
+  // un error se queda hasta tocarlo (y sigue en Console); lo demas se va solo
+  lv_timer_t *timer = NULL;
+  if (sev == ERROR) {
+    lv_obj_t *x = lv_label_create(card);
+    lv_label_set_text(x, LV_SYMBOL_CLOSE);
+    lv_obj_set_style_text_font(x, &lv_font_montserrat_20, 0);
+    lv_obj_set_style_text_color(x, lv_color_white(), 0);
+  } else {
+    timer = lv_timer_create(&NotificationManager::_timer_cb, sev == INFO ? INFO_MS : ALERT_MS, card);
+    lv_timer_set_repeat_count(timer, 1);
+  }
 
   toasts.push_back({text, card, timer});
 }

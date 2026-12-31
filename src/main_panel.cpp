@@ -2,6 +2,7 @@
 #include "config.h"
 #include "theme_colors.h"
 #include "main_panel.h"
+#include "mesh_pick.h"
 #include "z_test.h"
 #include "hotends.h"
 #include "screen_trial.h"
@@ -83,6 +84,7 @@ MainPanel::MainPanel(KWebSocketClient &websocket,
   preheat_panel.set_cooldown_cb([this]() { cooldown(); });
   print_status_panel.set_spoolman(&sm);
   ZTest::setup(websocket, lock);
+  MeshPick::setup(websocket, lock);
   extruder_panel.set_cooldown_guard([this]() { return mmu_panel.cooldown_guard(); });
   extruder_panel.set_mmu_filament([this](bool load) { return mmu_panel.filament(load); });
 }

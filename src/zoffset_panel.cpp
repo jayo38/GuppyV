@@ -191,6 +191,7 @@ ZOffsetPanel::~ZOffsetPanel() {
 void ZOffsetPanel::refresh() {
   const double z = ZSave::current();
   const bool zero = ZSave::is_zero(z), automatic = ZSave::auto_saved(), printing = KUtils::is_printing();
+  const bool test = printing && ZTest::adjusting();   // el cuadrado de la prueba de Z
   lv_label_set_text(value_label, fmt::format("{:+.3f} mm", zero ? 0.0 : z).c_str() + (zero ? 1 : 0));
 
   if (printing) lv_obj_add_flag(test_btn, LV_OBJ_FLAG_HIDDEN);
@@ -198,7 +199,10 @@ void ZOffsetPanel::refresh() {
 
   const char *txt = "Added to the Z offset saved in the printer";
   uint32_t col = TC_MUTED;
-  if (automatic) {
+  if (test) {
+    txt = "Round or separate lines: Lower.\nRough edges or dragged plastic: Raise.";
+    col = TC_TITLE;
+  } else if (automatic) {
     txt = LV_SYMBOL_OK "  Adjustments are saved automatically";
   } else if (!zero) {
     txt = printing ? "Not saved: you can save it when the print ends" : "Not saved: lost when Klipper restarts";
@@ -207,9 +211,10 @@ void ZOffsetPanel::refresh() {
   lv_label_set_text(hint, txt);
   lv_obj_set_style_text_color(hint, lv_color_hex(col), 0);
 
-  if (automatic) lv_obj_add_flag(save_btn, LV_OBJ_FLAG_HIDDEN);
+  lv_label_set_text(lv_obj_get_child(save_btn, 0), test ? (ui::landscape() ? LV_SYMBOL_OK "  Looks good" : LV_SYMBOL_OK "  Good") : LV_SYMBOL_SAVE "  Save");
+  if (automatic && !test) lv_obj_add_flag(save_btn, LV_OBJ_FLAG_HIDDEN);
   else lv_obj_clear_flag(save_btn, LV_OBJ_FLAG_HIDDEN);
-  const bool can = !zero && !printing && !ZSave::script().empty();
+  const bool can = test ? !ZTest::accepting() : !zero && !printing && !ZSave::script().empty();
   if (can) lv_obj_clear_state(save_btn, LV_STATE_DISABLED);
   else lv_obj_add_state(save_btn, LV_STATE_DISABLED);
   lv_obj_set_style_bg_color(save_btn, lv_color_hex(can ? TC_BTN_PRIMARY : TC_CARD), 0);
@@ -269,6 +274,9 @@ void ZOffsetPanel::handle_callback(lv_event_t *e) {
       return;
     }
     KUtils::confirm("Reset the Z-offset to 0?", [this]() { ZSave::reset(ws); });
+  } else if (btn == save_btn && ZTest::adjusting() && KUtils::is_printing()) {
+    ZTest::accept();
+    refresh();
   } else if (btn == save_btn) {
     KUtils::confirm("Save this Z offset?\nKlipper will restart.", [this]() { ZSave::save(ws); });
   } else if (btn == test_btn) {

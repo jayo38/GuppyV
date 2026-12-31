@@ -22,6 +22,7 @@ class ZOffsetPanel : public NotifyConsumer {
   ~ZOffsetPanel();
 
   void foreground();
+  void background() { lv_obj_move_background(panel_cont); }
   void refresh();              // con lv_lock
   void consume(json &j);
   void handle_callback(lv_event_t *e);

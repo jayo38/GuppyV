@@ -109,6 +109,7 @@ class PrintStatusPanel : public NotifyConsumer {
   ImageLabel z_offset;
   ImageLabel flow_rate;
   ImageLabel layers;
+  ImageLabel mesh;               // malla en uso; se toca para elegir la siguiente
   ImageLabel fan0;
   ImageLabel elapsed;
   /* ImageLabel fan1; */
@@ -144,6 +145,9 @@ class PrintStatusPanel : public NotifyConsumer {
 
   // Fila de arriba: icono (verde: hay filamento) y Pause on runout
   void refresh_runout();
+  void refresh_mesh();
+  bool has_chamber = false;
+  void refresh_resume();         // Resume enviado: calentando, sin poder repetirlo
   lv_obj_t *runout_chip = NULL;
   lv_obj_t *runout_icon = NULL;
   lv_obj_t *runout_sw = NULL;
