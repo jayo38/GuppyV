@@ -2,7 +2,6 @@
 #define __PRINTERTUNE_PANEL_H__
 
 #include <functional>
-#include "finetune_panel.h"
 #include "zoffset_panel.h"
 #include "bedmesh_panel.h"
 #include "inputshaper_panel.h"
@@ -18,7 +17,7 @@
 #include <mutex>
 class PrinterTunePanel {
  public:
-  PrinterTunePanel(KWebSocketClient &c, std::mutex &l, lv_obj_t *parent, FineTunePanel &, ZOffsetPanel &);
+  PrinterTunePanel(KWebSocketClient &c, std::mutex &l, lv_obj_t *parent, ZOffsetPanel &);
   ~PrinterTunePanel();
 
   lv_obj_t *get_container();
@@ -33,9 +32,9 @@ class PrinterTunePanel {
   };
 
  private:
+  KWebSocketClient &ws;
   lv_obj_t *cont;
   BedMeshPanel bedmesh_panel;
-  FineTunePanel &finetune_panel;
   ZOffsetPanel &zoffset_panel;
   InputShaperPanel inputshaper_panel;
   TmcTunePanel tmc_tune_panel;
@@ -49,7 +48,7 @@ class PrinterTunePanel {
   // below since viewing it is routine even though calibrating it isn't).
   CalibrationMenuPanel calibration_menu_panel;
   ButtonContainer bedmesh_btn;
-  ButtonContainer finetune_btn;
+  ButtonContainer maintenance_btn;
   ButtonContainer led_btn;
   ButtonContainer power_devices_btn;
   ButtonContainer zoffset_btn;

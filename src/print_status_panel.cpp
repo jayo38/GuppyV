@@ -1511,10 +1511,6 @@ int PrintStatusPanel::current_layer(json &info) {
   return 0;
 }
 
-FineTunePanel &PrintStatusPanel::get_finetune_panel() {
-  return finetune_panel;
-}
-
 ZOffsetPanel &PrintStatusPanel::get_zoffset_panel() {
   return zoffset_panel;
 }

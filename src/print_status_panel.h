@@ -51,7 +51,6 @@ class PrintStatusPanel : public NotifyConsumer {
   void fit_btn_font();
   const lv_font_t *btn_font = NULL;
   void set_spool_action(std::function<void()> action);
-  FineTunePanel &get_finetune_panel();
   ZOffsetPanel &get_zoffset_panel();
   // The floating print overlay container, so the home panel can position it
   // relative to its button cluster.

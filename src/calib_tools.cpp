@@ -387,3 +387,155 @@ void CalibTools::calibrate_hotend(KWebSocketClient &w, const std::string &profil
     "temperature. It heats up and down for a few minutes: don't touch it.",
     [h, profile, label, on_save](int v) { start_pid(h, v, profile, "Hotend " + label, on_save); });
 }
+
+// ---------------------------------------------------------------- mantenimiento
+
+namespace {
+
+// melt: ablandado del todo. pull: tirar en frio; punto de partida, se ajusta con -5/+5
+struct Material { const char *name; int melt, pull; };
+const Material MATERIALS[] = {{"PLA", 215, 90}, {"PETG", 240, 100}, {"ABS / ASA", 250, 120}, {"Nylon", 260, 130}};
+const int MARGIN = 3;
+
+enum Step { HEATING, PUSH, COOLING, PULL, BLOB };
+Step step;
+Material mat;
+bool cold_pull;
+int target;
+lv_obj_t *m_temp, *m_text, *m_foot;
+
+void m_send(const std::string &script) { ws->gcode_script(script); }
+
+void set_target(int t) {
+  target = t;
+  m_send(fmt::format("M104 S{}", t));
+}
+
+double nozzle() {
+#ifdef SIMULATOR
+  static double fake = 25;
+  return fake += std::max(-25.0, std::min(25.0, target - fake));
+#endif
+  json t = state("extruder/temperature");
+  return t.is_number() ? t.template get<double>() : 0;
+}
+
+void m_finish(bool cool) {
+  if (cool) m_send("M104 S0\nM107");
+  close_page();
+}
+
+void m_button(const char *txt, bool main, lv_event_cb_t cb) {
+  lv_obj_t *b = make_btn(m_foot, txt, main ? TC_BTN_PRIMARY : TC_BTN_NEUTRAL,
+                         main ? lv_color_white() : lv_color_hex(TC_TITLE));
+  lv_obj_add_event_cb(b, cb, LV_EVENT_CLICKED, NULL);
+}
+
+void show_step(Step s) {
+  step = s;
+  lv_obj_clean(m_foot);
+  const char *txt = "";
+  switch (s) {
+    case HEATING:
+      txt = cold_pull ? "Heating the nozzle. It needs filament loaded down to the tip and the extruder lever closed." : "Heating to soften the plastic. Don't pull on it yet.";
+      break;
+    case PUSH:
+      txt = "Push filament until it comes out (10 mm each time). Then let it cool.";
+      m_button("Push", false, [](lv_event_t *) {
+        m_send("SAVE_GCODE_STATE NAME=guppy_maint\nM83\nG1 E10 F150\nRESTORE_GCODE_STATE NAME=guppy_maint");
+      });
+      m_button("Cool", true, [](lv_event_t *) {
+        set_target(mat.pull);
+        m_send("M106 S255");
+        show_step(COOLING);
+      });
+      break;
+    case COOLING:
+      txt = "Cooling down. Meanwhile, OPEN THE EXTRUDER LEVER: if it stays closed you would pull against the gears.";
+      break;
+    case PULL:
+      txt = "PULL NOW: lever open, pull the filament up, firm and steady. If it won't move, don't force it: add 5°. "
+            "If it stretches, remove 5°. Repeat until the tip comes out clean.";
+      m_button("-5°", false, [](lv_event_t *) { set_target(target - 5); });
+      m_button("+5°", false, [](lv_event_t *) { set_target(std::min(target + 5, mat.melt)); });
+      m_button("Again", false, [](lv_event_t *) { m_send("M107"); set_target(mat.melt); show_step(HEATING); });
+      break;
+    case BLOB:
+      txt = "HOT: use pliers, never your fingers. Pull the plastic off little by little, without touching the heater "
+            "or sensor wires. If it is still hard, wait a minute.";
+      break;
+  }
+  lv_label_set_text(m_text, txt);
+  lv_obj_t *end = make_btn(m_foot, s == PULL || s == BLOB ? "Done" : "Cancel", TC_BACK_BG, lv_color_hex(TC_TITLE));
+  lv_obj_add_event_cb(end, [](lv_event_t *) { m_finish(true); }, LV_EVENT_CLICKED, NULL);
+}
+
+void m_tick() {
+  if (KUtils::is_printing()) { m_finish(false); return; }   // empezada desde Mainsail: no tocar su calor
+  const double t = nozzle();
+  lv_label_set_text(m_temp, fmt::format("{:.0f} / {}°", t, target).c_str());
+  if (step == HEATING && t >= target - MARGIN) show_step(cold_pull ? PUSH : BLOB);
+  else if (step == COOLING && t <= target + MARGIN) show_step(PULL);
+}
+
+void m_start(const Material &m) {
+  if (KUtils::is_printing()) { KUtils::notify_locked(); return; }
+  mat = m;
+  lv_obj_t *mid = make_page(cold_pull ? "Cold pull" : "Plastic stuck to the nozzle", mat.name);
+  lv_obj_set_flex_align(mid, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+  m_temp = pui_label(mid, "", &lv_font_montserrat_32, TC_ORANGE);
+  m_text = pui_label(mid, "", &lv_font_montserrat_16, TC_TITLE);
+  lv_obj_set_width(m_text, LV_PCT(100));
+  lv_label_set_long_mode(m_text, LV_LABEL_LONG_WRAP);
+  lv_obj_set_style_text_align(m_text, LV_TEXT_ALIGN_CENTER, 0);
+  m_foot = pui_row(page);
+  // Sitio para trabajar. Sin home no se mueve: buscarlo con un pegote puede chocar
+  json z = state("toolhead/position/2"), top = state("toolhead/axis_maximum/2");
+  if (KUtils::is_homed() && z.is_number() && top.is_number()) {
+    const double to = std::min(z.template get<double>() + 50, top.template get<double>() - 5);
+    if (to > z.template get<double>())
+      m_send(fmt::format("SAVE_GCODE_STATE NAME=guppy_maint\nG91\nG1 Z{:.1f} F600\nRESTORE_GCODE_STATE NAME=guppy_maint",
+                         to - z.template get<double>()));
+  }
+  set_target(mat.melt);
+  show_step(HEATING);
+  timer = lv_timer_create([](lv_timer_t *) { m_tick(); }, 500, NULL);
+}
+
+void m_choice(lv_obj_t *mid, const char *title, const char *sub, lv_event_cb_t cb, size_t i) {
+  lv_obj_t *c = pui_card(mid);
+  lv_obj_set_style_bg_color(c, lv_color_hex(TC_CARD_PRESSED), LV_STATE_PRESSED);
+  pui_label(c, title, &lv_font_montserrat_18, TC_TITLE);
+  lv_obj_t *s = pui_label(c, sub, &lv_font_montserrat_12, TC_TEXT2);
+  lv_obj_set_width(s, LV_PCT(100));
+  lv_label_set_long_mode(s, LV_LABEL_LONG_WRAP);
+  lv_obj_set_user_data(c, (void *)(intptr_t)i);
+  lv_obj_add_event_cb(c, cb, LV_EVENT_CLICKED, NULL);
+}
+
+void m_materials(bool cold) {
+  cold_pull = cold;
+  lv_obj_t *mid = make_page(cold ? "Cold pull" : "Plastic stuck to the nozzle", "Which filament is in the nozzle?");
+  for (size_t i = 0; i < sizeof(MATERIALS) / sizeof(*MATERIALS); i++) {
+    const Material &m = MATERIALS[i];
+    const std::string sub = cold ? fmt::format("Heats to {}°, pull at {}°", m.melt, m.pull) : fmt::format("Heats to {}°", m.melt);
+    m_choice(mid, m.name, sub.c_str(), [](lv_event_t *e) {
+      m_start(MATERIALS[(size_t)(intptr_t)lv_obj_get_user_data(lv_event_get_current_target(e))]);
+    }, i);
+  }
+  add_back(pui_row(page));
+}
+
+}  // namespace
+
+void CalibTools::open_maintenance(KWebSocketClient &w) {
+  ws = &w;
+  if (KUtils::is_printing()) { KUtils::notify_locked(); return; }
+  if (pid_state != IDLE) { KUtils::notify_toast("A calibration is already running.", 2500); return; }
+  lv_obj_t *mid = make_page(LV_SYMBOL_SETTINGS "  Maintenance", "Step by step: the printer heats and waits, you follow the screen.");
+  m_choice(mid, "Cold pull", "Partial clog or dirty nozzle: pulls the dirt out with the filament.",
+           [](lv_event_t *) { m_materials(true); }, 0);
+  m_choice(mid, "Plastic stuck to the nozzle", "Softens the blob so you can remove it.",
+           [](lv_event_t *) { m_materials(false); }, 0);
+  add_back(pui_row(page));
+}

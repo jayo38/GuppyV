@@ -6,8 +6,8 @@
 #include <functional>
 #include <string>
 
-/* Dos herramientas de Calibration que solo ocupan memoria mientras se ven:
- * los tornillos de la cama (screws_tilt_adjust) y el PID/MPC de cada calentador. */
+/* Herramientas que solo ocupan memoria mientras se ven: los tornillos de la cama
+ * (screws_tilt_adjust), el PID/MPC de cada calentador y los asistentes de Maintenance. */
 namespace CalibTools {
   void open_screws(KWebSocketClient &ws);
   void open_pid(KWebSocketClient &ws);
@@ -16,6 +16,7 @@ namespace CalibTools {
   void calibrate_hotend(KWebSocketClient &ws, const std::string &profile, const std::string &label,
                         std::function<void()> on_save);
   bool running();
+  void open_maintenance(KWebSocketClient &ws);   // cold pull y pegote en la boquilla
 }
 
 #endif // __CALIB_TOOLS_H__
