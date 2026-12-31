@@ -69,6 +69,20 @@ static inline lv_obj_t *pui_row(lv_obj_t *parent) {
   return r;
 }
 
+/* boton de texto que reparte el ancho de la fila */
+static inline lv_obj_t *pui_btn(lv_obj_t *row, const char *txt, uint32_t bg, lv_color_t fg) {
+  lv_obj_t *b = lv_btn_create(row);
+  lv_obj_set_size(b, 10, 46);
+  lv_obj_set_flex_grow(b, 1);
+  lv_obj_set_style_radius(b, 14, 0);
+  lv_obj_set_style_shadow_width(b, 0, 0);
+  lv_obj_set_style_bg_color(b, lv_color_hex(bg), 0);
+  lv_obj_t *l = pui_label(b, txt, &lv_font_montserrat_16, TC_TITLE);
+  lv_obj_set_style_text_color(l, fg, 0);
+  lv_obj_center(l);
+  return b;
+}
+
 /* Back de una ButtonContainer: ancho, al final de la columna */
 static inline void pui_back(ButtonContainer &b) {
   lv_obj_t *c = b.get_container();

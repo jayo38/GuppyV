@@ -31,19 +31,6 @@ void close_page() {
   page = NULL;
 }
 
-lv_obj_t *make_btn(lv_obj_t *row, const char *txt, uint32_t bg, lv_color_t fg) {
-  lv_obj_t *b = lv_btn_create(row);
-  lv_obj_set_size(b, 10, 46);
-  lv_obj_set_flex_grow(b, 1);
-  lv_obj_set_style_radius(b, 14, 0);
-  lv_obj_set_style_shadow_width(b, 0, 0);
-  lv_obj_set_style_bg_color(b, lv_color_hex(bg), 0);
-  lv_obj_t *l = pui_label(b, txt, &lv_font_montserrat_16, TC_TITLE);
-  lv_obj_set_style_text_color(l, fg, 0);
-  lv_obj_center(l);
-  return b;
-}
-
 /* Titulo, explicacion, zona central y botones abajo. */
 lv_obj_t *make_page(const char *title, const char *help) {
   close_page();
@@ -63,7 +50,7 @@ lv_obj_t *make_page(const char *title, const char *help) {
 }
 
 lv_obj_t *add_back(lv_obj_t *foot) {
-  lv_obj_t *b = make_btn(foot, LV_SYMBOL_LEFT "  Back", TC_BACK_BG, lv_color_hex(TC_TITLE));
+  lv_obj_t *b = pui_btn(foot, LV_SYMBOL_LEFT "  Back", TC_BACK_BG, lv_color_hex(TC_TITLE));
   lv_obj_add_event_cb(b, [](lv_event_t *) { close_page(); }, LV_EVENT_CLICKED, NULL);
   return b;
 }
@@ -315,7 +302,7 @@ void CalibTools::open_screws(KWebSocketClient &w) {
   }
 
   lv_obj_t *foot = pui_row(page);
-  lv_obj_t *go = make_btn(foot, "Measure", TC_BTN_PRIMARY, lv_color_white());
+  lv_obj_t *go = pui_btn(foot, "Measure", TC_BTN_PRIMARY, lv_color_white());
   lv_obj_add_event_cb(go, [](lv_event_t *) {
     if (KUtils::is_printing()) { KUtils::notify_locked(); return; }
     KUtils::confirm("Measure the bed screws?\nThe printer will home and probe the bed.", []() {
@@ -354,7 +341,7 @@ void CalibTools::open_pid(KWebSocketClient &w) {
     lv_label_set_long_mode(n, LV_LABEL_LONG_DOT);
     lv_obj_set_height(n, 22);
     temps.push_back(pui_label(txt, "", &lv_font_montserrat_12, TC_TEXT2));
-    lv_obj_t *b = make_btn(c, "Calibrate", TC_BTN_PRIMARY, lv_color_white());
+    lv_obj_t *b = pui_btn(c, "Calibrate", TC_BTN_PRIMARY, lv_color_white());
     lv_obj_set_flex_grow(b, 0);
     lv_obj_set_width(b, 108);
     lv_obj_set_user_data(b, (void *)(intptr_t)i);
@@ -426,7 +413,7 @@ void m_finish(bool cool) {
 }
 
 void m_button(const char *txt, bool main, lv_event_cb_t cb) {
-  lv_obj_t *b = make_btn(m_foot, txt, main ? TC_BTN_PRIMARY : TC_BTN_NEUTRAL,
+  lv_obj_t *b = pui_btn(m_foot, txt, main ? TC_BTN_PRIMARY : TC_BTN_NEUTRAL,
                          main ? lv_color_white() : lv_color_hex(TC_TITLE));
   lv_obj_add_event_cb(b, cb, LV_EVENT_CLICKED, NULL);
 }
@@ -466,7 +453,7 @@ void show_step(Step s) {
       break;
   }
   lv_label_set_text(m_text, txt);
-  lv_obj_t *end = make_btn(m_foot, s == PULL || s == BLOB ? "Done" : "Cancel", TC_BACK_BG, lv_color_hex(TC_TITLE));
+  lv_obj_t *end = pui_btn(m_foot, s == PULL || s == BLOB ? "Done" : "Cancel", TC_BACK_BG, lv_color_hex(TC_TITLE));
   lv_obj_add_event_cb(end, [](lv_event_t *) { m_finish(true); }, LV_EVENT_CLICKED, NULL);
 }
 

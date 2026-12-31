@@ -194,6 +194,7 @@ void BusyPanel::tick() {
         d.contains("target") && d["target"].is_number() ? d["target"].template get<double>() : 0.0).c_str());
     if (l.empty()) l = "Heating and cooling in cycles. It takes a few minutes.";
   }
+  else if (l.rfind("Testing frequency ", 0) == 0) lv_label_set_text(step_lbl, ("Shaking at " + l.substr(18)).c_str());
   else if (n == 0) lv_label_set_text(step_lbl, "Preparing...");
   else if (known) lv_label_set_text_fmt(step_lbl, "Point %d of %d", (int)n, total);
   else lv_label_set_text_fmt(step_lbl, "%d points measured", (int)n);
