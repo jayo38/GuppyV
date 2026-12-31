@@ -1,131 +1,43 @@
 #include "calibration_menu_panel.h"
 #include "portrait_ui.h"
 #include "calib_tools.h"
-#include "theme_colors.h"
+#include "config.h"
 #include "utils.h"
 #include "state.h"
 #include "left_scrollbar.h"
 
+#include <algorithm>
 #include <experimental/filesystem>
 
 namespace fs = std::experimental::filesystem;
 
-LV_IMG_DECLARE(arrow_up);
-LV_IMG_DECLARE(arrow_down);
-LV_IMG_DECLARE(home_z);
 LV_IMG_DECLARE(extrude_img);
 LV_IMG_DECLARE(layers_img);
 LV_IMG_DECLARE(inputshaper_img);
 LV_IMG_DECLARE(skew_img);
 LV_IMG_DECLARE(motor_img);
-LV_IMG_DECLARE(bedmesh_img);
 LV_IMG_DECLARE(fine_tune_img);
 LV_IMG_DECLARE(heater);
 
-// Icons are shown at native size (46x46, same material_46 assets the Tune-tab
-// tiles use) - no lv_img_set_zoom/LV_IMG_SIZE_MODE_REAL this time. That
-// combination was tried first to shrink rows further, but produced a visible
-// double-image ghosting artifact across every icon it touched in the sim -
-// looked like an LVGL zoom/real-size-mode interaction bug, not per-icon
-// artwork, so it's not worth the risk for a size-only win. Icon is nullptr
-// for entries that don't need one (none currently, kept for flexibility).
-//
-// One row per calibration flow: optional numbered badge + icon + label + a
-// small chevron chip, styled like macro_item.cpp's rows (thin bottom-border
-// separator, transparent background, no per-row background bar) instead of a
-// filled button - reads as a plain list, and the chip borrows macro_item's
-// compact "Play" button look so the tap affordance still stands out. Number
-// is nullptr for the unordered utility section.
-static lv_obj_t *make_row(lv_obj_t *parent, const void *icon, const char *label,
-                           lv_event_cb_t cb, void *user_data, const char *number = nullptr) {
-  lv_obj_t *row = lv_obj_create(parent);
-  lv_obj_set_size(row, LV_PCT(100), LV_SIZE_CONTENT);
-  lv_obj_set_style_radius(row, 0, 0);
-  lv_obj_set_style_pad_all(row, 6, 0);
-  lv_obj_set_style_pad_column(row, 8, 0);
-  lv_obj_set_style_border_side(row, LV_BORDER_SIDE_BOTTOM, LV_PART_MAIN);
-  lv_obj_set_style_border_width(row, 1, 0);
-  lv_obj_set_style_border_color(row, lv_color_hex(TC_LINE), 0);
-  lv_obj_set_style_bg_color(row, lv_color_hex(TC_CARD_PRESSED), LV_STATE_PRESSED);
-  lv_obj_set_style_bg_opa(row, LV_OPA_TRANSP, 0);
-  lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
-  lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-  lv_obj_clear_flag(row, LV_OBJ_FLAG_SCROLLABLE);
-  lv_obj_add_flag(row, LV_OBJ_FLAG_CLICKABLE);
-
-  if (icon != nullptr) {
-    lv_obj_t *img = lv_img_create(row);
-    lv_img_set_src(img, icon);
-    lv_obj_set_style_img_recolor(img, lv_color_hex(TC_ACCENT), 0);
-    lv_obj_set_style_img_recolor_opa(img, LV_OPA_COVER, 0);
-  }
-
-  if (number != nullptr) {
-    // Between the 46px icon and the 14px row label in visual weight.
-    // Plain lv_btn (non-clickable) so it picks up the theme's live
-    // bg_color_primary automatically, instead of baking in a color snapshot
-    // that goes stale on the next theme change.
-    lv_obj_t *badge = lv_btn_create(row);
-    lv_obj_set_size(badge, 26, 26);
-    lv_obj_set_style_radius(badge, LV_RADIUS_CIRCLE, 0);
-    lv_obj_set_style_border_width(badge, 0, 0);
-    lv_obj_clear_flag(badge, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_clear_flag(badge, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_t *num_lbl = lv_label_create(badge);
-    lv_label_set_text(num_lbl, number);
-    lv_obj_set_style_text_font(num_lbl, &lv_font_montserrat_16, 0);
-    lv_obj_set_style_text_color(num_lbl, lv_color_white(), 0);
-    lv_obj_center(num_lbl);
-  }
-
-  lv_obj_t *lbl = lv_label_create(row);
-  lv_label_set_text(lbl, label);
-  // Ellipsis, not wrap, if a label is ever too long for the row - a wrapped
-  // 2-line label would make just that one row taller than the rest, breaking
-  // the row-height consistency (matches macro_item.cpp's own long-name handling).
-  lv_label_set_long_mode(lbl, LV_LABEL_LONG_DOT);
-  lv_obj_set_style_text_font(lbl, &lv_font_montserrat_16, 0);
-  lv_obj_set_style_text_color(lbl, lv_palette_darken(LV_PALETTE_GREY, 1), LV_STATE_DISABLED);
-  lv_obj_set_flex_grow(lbl, 1);
-
-  // compact chevron "chip" - same visual weight as macro_item.cpp's Play
-  // button, but purely decorative here (the whole row is one tap target).
-  lv_obj_t *chip = lv_obj_create(row);
-  lv_obj_set_size(chip, 22, 22);
-  lv_obj_set_style_radius(chip, 4, 0);
-  lv_obj_set_style_bg_color(chip, lv_color_hex(TC_BTN_NEUTRAL), 0);
-  lv_obj_set_style_border_width(chip, 1, 0);
-  lv_obj_set_style_border_color(chip, lv_color_hex(TC_BORDER), 0);
-  lv_obj_set_style_border_width(chip, 0, 0);
-  lv_obj_clear_flag(chip, LV_OBJ_FLAG_SCROLLABLE);
-  lv_obj_clear_flag(chip, LV_OBJ_FLAG_CLICKABLE);
-  lv_obj_t *chev = lv_label_create(chip);
-  lv_label_set_text(chev, LV_SYMBOL_RIGHT);
-  lv_obj_set_style_text_font(chev, &lv_font_montserrat_12, 0);
-  lv_obj_center(chev);
-
-  lv_obj_add_event_cb(row, cb, LV_EVENT_CLICKED, user_data);
-  return row;
+// Las que casi nadie necesita empiezan ocultas y sirven de ejemplo
+static json &hidden_ids() {
+  Config *c = Config::get_instance();
+  json &h = c->get_json(c->df() + "calibration_hidden");
+  if (!h.is_array()) h = {"axis_twist", "bed_screws"};
+  return h;
 }
 
-static lv_obj_t *make_section_label(lv_obj_t *parent, const char *text) {
-  lv_obj_t *lbl = lv_label_create(parent);
-  lv_label_set_text(lbl, text);
-  lv_obj_set_style_text_font(lbl, &lv_font_montserrat_12, 0);
-  lv_obj_set_style_text_color(lbl, lv_color_hex(TC_TEXT2), 0);
-  return lbl;
+static bool is_hidden(const char *id) {
+  const json &h = hidden_ids();
+  return std::find(h.begin(), h.end(), json(id)) != h.end();
 }
 
 CalibrationMenuPanel::CalibrationMenuPanel(KWebSocketClient &websocket_client, std::mutex &l,
-                                            BedMeshPanel &bedmesh, InputShaperPanel &inputshaper,
-                                            AxisTwistPanel &axis_twist, SkewCorrectionPanel &skew,
-                                            TmcTunePanel &tmc_tune)
+                                           InputShaperPanel &inputshaper, AxisTwistPanel &axis_twist,
+                                           SkewCorrectionPanel &skew, TmcTunePanel &tmc_tune)
   : ws(websocket_client)
   , panel_cont(lv_obj_create(lv_scr_act()))
-  , highlight_index(-1)
-  , recalibration_wizard_panel(websocket_client, l)
   , esteps_calibration_panel(websocket_client, l)
-  , bedmesh_panel(bedmesh)
   , inputshaper_panel(inputshaper)
   , axis_twist_panel(axis_twist)
   , skew_correction_panel(skew)
@@ -136,321 +48,158 @@ CalibrationMenuPanel::CalibrationMenuPanel(KWebSocketClient &websocket_client, s
   lv_obj_set_size(panel_cont, LV_PCT(100), LV_PCT(100));
   lv_obj_clear_flag(panel_cont, LV_OBJ_FLAG_SCROLLABLE);
   lv_obj_set_style_pad_all(panel_cont, 8, 0);
-  lv_obj_set_style_pad_row(panel_cont, 4, 0);
+  lv_obj_set_style_pad_row(panel_cont, 8, 0);
   lv_obj_set_style_border_width(panel_cont, 0, 0);
-  // 2x2 grid: row 0 (content-height) is the header - "Calibration" on the
-  // left, Back on the right, level with the title as asked. Row 1 (FR(1),
-  // fills the rest) is the list on the left, Up/OK/Down on the right.
-  // LV_GRID_ALIGN_STRETCH sizes matching cells directly - same technique
-  // printertune_panel.cpp's own Tune-tab grid relies on.
-  static lv_coord_t panel_col_dsc[] = {LV_GRID_FR(1), 48, LV_GRID_TEMPLATE_LAST};
-  static lv_coord_t panel_row_dsc[] = {LV_GRID_CONTENT, LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
-  lv_obj_set_grid_dsc_array(panel_cont, panel_col_dsc, panel_row_dsc);
+  lv_obj_set_flex_flow(panel_cont, LV_FLEX_FLOW_COLUMN);
 
-  lv_obj_t *title = lv_label_create(panel_cont);
-  lv_obj_set_grid_cell(title, LV_GRID_ALIGN_START, 0, 1, LV_GRID_ALIGN_CENTER, 0, 1);
-  lv_label_set_text(title, "Calibration");
-  lv_obj_set_style_text_font(title, &lv_font_montserrat_22, 0);
+  pui_title(panel_cont, LV_SYMBOL_SETTINGS "  Calibration");
+  pui_label(panel_cont, "Hold an option to hide or show it.", &lv_font_montserrat_12, TC_TEXT2);
 
-  back_btn = lv_btn_create(panel_cont);
-  lv_obj_set_grid_cell(back_btn, LV_GRID_ALIGN_STRETCH, 1, 1, LV_GRID_ALIGN_STRETCH, 0, 1);
-  lv_obj_set_style_bg_color(back_btn, lv_color_hex(TC_BACK_BG), LV_PART_MAIN);
-  lv_obj_t *back_lbl = lv_label_create(back_btn);
-  lv_label_set_text(back_lbl, LV_SYMBOL_LEFT);
-  lv_obj_set_style_text_font(back_lbl, &lv_font_montserrat_18, LV_PART_MAIN);
-  lv_obj_center(back_lbl);
-  lv_obj_add_event_cb(back_btn, &CalibrationMenuPanel::_handle_callback, LV_EVENT_CLICKED, this);
+  list_cont = pui_list(panel_cont);
+  lv_obj_set_flex_flow(list_cont, LV_FLEX_FLOW_ROW_WRAP);
+  lv_obj_set_style_pad_column(list_cont, 8, 0);
 
-  list_cont = lv_obj_create(panel_cont);
-  lv_obj_set_grid_cell(list_cont, LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, 1, 1);
-  lv_obj_set_flex_flow(list_cont, LV_FLEX_FLOW_COLUMN);
-  lv_obj_set_style_pad_row(list_cont, 2, 0);
-  lv_obj_set_style_border_width(list_cont, 0, 0);
-  lv_obj_set_style_pad_all(list_cont, 0, 0);
-  lv_obj_set_style_pad_right(list_cont, 6, 0);
-  // Six numbered rows + a divider + a utility row never fit a 480x272 screen
-  // at once - scroll rather than cram, matching console_panel's list convention.
-  lv_obj_add_flag(list_cont, LV_OBJ_FLAG_SCROLLABLE);
-  lv_obj_set_scrollbar_mode(list_cont, LV_SCROLLBAR_MODE_AUTO);
+  add_row("input_shaper", &inputshaper_img, "Input Shaper", "Less ringing on the walls");
+  add_row("heater_pid", &heater, "Heater PID", "Steady temperatures");
+  add_row("esteps", &extrude_img, "E-Steps", "Exact amount of filament");
+  add_row("skew", &skew_img, "Skew", "Square parts, not diamonds");
+  add_row("bed_screws", &fine_tune_img, "Bed Screws", "How much to turn each one");
+  add_row("tmc", &motor_img, "TMC Autotune", "Quieter, cooler motors");
+  add_row("axis_twist", &layers_img, "Axis Twist", "Bent X with a side probe");
 
-  make_section_label(list_cont, "IN ORDER");
-  axis_twist_row  = make_row(list_cont, &layers_img,      "Axis Twist",              &CalibrationMenuPanel::_handle_callback, this, "1");
-  wizard_row      = make_row(list_cont, &home_z,          "Z-Offset & Bed Mesh",     &CalibrationMenuPanel::_handle_callback, this, "2");
-  inputshaper_row = make_row(list_cont, &inputshaper_img, "Input Shaper",            &CalibrationMenuPanel::_handle_callback, this, "3");
-  esteps_row      = make_row(list_cont, &extrude_img,     "E-Steps Calibration",     &CalibrationMenuPanel::_handle_callback, this, "4");
-  skew_row        = make_row(list_cont, &skew_img,        "Skew Correction",         &CalibrationMenuPanel::_handle_callback, this, "5");
-  tmc_tune_row    = make_row(list_cont, &motor_img,       "TMC Autotune", &CalibrationMenuPanel::_handle_callback, this, "6");
+  hidden_label = pui_label(list_cont, "HIDDEN", &lv_font_montserrat_12, TC_TEXT2);
+  lv_obj_set_width(hidden_label, LV_PCT(100));
+  add_left_scrollbar(list_cont);
 
-  make_section_label(list_cont, "OTHER");
-  bedmesh_row = make_row(list_cont, &bedmesh_img, "Bed Mesh", &CalibrationMenuPanel::_handle_callback, this);
-
-  screws_row = make_row(list_cont, &fine_tune_img, "Bed Screws", &CalibrationMenuPanel::_handle_callback, this);
-  pid_row = make_row(list_cont, &heater, "Heater PID", &CalibrationMenuPanel::_handle_callback, this);
-
-  rows = {axis_twist_row, wizard_row, inputshaper_row, esteps_row, skew_row, tmc_tune_row, bedmesh_row, screws_row, pid_row};
-
-  const bool portrait = ui::modern();
-  if (portrait) {
-    // 5e: vuelve el icono de cada calibracion; los numeros quedan para los pasos
-    // de dentro de cada procedimiento. Filas planas con separador, sin tarjeta.
-    for (auto *r : rows) {
-      lv_obj_set_height(r, 60);
-      lv_obj_set_style_pad_all(r, 6, 0);
-      lv_obj_set_style_pad_column(r, 12, 0);
-      lv_obj_set_style_radius(r, 0, 0);
-      lv_obj_set_style_bg_opa(r, LV_OPA_TRANSP, 0);
-      lv_obj_set_style_bg_color(r, lv_color_hex(TC_CARD_PRESSED), LV_STATE_PRESSED);
-      lv_obj_set_style_bg_opa(r, LV_OPA_COVER, LV_STATE_PRESSED);
-      lv_obj_set_style_border_side(r, LV_BORDER_SIDE_BOTTOM, 0);
-      lv_obj_set_style_border_width(r, 1, 0);
-      lv_obj_set_style_border_color(r, lv_color_hex(TC_BORDER), 0);
-      lv_obj_t *badge = lv_obj_get_child(r, 1);
-      if (badge && lv_obj_check_type(badge, &lv_btn_class)) lv_obj_add_flag(badge, LV_OBJ_FLAG_HIDDEN);
-      lv_obj_set_style_text_font(lv_obj_get_child(r, -2), &lv_font_montserrat_18, 0);
-      lv_obj_set_style_text_color(lv_obj_get_child(r, -2), lv_color_hex(TC_TEXT_HI), 0);
-    }
-    lv_obj_set_style_pad_row(list_cont, 0, 0);
-    lv_obj_set_style_pad_left(list_cont, 16, 0);
-    lv_obj_set_style_pad_right(list_cont, 0, 0);
-    if (ui::landscape()) {
-      lv_obj_set_flex_flow(list_cont, LV_FLEX_FLOW_ROW_WRAP);
-      lv_obj_set_flex_align(list_cont, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_START);
-      lv_obj_set_style_pad_row(list_cont, 8, 0);
-      lv_obj_set_style_pad_column(list_cont, 8, 0);
-      lv_obj_set_style_pad_left(list_cont, 0, 0);
-      lv_obj_set_scrollbar_mode(list_cont, LV_SCROLLBAR_MODE_OFF);
-      for (uint32_t i = 0; i < lv_obj_get_child_cnt(list_cont); i++) {
-        lv_obj_t *c = lv_obj_get_child(list_cont, i);
-        if (lv_obj_check_type(c, &lv_label_class)) lv_obj_set_width(c, LV_PCT(100));
-      }
-      for (auto *r : rows) {
-        pui_card_style(r);
-        lv_obj_set_style_border_side(r, LV_BORDER_SIDE_FULL, 0);
-        lv_obj_set_size(r, LV_PCT(49), 58);
-        lv_obj_set_style_pad_hor(r, 12, 0);
-        lv_obj_set_style_text_font(lv_obj_get_child(r, -2), &lv_font_montserrat_16, 0);
-      }
-    } else {
-      add_left_scrollbar(list_cont);
-    }
-  }
-
-  // Right-side nav column - same construction as macros_panel.cpp's nav_cont
-  // (Up/OK/Down). Back moved up to the header row (grid_cell above, level
-  // with "Calibration") since having it as a 4th button down here read as
-  // just another list control instead of the way out of the screen.
-  nav_cont = lv_obj_create(panel_cont);
-  lv_obj_set_grid_cell(nav_cont, LV_GRID_ALIGN_STRETCH, 1, 1, LV_GRID_ALIGN_STRETCH, 1, 1);
-  lv_obj_set_style_pad_all(nav_cont, 2, 0);
-  lv_obj_set_style_border_width(nav_cont, 0, 0);
-  lv_obj_clear_flag(nav_cont, LV_OBJ_FLAG_SCROLLABLE);
-
-  // Grid again, not flex_grow, for the buttons themselves: flex_grow split
-  // them unevenly even with matching style on all of them - an FR(1) grid
-  // divides evenly, guaranteed, no grow-distribution ambiguity to debug further.
-  static lv_coord_t nav_row_dsc[] = {LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
-  static lv_coord_t nav_col_dsc[] = {LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
-  lv_obj_set_grid_dsc_array(nav_cont, nav_col_dsc, nav_row_dsc);
-  lv_obj_set_style_pad_row(nav_cont, 4, 0);
-  lv_obj_set_style_pad_column(nav_cont, 4, 0);
-
-  auto style_nav_btn = [](lv_obj_t *btn, int row) {
-    lv_obj_set_grid_cell(btn, LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, row, 1);
-    lv_obj_set_style_bg_color(btn, lv_color_hex(TC_BACK_BG), LV_PART_MAIN);
-  };
-
-  up_btn = lv_btn_create(nav_cont);
-  style_nav_btn(up_btn, 0);
-  lv_obj_t *up_img = lv_img_create(up_btn);
-  lv_img_set_src(up_img, &arrow_up);
-  lv_obj_center(up_img);
-  lv_obj_add_event_cb(up_btn, &CalibrationMenuPanel::_handle_nav, LV_EVENT_CLICKED, this);
-
-  ok_btn = lv_btn_create(nav_cont);
-  style_nav_btn(ok_btn, 1);
-  lv_obj_t *ok_lbl = lv_label_create(ok_btn);
-  lv_label_set_text(ok_lbl, LV_SYMBOL_OK);
-  lv_obj_set_style_text_font(ok_lbl, &lv_font_montserrat_22, LV_PART_MAIN);
-  lv_obj_center(ok_lbl);
-  lv_obj_add_event_cb(ok_btn, &CalibrationMenuPanel::_handle_nav, LV_EVENT_CLICKED, this);
-
-  down_btn = lv_btn_create(nav_cont);
-  style_nav_btn(down_btn, 2);
-  lv_obj_t *down_img = lv_img_create(down_btn);
-  lv_img_set_src(down_img, &arrow_down);
-  lv_obj_center(down_img);
-  lv_obj_add_event_cb(down_btn, &CalibrationMenuPanel::_handle_nav, LV_EVENT_CLICKED, this);
-
-  if (portrait) {
-    lv_obj_add_flag(nav_cont, LV_OBJ_FLAG_HIDDEN);
-    static lv_coord_t pcol[] = {LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
-    static lv_coord_t prow[] = {LV_GRID_CONTENT, LV_GRID_FR(1), 44, LV_GRID_TEMPLATE_LAST};
-    lv_obj_set_grid_dsc_array(panel_cont, pcol, prow);
-    lv_obj_set_style_pad_row(panel_cont, 8, 0);
-    lv_obj_set_grid_cell(title, LV_GRID_ALIGN_START, 0, 1, LV_GRID_ALIGN_CENTER, 0, 1);
-    lv_obj_set_style_text_font(title, &lv_font_montserrat_18, 0);
-    lv_obj_set_style_text_color(title, lv_color_hex(TC_TITLE), 0);
-    lv_label_set_text(title, LV_SYMBOL_SETTINGS "  Calibration");
-    lv_obj_set_grid_cell(list_cont, LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, 1, 1);
-    lv_obj_set_grid_cell(back_btn, LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, 2, 1);
-    lv_obj_set_style_bg_color(back_btn, lv_color_hex(TC_BACK_BG), LV_PART_MAIN);
-    lv_obj_set_style_radius(back_btn, 14, 0);
-    lv_obj_set_style_border_width(back_btn, 0, 0);
-    lv_obj_set_style_shadow_width(back_btn, 0, 0);
-    lv_label_set_text(lv_obj_get_child(back_btn, 0), LV_SYMBOL_LEFT "  Back");
-    lv_obj_set_style_text_font(lv_obj_get_child(back_btn, 0), &lv_font_montserrat_16, LV_PART_MAIN);
-  }
+  lv_obj_t *back = lv_btn_create(panel_cont);
+  lv_obj_set_size(back, LV_PCT(100), 44);
+  lv_obj_set_style_bg_color(back, lv_color_hex(TC_BACK_BG), 0);
+  lv_obj_set_style_radius(back, 14, 0);
+  lv_obj_set_style_border_width(back, 0, 0);
+  lv_obj_set_style_shadow_width(back, 0, 0);
+  lv_obj_center(pui_label(back, LV_SYMBOL_LEFT "  Back", &lv_font_montserrat_16, TC_TITLE));
+  lv_obj_add_event_cb(back, [](lv_event_t *e) {
+    lv_obj_move_background(((CalibrationMenuPanel *)e->user_data)->panel_cont);
+  }, LV_EVENT_CLICKED, this);
 }
 
-CalibrationMenuPanel::~CalibrationMenuPanel() {
-  if (panel_cont != NULL) {
-    lv_obj_del(panel_cont);
-    panel_cont = NULL;
+CalibrationMenuPanel::~CalibrationMenuPanel() { lv_obj_del(panel_cont); }
+
+void CalibrationMenuPanel::add_row(const char *id, const void *icon, const char *name, const char *what) {
+  lv_obj_t *r = lv_obj_create(list_cont);
+  pui_card_style(r);
+  lv_obj_set_size(r, ui::landscape() ? LV_PCT(48) : LV_PCT(100), 62);
+  lv_obj_set_style_bg_color(r, lv_color_hex(TC_CARD_PRESSED), LV_STATE_PRESSED);
+  lv_obj_set_style_pad_ver(r, 4, 0);
+  lv_obj_set_style_pad_hor(r, 8, 0);
+  lv_obj_set_style_pad_column(r, 8, 0);
+  lv_obj_set_flex_flow(r, LV_FLEX_FLOW_ROW);
+  lv_obj_set_flex_align(r, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+
+  lv_obj_t *box = lv_obj_create(r);   // mismo ancho para todos los iconos: textos alineados
+  lv_obj_set_size(box, 48, 48);
+  lv_obj_set_style_bg_opa(box, LV_OPA_TRANSP, 0);
+  lv_obj_set_style_border_width(box, 0, 0);
+  lv_obj_set_style_pad_all(box, 0, 0);
+  lv_obj_clear_flag(box, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
+  lv_obj_t *img = lv_img_create(box);
+  lv_img_set_src(img, icon);
+  lv_obj_center(img);
+  lv_obj_set_style_img_recolor(img, lv_color_hex(TC_ACCENT), 0);
+  lv_obj_set_style_img_recolor_opa(img, LV_OPA_COVER, 0);
+
+  lv_obj_t *col = lv_obj_create(r);
+  lv_obj_set_height(col, LV_SIZE_CONTENT);
+  lv_obj_set_flex_grow(col, 1);
+  lv_obj_set_style_bg_opa(col, LV_OPA_TRANSP, 0);
+  lv_obj_set_style_border_width(col, 0, 0);
+  lv_obj_set_style_pad_all(col, 0, 0);
+  lv_obj_set_style_pad_row(col, 0, 0);
+  lv_obj_set_flex_flow(col, LV_FLEX_FLOW_COLUMN);
+  lv_obj_clear_flag(col, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
+  pui_label(col, name, &lv_font_montserrat_16, TC_TEXT_HI);
+  lv_obj_t *sub = pui_label(col, what, &lv_font_montserrat_12, TC_TEXT2);
+  lv_obj_set_width(sub, LV_PCT(100));
+  lv_label_set_long_mode(sub, LV_LABEL_LONG_WRAP);
+
+  rows.push_back({id, name, r});
+  // SHORT_CLICKED: al soltar tras mantener pulsado no llega, asi no se abre
+  auto cb = [](lv_event_t *e) {
+    auto *self = (CalibrationMenuPanel *)e->user_data;
+    for (const Row &row : self->rows) {
+      if (row.obj != lv_event_get_current_target(e)) continue;
+      if (lv_event_get_code(e) == LV_EVENT_LONG_PRESSED) self->ask_toggle(row);
+      else self->open(row.id);
+      return;
+    }
+  };
+  lv_obj_add_event_cb(r, cb, LV_EVENT_SHORT_CLICKED, this);
+  lv_obj_add_event_cb(r, cb, LV_EVENT_LONG_PRESSED, this);
+}
+
+void CalibrationMenuPanel::ask_toggle(const Row &row) {
+  const std::string id = row.id;
+  const bool hidden = is_hidden(row.id);
+  KUtils::confirm(fmt::format(hidden ? "Show {} in the list?" : "Hide {}?\nIt moves to the end of the list.", row.name),
+                  [this, id, hidden]() {
+    json &h = hidden_ids();
+    if (hidden) h.erase(std::remove(h.begin(), h.end(), json(id)), h.end());
+    else h.push_back(id);
+    Config::get_instance()->save();
+    arrange();
+  });
+}
+
+void CalibrationMenuPanel::arrange() {
+  bool any = false;
+  for (const Row &r : rows) if (!is_hidden(r.id)) lv_obj_move_foreground(r.obj);
+  lv_obj_move_foreground(hidden_label);
+  for (const Row &r : rows) {
+    const bool h = is_hidden(r.id);
+    lv_obj_set_style_opa(r.obj, h ? LV_OPA_50 : LV_OPA_COVER, 0);
+    if (h) { lv_obj_move_foreground(r.obj); any = true; }
   }
+  if (any) lv_obj_clear_flag(hidden_label, LV_OBJ_FLAG_HIDDEN);
+  else lv_obj_add_flag(hidden_label, LV_OBJ_FLAG_HIDDEN);
 }
 
 void CalibrationMenuPanel::init(json &j) {
-  State *s = State::get_instance();
-  auto kp = s->get_data("/printer_info/klipper_path"_json_pointer);
-  if (!kp.is_null()) {
-    auto p = fs::path(kp.template get<std::string>()) / "klippy/extras/motor_database.cfg";
-    if (fs::exists(p)) {
-      tmc_tune_available = true;
-      tmc_tune_panel.init(j, p);
-    } else {
-      tmc_tune_available = false;
-    }
-  }
-
-  if (!tmc_tune_available) {
-    lv_obj_add_state(tmc_tune_row, LV_STATE_DISABLED);
-  }
+  auto kp = State::get_instance()->get_data("/printer_info/klipper_path"_json_pointer);
+  if (!kp.is_string()) return;
+  auto p = fs::path(kp.template get<std::string>()) / "klippy/extras/motor_database.cfg";
+  tmc_tune_available = fs::exists(p);
+  if (tmc_tune_available) tmc_tune_panel.init(j, p);
 }
 
 void CalibrationMenuPanel::foreground() {
+  arrange();
+  lv_obj_scroll_to_y(list_cont, 0, LV_ANIM_OFF);
   lv_obj_move_foreground(panel_cont);
-  set_highlight(0);
 }
 
-void CalibrationMenuPanel::set_highlight(int idx) {
-  if (idx < 0 || idx >= (int)rows.size() || ui::modern()) {
+void CalibrationMenuPanel::open(const std::string &id) {
+  if (id == "bed_screws") { CalibTools::open_screws(ws); return; }
+  if (id == "heater_pid") { CalibTools::open_pid(ws); return; }
+  // Estos dos modulos no salen en el estado de Klipper: se miran en la configuracion
+  if (id == "axis_twist" && !AxisTwistPanel::is_enabled()) {
+    KUtils::notify_toast("For a bent X axis when the probe sits beside the nozzle.\n"
+                         "To use it, add [axis_twist_compensation] to printer.cfg.", 5000);
     return;
   }
-  if (highlight_index >= 0 && highlight_index < (int)rows.size()) {
-    lv_obj_set_style_bg_opa(rows[highlight_index], LV_OPA_TRANSP, 0);
-  }
-  highlight_index = idx;
-  lv_obj_set_style_bg_opa(rows[highlight_index], LV_OPA_30, 0);
-  lv_obj_scroll_to_view(rows[highlight_index], LV_ANIM_ON);
-}
-
-void CalibrationMenuPanel::move_highlight(int delta) {
-  if (rows.empty()) {
+  if (id == "skew" && !SkewCorrectionPanel::is_enabled()) {
+    KUtils::notify_toast("Corrects square parts that come out as a diamond.\n"
+                         "To use it, add [skew_correction] to printer.cfg.", 5000);
     return;
   }
-  int idx = highlight_index < 0 ? 0 : highlight_index + delta;
-  if (idx < 0) {
-    idx = 0;
-  } else if (idx >= (int)rows.size()) {
-    idx = (int)rows.size() - 1;
-  }
-  set_highlight(idx);
-}
-
-void CalibrationMenuPanel::handle_nav(lv_event_t *e) {
-  if (lv_event_get_code(e) != LV_EVENT_CLICKED) return;
-  lv_obj_t *target = lv_event_get_target(e);
-
-  if (target == up_btn) {
-    move_highlight(-1);
-  } else if (target == down_btn) {
-    move_highlight(1);
-  } else if (target == ok_btn) {
-    if (highlight_index >= 0 && highlight_index < (int)rows.size()) {
-      activate_row(rows[highlight_index]);
-    }
-  }
-}
-
-void CalibrationMenuPanel::handle_callback(lv_event_t *e) {
-  if (lv_event_get_code(e) != LV_EVENT_CLICKED) return;
-  lv_obj_t *btn = lv_event_get_current_target(e);
-
-  if (btn == back_btn) {
-    lv_obj_move_background(panel_cont);
+  if (id == "tmc" && !tmc_tune_available) {
+    KUtils::notify_toast("Adjusts the motor drivers to your motors.\n"
+                         "It needs the Klipper TMC Autotune add-on, which is not installed.", 5000);
     return;
   }
-
-  activate_row(btn);
-}
-
-void CalibrationMenuPanel::activate_row(lv_obj_t *row) {
-  if (row == axis_twist_row) {
-    // Detect via the config section: the v0.12.0 module has no get_status, so
-    // it never shows up as a live printer object - only configfile.settings.
-    if (!AxisTwistPanel::is_enabled()) {
-      KUtils::notify_toast(
-        "Axis Twist Compensation isn't enabled.\n"
-        "Add [axis_twist_compensation] to printer.cfg.",
-        4000);
-      return;
-    }
-    // Calibration probes the bed; never mid-print.
-    if (KUtils::is_printing()) { KUtils::notify_locked(); return; }
-    axis_twist_panel.foreground();
-    return;
-  }
-
-  if (row == wizard_row) {
-    // The wizard inside probes the bed and ends in a SAVE_CONFIG restart;
-    // never mid-print.
-    if (KUtils::is_printing()) { KUtils::notify_locked(); return; }
-    recalibration_wizard_panel.foreground();
-    return;
-  }
-
-  if (row == inputshaper_row) {
-    if (KUtils::is_printing()) { KUtils::notify_locked(); return; }
-    inputshaper_panel.foreground();
-    return;
-  }
-
-  if (row == esteps_row) {
-    // Heats the hotend and probes extrusion accuracy; never mid-print.
-    if (KUtils::is_printing()) { KUtils::notify_locked(); return; }
-    esteps_calibration_panel.foreground();
-    return;
-  }
-
-  if (row == skew_row) {
-    // Detect via the config section (no get_status), like Axis Twist.
-    if (!SkewCorrectionPanel::is_enabled()) {
-      KUtils::notify_toast(
-        "Skew correction isn't enabled.\n"
-        "Add [skew_correction] to printer.cfg.",
-        4000);
-      return;
-    }
-    // Apply & Save runs SAVE_CONFIG (restarts Klipper); never mid-print.
-    if (KUtils::is_printing()) { KUtils::notify_locked(); return; }
-    skew_correction_panel.foreground();
-    return;
-  }
-
-  if (row == tmc_tune_row) {
-    if (!tmc_tune_available) return;  // row is LV_STATE_DISABLED, shouldn't fire, belt-and-suspenders
-    if (KUtils::is_printing()) { KUtils::notify_locked(); return; }
-    tmc_tune_panel.foreground();
-    return;
-  }
-
-  if (row == screws_row) { CalibTools::open_screws(ws); return; }
-  if (row == pid_row) { CalibTools::open_pid(ws); return; }
-
-  if (row == bedmesh_row) {
-    // Viewing the mesh mid-print is fine; the mutating actions (Calibrate /
-    // Clear / Save) are blocked inside the panel itself.
-    bedmesh_panel.foreground();
-    return;
-  }
+  if (KUtils::is_printing()) { KUtils::notify_locked(); return; }
+  if (id == "input_shaper") inputshaper_panel.foreground();
+  else if (id == "esteps") esteps_calibration_panel.foreground();
+  else if (id == "skew") skew_correction_panel.foreground();
+  else if (id == "tmc") tmc_tune_panel.foreground();
+  else if (id == "axis_twist") axis_twist_panel.foreground();
 }

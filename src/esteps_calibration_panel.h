@@ -8,7 +8,7 @@
 #include <mutex>
 
 // Guided E-Steps (extruder rotation_distance) calibration, structured like
-// RecalibrationWizardPanel. The underlying gcode macros
+// un asistente ya quitado. The underlying gcode macros
 // (k1/k1_mods/klipper_mods/esteps_calibration/esteps_calibration.cfg) do the
 // actual heating/extruding/math; this panel drives its own UI from plain
 // RESPOND markers instead of Klipper's action:prompt protocol. action:prompt
