@@ -122,8 +122,6 @@ void InitPanel::connected(KWebSocketClient &ws) {
 	  }
 	  filament_runout_panel.set_has_m600_macro(has_m600_macro);
 
-	  sub_objs["tmcstatus"] = nullptr;
-
 	  json subs = {{ "objects", sub_objs }};
 	  spdlog::debug("subcribing to {}", subs.dump());
 	  ws.send_jsonrpc("printer.objects.subscribe", subs,

@@ -24,7 +24,6 @@ PrinterTunePanel::PrinterTunePanel(KWebSocketClient &c, std::mutex &l, lv_obj_t 
   , zoffset_panel(zoffset)
   , inputshaper_panel(c, l)
   , tmc_tune_panel(c)
-  , tmc_status_panel(c, l)
   , power_panel(c, l)
   , axis_twist_panel(c, l)
   , skew_correction_panel(c)
@@ -92,8 +91,6 @@ PowerPanel &PrinterTunePanel::get_power_panel() {
 }
 
 void PrinterTunePanel::init(json &j) {
-  tmc_status_panel.init(j);
-
   // TMC Autotune's motor_database.cfg detection now lives with the row itself,
   // inside the Calibration hub.
   calibration_menu_panel.init(j);

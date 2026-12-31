@@ -6,7 +6,6 @@
 #include "bedmesh_panel.h"
 #include "inputshaper_panel.h"
 #include "tmc_tune_panel.h"
-#include "tmc_status_panel.h"
 #include "power_panel.h"
 #include "axis_twist_panel.h"
 #include "skew_correction_panel.h"
@@ -38,7 +37,6 @@ class PrinterTunePanel {
   ZOffsetPanel &zoffset_panel;
   InputShaperPanel inputshaper_panel;
   TmcTunePanel tmc_tune_panel;
-  TmcStatusPanel tmc_status_panel;
   PowerPanel power_panel;
   AxisTwistPanel axis_twist_panel;
   SkewCorrectionPanel skew_correction_panel;

@@ -1,4 +1,3 @@
-#include <experimental/filesystem>
 #include "theme_colors.h"
 #include "network_detail_panel.h"
 #include "spdlog/spdlog.h"
@@ -32,7 +31,6 @@ lv_obj_t *make_info_row(lv_obj_t *parent, const char *label_text, lv_obj_t **val
 } // namespace
 
 NetworkDetailPanel::NetworkDetailPanel(std::mutex &l,
-                                       std::function<void()> on_configure_static_ip_,
                                        std::function<void()> on_forget_)
   : lv_lock(l)
   , cont(lv_obj_create(lv_scr_act()))
@@ -41,10 +39,8 @@ NetworkDetailPanel::NetworkDetailPanel(std::mutex &l,
   , signal_val(nullptr)
   , security_val(nullptr)
   , ip_val(nullptr)
-  , configure_btn(lv_btn_create(cont))
   , forget_btn(lv_btn_create(cont))
   , back_btn(cont, &back, "Back", &NetworkDetailPanel::_handle_back_btn, this)
-  , on_configure_static_ip(std::move(on_configure_static_ip_))
   , on_forget(std::move(on_forget_))
 {
   lv_obj_set_size(cont, LV_PCT(100), LV_PCT(100));
@@ -66,27 +62,6 @@ NetworkDetailPanel::NetworkDetailPanel(std::mutex &l,
   make_info_row(info_card, "Signal", &signal_val);
   make_info_row(info_card, "Security", &security_val);
   make_info_row(info_card, "IP address", &ip_val);
-
-  // Fixed width, not 100% - the floating Back button is a 110px-wide box
-  // pinned to the bottom-right corner (button_container.cpp), and a
-  // full-width button here lands squarely under it (confirmed live
-  // 2026-07-12). Narrowing keeps this clear of Back's footprint regardless
-  // of exact vertical position, rather than fine-tuning y-offsets to dodge it.
-  lv_obj_set_size(configure_btn, ui::modern() ? LV_PCT(100) : 320, 44);
-  lv_obj_set_style_radius(configure_btn, 12, 0);
-  lv_obj_set_style_bg_color(configure_btn, lv_color_hex(TC_BTN_PRIMARY), 0);
-  lv_obj_set_style_shadow_width(configure_btn, 0, 0);
-  {
-    lv_obj_t *l = lv_label_create(configure_btn);
-    lv_label_set_text(l, "Configure Static IP");
-    lv_obj_set_style_text_color(l, lv_color_white(), 0);
-    lv_obj_center(l);
-  }
-  lv_obj_add_event_cb(configure_btn, &NetworkDetailPanel::_handle_configure_btn, LV_EVENT_CLICKED, this);
-  /* Ocultar Static IP si el script de Creality/OpenKE no existe en la placa */
-  if (!std::experimental::filesystem::exists("/usr/data/printer_data/config/GuppyScreen/scripts/static_ip.py")) {
-    lv_obj_add_flag(configure_btn, LV_OBJ_FLAG_HIDDEN);
-  }
 
   lv_obj_set_size(forget_btn, LV_PCT(100), 44);
   lv_obj_set_style_radius(forget_btn, 12, 0);
@@ -150,11 +125,6 @@ void NetworkDetailPanel::hide() {
 void NetworkDetailPanel::handle_back_btn(lv_event_t *e) {
   if (lv_event_get_code(e) != LV_EVENT_CLICKED) return;
   hide();
-}
-
-void NetworkDetailPanel::handle_configure_btn(lv_event_t *e) {
-  if (lv_event_get_code(e) != LV_EVENT_CLICKED) return;
-  if (on_configure_static_ip) on_configure_static_ip();
 }
 
 void NetworkDetailPanel::handle_forget_btn(lv_event_t *e) {

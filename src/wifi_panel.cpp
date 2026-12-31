@@ -34,9 +34,7 @@ WifiPanel::WifiPanel(std::mutex &l)
   , pm_btn(lv_btn_create(pm_cont))
   , pm_label(lv_label_create(pm_btn))
   , pm_hint(lv_label_create(pm_cont))
-  , static_ip_panel(l)
   , network_detail_panel(l,
-      [this]() { open_static_ip_for_current(); },
       [this]() { forget_current_network(); })
 {
   lv_obj_set_size(cont, LV_PCT(100), LV_PCT(100));
@@ -522,11 +520,6 @@ void WifiPanel::handle_row_activated(const std::string &ssid) {
   lv_obj_clear_flag(prompt_cont, LV_OBJ_FLAG_HIDDEN);
 }
 
-void WifiPanel::open_static_ip_for_current() {
-  if (cur_network.empty()) return;
-  static_ip_panel.foreground(cur_network);
-}
-
 void WifiPanel::forget_current_network() {
   if (cur_network.empty()) return;
   auto it = list_networks.find(cur_network);
@@ -704,8 +697,7 @@ void WifiPanel::handle_kb_input(lv_event_t *e)
     // The keyboard covers most of the screen's width - hiding the (not
     // interactable while typing anyway) network list avoids the hard,
     // no-scroll clip through a row that a full-width keyboard otherwise
-    // produces (confirmed live 2026-07-12), and hiding Back mirrors the
-    // same pattern used for the octet keyboard in StaticIpPanel.
+    // produces (confirmed live 2026-07-12).
     lv_obj_add_flag(wifi_list_cont, LV_OBJ_FLAG_HIDDEN);
     lv_obj_add_flag(back_btn.get_container(), LV_OBJ_FLAG_HIDDEN);
   } else if (code == LV_EVENT_DEFOCUSED || code == LV_EVENT_CANCEL) {

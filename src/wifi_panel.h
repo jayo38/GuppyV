@@ -3,7 +3,6 @@
 
 #include "wpa_event.h"
 #include "button_container.h"
-#include "static_ip_panel.h"
 #include "network_detail_panel.h"
 #include "wifi_row_item.h"
 #include "lvgl/lvgl.h"
@@ -39,9 +38,8 @@ public:
   // we're already connected to (where "connect" wouldn't mean anything).
   void handle_row_activated(const std::string &ssid);
 
-  // NetworkDetailPanel's two buttons call back into here - it owns the
-  // WpaEvent connection and the StaticIpPanel instance those actions need.
-  void open_static_ip_for_current();
+  // NetworkDetailPanel's Forget button calls back into here, which owns the
+  // WpaEvent connection.
   void forget_current_network();
 
   static void _handle_back_btn(lv_event_t *event) {
@@ -120,7 +118,6 @@ private:
   int rescan_budget = 0;
   size_t last_scan_count = 0;
   std::atomic<uint32_t> conn_gen{0};
-  StaticIpPanel static_ip_panel;
   NetworkDetailPanel network_detail_panel;
 
 };
